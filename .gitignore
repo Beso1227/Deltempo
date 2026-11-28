@@ -21,7 +21,6 @@ packaging/Store/out/
 TestResults/
 [Bb]uildLog.*
 *.binlog
-*.old
 
 # Compiled Binaries, Libraries & Symbols
 *.exe
@@ -50,8 +49,6 @@ project.assets.json
 # cannot overwrite it: dotnet build -p:BaseOutputPath=altout\
 altout/
 altoutcli/
-**/altout/
-**/altoutcli/
 
 # Sidecar config emitted next to a built executable. `*.exe` does not match
 # "app.exe.config", so without this the file leaks even though the exe is ignored.
@@ -92,9 +89,8 @@ altoutcli/
 *.credentials
 credentials.json
 *.token
-# GitHub Personal Access Token — local only, never commit, never share.
+# GitHub Personal Access Token — local only, never commit, never share (covered by *.token).
 # Usage: $env:GITHUB_TOKEN = (Get-Content .\github.token -Raw).Trim()
-github.token
 secrets.json
 appsettings*.local.json
 appsettings.Development.json
@@ -209,7 +205,6 @@ BenchmarkDotNet.Artifacts/
 scratch/
 temp/
 tmp/
-.tmp_*.js
 .tmp_*
 # NOTE: graphify-out/ is output of the upstream `graphify` CLI (see PROJECT_MAP.md,
 # "Rebuilding"); it is regenerable, so it stays out of git. The page graphify emits loads
@@ -225,7 +220,6 @@ brag-output/
 # Regenerable local artifacts, never source.
 .archify/
 .deploy*.cmd
-ci_runs.json
 ci_*.json
 # Agent/MCP session transcripts and tool-call logs (NDJSON)
 *.jsonl
@@ -295,7 +289,6 @@ integrity.json
 # PrintWindow recipe can be pointed at an in-repo directory; the documented default
 # lives outside the repo, so this is a backstop rather than the primary location.
 nav-shots*/
-nav-shots*/**
 
 # Live-state snapshots written by .github/workflows/apply-repo-settings.yml
 live-repo.json
