@@ -1,0 +1,28 @@
+#!/bin/sh
+# Lightweight pre-commit checks for Deltempo.
+# Bypass only when you know why: git commit --no-verify
+
+set -e
+
+# 1. Whitespace errors and leftover conflict markers in staged changes.
+git diff --cached --check
+
+staged=$(git diff --cached --name-only --diff-filter=ACMR)
+
+# 2. Obvious secrets in added lines. This is a cheap backstop, not a scanner.
+if [ -n "$staged" ]; then
+  if git diff --cached --unified=0 | grep -E '^[+].*(-----BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY-----|AKIA[0-9A-Z]{16}|gh[pousr]_[A-Za-z0-9]{20,}|(api[_-]?key|password|secret|token)[[:space:]]*[:=][[:space:]]*[A-Za-z0-9+/=_-]{12,})' >/dev/null 2>&1; then
+    echo "pre-commit: possible secret in staged changes; review before committing" >&2
+    exit 1
+  fi
+fi
+
+# 3. C# formatting drift, only when C# files are staged and dotnet is available.
+if printf '%s\n' "$staged" | grep -qE '\.cs$' && command -v dotnet >/dev/null 2>&1; then
+  if ! dotnet format deltempo.sln --verify-no-changes --no-restore; then
+    echo "pre-commit: dotnet format found drift. Fix with: dotnet format deltempo.sln" >&2
+    exit 1
+  fi
+fi
+
+exit 0
