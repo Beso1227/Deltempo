@@ -60,13 +60,13 @@ param(
 $ErrorActionPreference = "Stop"
 
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
-$workDir = Join-Path $repoRoot ".internal\store-test"
+$workDir = Join-Path ([System.IO.Path]::GetTempPath()) "deltempo-store-test"
 $outDir = Join-Path $repoRoot "packaging\Store\out"
 New-Item -ItemType Directory -Force -Path $workDir | Out-Null
 
 $pfxPath = Join-Path $workDir "deltempo-store-test.pfx"
-# Throwaway credential for a throwaway certificate that never leaves
-# .internal\ (gitignored). The submission package is never signed by us.
+# Throwaway credential for a throwaway certificate that never leaves the
+# temp working directory. The submission package is never signed by us.
 $pfxPassword = "deltempo-store-test"
 
 function Resolve-Signtool {

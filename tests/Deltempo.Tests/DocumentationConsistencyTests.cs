@@ -50,7 +50,6 @@ public class DocumentationConsistencyTests
         "README.md",
         "scripts/benchmark.ps1",
         "scripts/run_tests_for_coverage.cmd",
-        ".internal/superpowers/",          // historical plan logs - local only, never published
         "CONTRIBUTING.md",                 // explains why dotnet test cannot be used
     };
 
@@ -868,7 +867,7 @@ public class DocumentationConsistencyTests
     private static IEnumerable<string> EnumerateInstructionFiles(string root)
     {
         var extensions = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { ".md", ".txt", ".yml", ".yaml", ".ps1", ".cmd" };
-        var skip = new[] { "\\bin\\", "\\obj\\", "\\.git\\", "\\artifacts\\", "\\.internal\\" };
+        var skip = new[] { "\\bin\\", "\\obj\\", "\\.git\\", "\\artifacts\\" };
 
         return Directory.EnumerateFiles(root, "*.*", SearchOption.AllDirectories)
             .Where(f => extensions.Contains(Path.GetExtension(f)))

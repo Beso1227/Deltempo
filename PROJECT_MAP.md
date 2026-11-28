@@ -3,9 +3,9 @@
 Read this before grepping. It is the shortest path from "where does X live" to the
 file that owns X, plus the rules that must not be broken while you are there.
 
-Verified at commit `0713664` (2026-11-09), app version **3.3.0** (release prep; tag pending).
-Nothing here is aspirational: every path and count below is checkable, and the
-place to check is `.ua/knowledge-graph.json` (see *Querying*).
+Verified against the tracked source at commit `d2d9d13` (2026-11-28), app version
+**3.3.0** (release prep; tag pending). This checkout contains only tracked files:
+every path and count below is checkable with `git ls-files` and the source itself.
 
 ## What this is
 
@@ -28,7 +28,7 @@ shell kept in parity with it, and a headless CLI.
 Dependencies are flat and one-directional: every front end references `Core`, and
 only the WinUI shell references `ViewModels`.
 
-## Layers (8, from the knowledge graph)
+## Layers (8)
 
 | Layer | Nodes | What belongs there |
 | --- | --- | --- |
@@ -70,8 +70,9 @@ only the WinUI shell references `ViewModels`.
 5. **The suite runs as an executable.** xunit.v3 on Microsoft.Testing.Platform cannot
    be driven by `dotnet test` on the .NET 10 SDK: build the test project, then run
    `Deltempo.Tests.exe`.
-6. **`docs/` is published to the site.** Internal notes, drafts and agent scratch go
-   to `.internal/` (gitignored), never into `docs/`.
+6. **`docs/` is published to the site.** Internal notes, drafts and agent scratch stay
+   outside the repository (for example in your temp directory), never into `docs/` or
+   tracked paths.
 
 ## Commands
 
@@ -85,16 +86,13 @@ pwsh -ExecutionPolicy Bypass -File scripts\build_release_exe.ps1   # publish\Del
 
 ## Where knowledge lives
 
-| Artifact | Answers | Freshness marker |
-| --- | --- | --- |
-| `.ua/knowledge-graph.json` | file and symbol summaries, layers, guided tour | `.ua/meta.json` → `gitCommitHash` |
-| `.ua/fingerprints.json` | which files changed since the last analysis | — |
-| `graphify-out/graph.json` + `GRAPH_REPORT.md` | call graph, communities, god nodes, PR impact | `.graphify_build_state.json` → built-at commit |
-| `graphify-out/graph.html` | interactive viewer (needs network: vis-network from unpkg) | regenerated with the graph |
-| `.archify/architecture-*/deltempo-architecture.html` | one-page architecture picture: 3 shells → Core → engines → OS surfaces, with the refusal path and the update path | `candidate.json` → `meta.repository.revision` |
-| `.megamemory/` (MCP `megamemory`) | decisions, hard-won patterns, why things are the way they are | per concept |
-| `CONTEXT.md` | canonical domain vocabulary | manual |
-| `docs/` | the published site (source, not notes) | — |
+| Artifact | Answers |
+| --- | --- |
+| `PROJECT_MAP.md` | projects, layers, entry points, invariants, gate commands |
+| `CONTEXT.md` | canonical domain vocabulary |
+| `docs/` | the published site (source, not notes) |
+
+No generated graph, architecture diagram or local memory store is checked in or required.
 
 The site is published from `docs/` to `https://beso1227.github.io/Deltempo/`.
 This repository is the only place the site's content exists: the pages, the
@@ -108,8 +106,8 @@ holds **two hand-written text files and nothing else** — a home page that
 redirects to the project site and declares the icons by absolute URL, and a
 `robots.txt` with one `Sitemap:` line. It keeps no copy of the icons, the
 pages or the sitemap, so there is nothing that can drift, and nothing here has
-to be generated, mirrored or checked for freshness. The exact content of those
-two files is recorded in `.internal/host-root-stub.md`.
+to be generated, mirrored or checked for freshness. Their content lives only in
+that repository.
 
 The icons are the reason the bare domain still answers at all. A search engine
 shows **one favicon per hostname** and finds it by crawling the home page of
@@ -122,53 +120,8 @@ If the project ever takes its own domain, the arrangement changes: a `CNAME` in
 `docs/` makes this repository serve the domain root, `docs/robots.txt` becomes
 the root policy, and the canonical URLs should follow the new domain.
 
-`.archify/` is the only one of these that is **gitignored**: it is agent output from the
-`archify` skill (no CLI, nothing on `PATH` — invoke the skill). The artifact that matters is
-the HTML, and it is self-contained: inline SVG and CSS, one external link that is only the
-upstream credit. Its own gate covers 1440/1600/1920/2048 in light and dark with
-`overflowX: false` at every viewport, so it opens straight from disk. It describes topology,
-not per-file detail — re-run the skill when the components or the arrows between them change,
-not on every commit. Current run: 21 components, 20 relationships, 3 cards, pinned to the
-revision recorded in its `candidate.json`.
-
 ## Querying
 
-```powershell
-# Understand-Anything graph — no dependencies
-node .ua\ua-query.mjs stats
-node .ua\ua-query.mjs file CleanupPlanner
-node .ua\ua-query.mjs layer core-library
-node .ua\ua-query.mjs search "safety shield"
-node .ua\ua-query.mjs edges file:src/Deltempo.Core/Cleaning/CleanupPlanner.cs
-node .ua\ua-query.mjs tour
-```
-
-Through MCP (graphify server), against the same directory:
-
-- `graph_stats`, `god_nodes`, `get_community`, `get_node`, `get_neighbors`
-- `query_graph` (natural language, BFS/DFS), `shortest_path`
-- `list_prs`, `triage_prs`, `get_pr_impact`
-
-Through MCP (megamemory server): `list_roots` at session start, `understand` before a
-task, `create_concept` / `update_concept` after one.
-
-## Rebuilding
-
-```powershell
-graphify update . --force      # re-extract code, no LLM needed (~1 min, 7k+ nodes)
-scripts\generate_graphify.ps1  # same thing, as a script
-```
-
-`/understand` (the Understand-Anything skill) rebuilds `.ua/` incrementally from
-`.ua/fingerprints.json`; it is the only tool that writes the layer and tour data.
-
-The architecture diagram is regenerated by the `archify` skill, not by a command: it takes a
-`candidate.json` (components, connections, cards), delivers the HTML and then runs its own
-validate → deliver → check → browser-check gates. Opening the HTML needs nothing — no build,
-no server, no network.
-
-**Staleness rule:** if `.ua/meta.json`'s `gitCommitHash` is not `HEAD`, the summaries
-predate your checkout — `node .ua\ua-query.mjs stats` says so in one line. The same
-check for graphify is at the top of `graph_stats` output. For archify, compare
-`candidate.json` → `meta.repository.revision` with `git log`; because it only draws
-components, a revision behind HEAD is normal and only matters if `src/` changed shape.
+Use `grep`/`glob` and read the source. `PROJECT_MAP.md` gives the layer map and
+`CONTEXT.md` defines domain terms. No generated graph, diagram or local memory
+store exists in this checkout, so there is no artifact to refresh or rebuild.

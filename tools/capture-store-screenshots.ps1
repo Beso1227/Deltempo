@@ -59,7 +59,7 @@ public class DeltempoCapture {
 [void][DeltempoCapture]::SetProcessDPIAware()
 
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
-if (-not $OutputDir) { $OutputDir = Join-Path $repoRoot ".internal\store-listing" }
+if (-not $OutputDir) { $OutputDir = Join-Path ([System.IO.Path]::GetTempPath()) "deltempo-store-listing" }
 New-Item -ItemType Directory -Force -Path $OutputDir | Out-Null
 
 $exe = Join-Path $repoRoot (
