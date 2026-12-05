@@ -102,6 +102,8 @@ public static class LockedFileCollector
     /// </remarks>
     public static List<InUseApp> AggregateByApplication(IEnumerable<LockedFileItem> rows)
     {
+        ArgumentNullException.ThrowIfNull(rows);
+
         var apps = new Dictionary<(string Name, int Pid), InUseApp>(NameComparer);
 
         foreach (LockedFileItem row in rows)

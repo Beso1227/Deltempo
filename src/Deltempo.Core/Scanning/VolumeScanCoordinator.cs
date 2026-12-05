@@ -140,7 +140,7 @@ public static class VolumeScanCoordinator
         CancellationToken ct = default,
         Action<string, TimeSpan>? diagnostics = null)
     {
-        if (items == null) return;
+        if (items == null || pathSelector == null || itemAction == null) return;
         if (maxParallelismPerVolume <= 0) maxParallelismPerVolume = DefaultMaxParallelismPerVolume;
 
         // 1. Group items by resolved volume partition. The selector can be surprisingly

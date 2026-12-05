@@ -24,6 +24,8 @@ public class LocalizationServiceTests : IDisposable
 
     public void Dispose()
     {
+        GC.SuppressFinalize(this);
+
         // xunit creates one instance per test, so this runs after each test in the
         // class. Restoring the language keeps the switch from leaking into the next
         // class in this collection.

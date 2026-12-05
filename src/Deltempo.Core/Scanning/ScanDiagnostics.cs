@@ -17,6 +17,8 @@ public static class ScanDiagnostics
         Action<string, LogLevel> log,
         LogLevel level = LogLevel.Info)
     {
+        if (log == null) return;
+
         if (elapsed.TotalMilliseconds >= MinVolumeResolutionMs)
         {
             log($"[Scan timing] Volume resolution '{volume}' took {elapsed.TotalMilliseconds:N0} ms", level);

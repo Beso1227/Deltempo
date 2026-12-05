@@ -10,8 +10,13 @@ git diff --cached --check
 staged=$(git diff --cached --name-only --diff-filter=ACMR)
 
 # 2. Obvious secrets in added lines. This is a cheap backstop, not a scanner.
+# tests/Deltempo.Tests/LiveDiagnosticsTests.cs is exempt: it intentionally holds
+# synthetic credential-shaped strings (a fake api_key/Bearer value) to prove
+# LiveDiagnostics redacts them, so scanning it flags the fixture, not a leak.
+# No real secret may ever be added to that file; the whitespace (1) and format
+# (3) checks still apply to it.
 if [ -n "$staged" ]; then
-  if git diff --cached --unified=0 | grep -E '^[+].*(-----BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY-----|AKIA[0-9A-Z]{16}|gh[pousr]_[A-Za-z0-9]{20,}|(api[_-]?key|password|secret|token)[[:space:]]*[:=][[:space:]]*[A-Za-z0-9+/=_-]{12,})' >/dev/null 2>&1; then
+  if git diff --cached --unified=0 -- . ':(exclude)tests/Deltempo.Tests/LiveDiagnosticsTests.cs' | grep -E '^[+].*(-----BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY-----|AKIA[0-9A-Z]{16}|gh[pousr]_[A-Za-z0-9]{20,}|(api[_-]?key|password|secret|token)[[:space:]]*[:=][[:space:]]*[A-Za-z0-9+/=_-]{12,})' >/dev/null 2>&1; then
     echo "pre-commit: possible secret in staged changes; review before committing" >&2
     exit 1
   fi
