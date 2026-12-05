@@ -38,6 +38,37 @@ public class MemoryAreaSnapshot
     public string FormattedFree => TargetFolderInfo.FormatBytes(FreeBytes);
     public string FormattedUsedPercent => $"{UsedPercent:F1}%";
 
+    /// <summary>Plain verb shown on the per-area button — no kernel jargon.</summary>
+    public string ActionLabel => Target switch
+    {
+        MemoryTargetType.WorkingSet => "Trim",
+        MemoryTargetType.ModifiedPageList => "Write to disk",
+        MemoryTargetType.CombinedPageList => "Merge pages",
+        _ => "Clear cache"
+    };
+
+    /// <summary>What the button actually does, in words a regular user can act on.</summary>
+    public string ActionHelp => Target switch
+    {
+        MemoryTargetType.WorkingSet =>
+            "Trim cached memory from background apps. Nothing is closed and the pages are re-read when needed.",
+        MemoryTargetType.StandbyList =>
+            "Clear inactive cached pages. Active apps are untouched; pages are re-read from disk when needed.",
+        MemoryTargetType.StandbyListLowPriority =>
+            "Clear low-priority cached pages that are not in active use.",
+        MemoryTargetType.SystemFileCache =>
+            "Clear the system file cache. Files are re-read from disk on next access.",
+        MemoryTargetType.ModifiedPageList =>
+            "Write changed pages to disk now, then clear them from RAM. This can cause extra disk activity.",
+        MemoryTargetType.CombinedPageList =>
+            "Merge identical memory pages inside Windows. An internal cleanup, not a speed boost.",
+        MemoryTargetType.ModifiedFileCache =>
+            "Clear the drive's write cache. Requires Administrator.",
+        MemoryTargetType.RegistryCache =>
+            "Clear cached registry data. Registry access may briefly pause.",
+        _ => "Clear cached memory. Pages are re-read when needed."
+    };
+
     public string IconGlyph => Target switch
     {
         MemoryTargetType.WorkingSet => "\uE950", // memory chip
@@ -54,7 +85,7 @@ public class MemoryAreaSnapshot
     // Severity is data, not a brush.
     //
     // This used to expose WPF SolidColorBrush properties, which forced Core to
-    // compile against System.Windows.Media and made the WinUI 3 port unable to
+    // compile against System.Windows.Media and made a headless port unable to
     // consume this model at all. The 70/90 thresholds are design intent worth
     // keeping, so they live here as a level plus an ARGB hex string; each UI
     // resolves the hex with its own brush factory.
@@ -189,7 +220,10 @@ public static partial class MemoryOptimizerService
         "securityhealthservice", "securityhealthsystray", "mpdefendercoreprocess", "mpdefendercoreservice",
         "sense", "secure system", "vmmem", "vmmemwsl", "dasHost", "lsiso", "ngcsvc",
         "compattelrunner", "deviceassociationframeworkproviderhost", "tiworker", "trustedinstaller",
-        "wlanext", "wudfhost", "sedsvc", "mpsvc"
+        "wlanext", "wudfhost", "sedsvc", "mpsvc",
+
+        // Mod injection hosts must never be trimmed by the per-process memory pass.
+        "windhawk", "windhawksvc"
     };
 
     #endregion
@@ -977,6 +1011,19 @@ public static partial class MemoryOptimizerService
             MemoryTargetType.RegistryCache
         };
     }
+
+    /// <summary>
+    /// The one-click "Smart Clean" set: cached pages and app working sets only. It
+    /// deliberately excludes dirty-page writes, volume cache flush and registry flush,
+    /// which cause disk I/O, need elevation, or can briefly stall the system.
+    /// </summary>
+    public static MemoryTargetType[] SafeSmartTargetTypes() => new[]
+    {
+        MemoryTargetType.WorkingSet,
+        MemoryTargetType.StandbyList,
+        MemoryTargetType.StandbyListLowPriority,
+        MemoryTargetType.SystemFileCache
+    };
 
     /// <summary>
     /// Default active areas cleaned during 1-click RAM boost (WinMemoryCleaner specification).

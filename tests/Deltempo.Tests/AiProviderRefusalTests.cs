@@ -48,5 +48,9 @@ public class AiProviderRefusalTests
         Assert.True(report.ProviderRefused);
         Assert.Equal(AiFailureKind.RateLimited, report.ProviderFailureKind);
         Assert.Contains("RateLimited", report.ProviderUsed, StringComparison.Ordinal);
+
+        // An exhausted free-tier allowance is account-wide too. The batch must stop on
+        // the first file instead of asking the provider once per remaining file.
+        Assert.True(OnlineFileIntelligenceService.IsAccountLevelRefusal(AiFailureKind.FreeTierLimit));
     }
 }

@@ -218,19 +218,19 @@ public partial class ForceDeleteModal : UserControl
         int shielded = _items.Count(i => i.GateTier == ForceDeleteTier.AbsoluteBlock);
         int confirm = _items.Count(i => i.GateTier == ForceDeleteTier.OverrideRequired);
 
-        TargetSummaryText.Text = $"{_items.Count:N0} target{(_items.Count == 1 ? "" : "s")} staged for force delete";
+        TargetSummaryText.Text = _items.Count == 1 ? "1 file or folder ready" : $"{_items.Count:N0} files and folders ready";
 
         if (shielded > 0)
         {
             ProtectedNoticePanel.Visibility = Visibility.Visible;
             ProtectedNoticeText.Text =
-                $"{shielded} target{((shielded == 1) ? " is" : "s are")} strictly shielded (System32, boot files, registry hives, drive roots, Deltempo's own binaries) and can never be deleted.";
+                $"{shielded} item{((shielded == 1) ? " is" : "s are")} protected by Windows (system files, boot files or drive roots) and will be skipped.";
         }
         else if (confirm > 0)
         {
             ProtectedNoticePanel.Visibility = Visibility.Visible;
             ProtectedNoticeText.Text =
-                $"{confirm} target{((confirm == 1) ? " requires" : "s require")} explicit confirmation before deletion.";
+                $"{confirm} item{((confirm == 1) ? " needs" : "s need")} your confirmation before it can be deleted.";
         }
         else
         {
@@ -244,7 +244,7 @@ public partial class ForceDeleteModal : UserControl
     {
         if (_items.Count == 0)
         {
-            TargetSummaryText.Text = "No targets staged.";
+            TargetSummaryText.Text = "No files added yet";
         }
 
         int eligible = EligibleTargets().Count;
@@ -423,7 +423,7 @@ public partial class ForceDeleteModal : UserControl
                     $"Force delete finished: {result.FilesDeleted} file(s), {result.DirectoriesDeleted} folder(s) removed, {result.FormattedFreed} reclaimed.",
                     result.FailedCount > 0 ? LogLevel.Warning : LogLevel.Success);
 
-                // Same rule the WinUI manager applies: a run that removed nothing, or left
+                // The same rule the shell applies: a run that removed nothing, or left
                 // failures and shielded paths behind, is a warning rather than a success.
                 bool removedNothing = result.FilesDeleted == 0
                     && result.DirectoriesDeleted == 0

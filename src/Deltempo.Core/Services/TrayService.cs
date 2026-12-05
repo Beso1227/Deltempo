@@ -28,8 +28,7 @@ public static class TrayService
     // --- Shell-agnostic state -------------------------------------------------
     // The tray icon belongs to a window handle, not to a particular UI framework,
     // so everything below is expressed in HWND terms. The WPF entry point fills
-    // these from its Window; the WinUI entry point supplies them directly and
-    // subclasses its own window.
+    // these from its Window.
     private static IntPtr _trayHwnd = IntPtr.Zero;
     private static Action<Action>? _invoke;
     private static Action? _showContextMenu;
@@ -116,7 +115,7 @@ public static class TrayService
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     private static extern int RegisterWindowMessage(string lpString);
 
-    // Subclassing is how a shell that owns its own window procedure (WinUI 3) lets
+    // Subclassing is how a shell that owns its own window procedure lets
     // this service see tray messages on its window. SetWindowSubclass chains with
     // whatever the shell installed instead of replacing it, and supports more than
     // one subclass per window.
@@ -360,7 +359,9 @@ public static class TrayService
         {
             var mem = MemoryOptimizerService.GetMemoryInfo();
             var drive = DriveTelemetryService.GetSystemDriveTelemetry();
-            string driveStr = $"{drive.DriveLetter} {drive.FormattedFree} free";
+            string driveStr = drive.MeasurementSucceeded
+                ? $"{drive.DriveLetter} {drive.FormattedFree} free"
+                : "drive space unavailable";
             string tip = $"Deltempo Guardian\nRAM: {mem.UsedPercent:0.0}% | Storage: {driveStr}\nStatus: Active & Protected";
             return tip.Length > 120 ? tip[..120] : tip;
         }
@@ -822,6 +823,8 @@ public static class TrayService
     {
         ArgumentNullException.ThrowIfNull(telemetry);
 
+        // Never warn from a failed measurement - zero bytes must not look like an empty disk.
+        if (!telemetry.MeasurementSucceeded) return;
         if (!SettingsService.Current.LowDiskAlertEnabled) return;
 
         double freeGb = (double)telemetry.FreeBytes / (1024 * 1024 * 1024);

@@ -762,7 +762,7 @@ public class AiSettingsTests
                 s.SetAiApiKey("OpenRouter", "test-key");
             });
 
-            // GetAiReadiness(out reason) is the live API - the WPF and WinUI shells both
+            // GetAiReadiness(out reason) is the live API - the WPF shell and CLI both
             // read it to explain why Ask AI cannot run. The old GetAiUnavailableReason
             // wrapper had no product caller.
             var readiness = LargeFileHunterService.GetAiReadiness(out string? reason);

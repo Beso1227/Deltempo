@@ -3,6 +3,7 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
 using WinTempCleaner.Core.Cleaning;
+using WinTempCleaner.Core.Diagnostics;
 using WinTempCleaner.Core.Discovery;
 using WinTempCleaner.Core.Safety;
 using WinTempCleaner.Core.Scanning;
@@ -13,6 +14,13 @@ namespace WinTempCleaner.Services;
 
 public partial class CleanerService
 {
+    /// <summary>
+    /// Test seam for the component-store analyser. Production always uses DISM; tests
+    /// substitute a deterministic implementation so a scan can be checked without
+    /// touching the real servicing stack.
+    /// </summary>
+    internal static Func<CancellationToken, Task<ComponentStoreAnalysis?>>? ComponentStoreAnalysisOverride { get; set; }
+
     private static void UiInvoke(Action action)
     {
         try
@@ -28,7 +36,7 @@ public partial class CleanerService
             System.Diagnostics.Debug.WriteLine($"[Deltempo.Cleaner] UiInvoke dispatcher fallback: {ex.Message}");
         }
 
-        // No WPF Application (the WinUI 3 shell): ask the host how to reach its UI
+        // No WPF Application (headless CLI): ask the host how to reach its UI
         // thread instead of running the callback inline on a worker thread.
         UiDispatcher.Invoke(action);
     }
@@ -541,7 +549,12 @@ public partial class CleanerService
         {
             try
             {
-                return StoreAppOrphanResolver.Resolve();
+                var targets = StoreAppOrphanResolver.Resolve(out var status);
+                if (status == StoreAppOrphanDetectionStatus.EvidenceUnavailable)
+                {
+                    System.Diagnostics.Trace.WriteLine("[Deltempo] " + StoreAppOrphanResolver.EvidenceUnavailableMessage);
+                }
+                return targets;
             }
             catch (Exception ex)
             {
@@ -550,6 +563,13 @@ public partial class CleanerService
             }
         }, ct);
     }
+
+    /// <summary>
+    /// Status of the last Store-app orphan scan. Shells should show this next to any
+    /// "zero orphans" result so an unreadable repository is not mistaken for a clean machine.
+    /// </summary>
+    public static StoreAppOrphanDetectionStatus StoreOrphanDetectionStatus
+        => StoreAppOrphanResolver.LastDetectionStatus;
 
     public static async Task<List<TargetFolderInfo>> LoadDynamicRulepackTargetsAsync(CancellationToken ct = default)
     {
@@ -580,142 +600,191 @@ public partial class CleanerService
         }, ct);
     }
 
-    public async Task ScanFolderAsync(TargetFolderInfo folder, Action<string, LogLevel> logAction, CancellationToken ct, bool safeMode24Hours = false)
+    public async Task ScanFolderAsync(
+        TargetFolderInfo folder,
+        Action<string, LogLevel> logAction,
+        CancellationToken ct,
+        bool safeMode24Hours = false,
+        bool forceSystemAnalysis = false)
     {
         ArgumentNullException.ThrowIfNull(folder);
 
         folder.IsScanning = true;
         folder.StatusMessage = "Scanning...";
-
-        if (folder.RequiresAdmin && !ElevationService.IsRunAsAdmin())
+        long scanStart = Environment.TickCount64;
+        LiveDiagnostics.Event("scan", "start", new
         {
-            folder.SizeBytes = 0;
-            folder.FileCount = 0;
-            folder.FolderCount = 0;
-            folder.TopFiles = new List<JunkFileItem>();
-            folder.StatusMessage = "Requires Admin";
-            folder.IsScanning = false;
-            return;
-        }
+            id = folder.Id,
+            name = folder.Name,
+            safeMode = safeMode24Hours,
+            forceSystemAnalysis
+        });
 
-        await Task.Run(async () =>
+        try
         {
-            EnableFileManagementPrivileges();
-
-            if (folder.IsSpecialShellTarget && folder.Id == "RecycleBin")
+            if (folder.RequiresAdmin && !ElevationService.IsRunAsAdmin())
             {
-                ScanRecycleBin(folder, logAction);
-                UiInvoke(() => folder.IsScanning = false);
+                folder.SizeBytes = 0;
+                folder.FileCount = 0;
+                folder.FolderCount = 0;
+                folder.TopFiles = new List<JunkFileItem>();
+                folder.StatusMessage = "Requires Admin";
+                folder.IsScanning = false;
                 return;
             }
 
-            if (folder.Id == "SystemRestorePoints")
+            await Task.Run(async () =>
             {
-                ScanRestorePoints(folder, logAction);
-                UiInvoke(() => folder.IsScanning = false);
-                return;
-            }
+                EnableFileManagementPrivileges();
 
-            if (folder.Id == "WinUpdateCleanup")
-            {
-                await ScanWindowsUpdateCleanupAsync(folder, logAction, ct).ConfigureAwait(false);
-                UiInvoke(() => folder.IsScanning = false);
-                return;
-            }
-
-            if (folder.Id == "DeviceDriverPackages")
-            {
-                var targetDirs = ResolveDirectoriesForFolder(folder);
-                if (targetDirs.Count > 0)
+                if (folder.IsSpecialShellTarget && folder.Id == "RecycleBin")
                 {
-                    ScanDirectoryList(folder, targetDirs, folder.Name, logAction, ct, safeMode24Hours);
-                }
-
-                try
-                {
-                    var driverStoreResult = await WindowsDriverMaintenanceService.ScanSupersededDriverPackagesAsync(ct).ConfigureAwait(false);
-                    if (driverStoreResult.TotalSupersededBytes > 0 || driverStoreResult.SupersededPackageCount > 0)
-                    {
-                        UiInvoke(() =>
-                        {
-                            folder.SizeBytes += driverStoreResult.TotalSupersededBytes;
-                            folder.FileCount += driverStoreResult.SupersededPackageCount;
-
-                            var currentTop = folder.TopFiles?.ToList() ?? new List<JunkFileItem>();
-                            foreach (var pkg in driverStoreResult.SupersededPackages.OrderByDescending(p => p.EstimatedSizeBytes).Take(15))
-                            {
-                                currentTop.Add(new JunkFileItem
-                                {
-                                    FileName = $"{pkg.PublishedName} ({pkg.OriginalName})",
-                                    FilePath = string.IsNullOrEmpty(pkg.FolderPath) ? $"DriverStore\\{pkg.PublishedName}" : pkg.FolderPath,
-                                    SizeBytes = pkg.EstimatedSizeBytes,
-                                    LastModified = pkg.DriverDate?.ToLocalTime() ?? DateTime.Now
-                                });
-                            }
-                            folder.TopFiles = currentTop.OrderByDescending(f => f.SizeBytes).Take(30).ToList();
-                            folder.StatusMessage = driverStoreResult.SupersededPackages.Any(p => p.State == DriverPackageState.Staged)
-                                ? $"Ready: {TargetFolderInfo.FormatBytes(folder.SizeBytes)} ({driverStoreResult.SupersededPackageCount} obsolete/never-installed packages)"
-                                : $"Ready: {TargetFolderInfo.FormatBytes(folder.SizeBytes)} ({driverStoreResult.SupersededPackageCount} superseded packages)";
-                        });
-
-                        logAction(
-                            $"DriverStore Analysis: {driverStoreResult.SupersededPackageCount:N0} reclaimable packages " +
-                            $"({driverStoreResult.StagedPackageCount:N0} never installed, {TargetFolderInfo.FormatBytes(driverStoreResult.TotalSupersededBytes)}). " +
-                            $"Retained {driverStoreResult.BoundPackageCount:N0} active and {driverStoreResult.InstalledPackageCount:N0} installed packages.",
-                            LogLevel.Info);
-                    }
-                    else
-                    {
-                        UiInvoke(() => folder.StatusMessage =
-                            $"Ready: {TargetFolderInfo.FormatBytes(folder.SizeBytes)} ({driverStoreResult.BoundPackageCount + driverStoreResult.InstalledPackageCount} drivers active)");
-                    }
-                }
-                catch (Exception ex)
-                {
-                    logAction($"Note during DriverStore inspection: {ex.Message}", LogLevel.Info);
-                }
-
-                UiInvoke(() => folder.IsScanning = false);
-                return;
-            }
-
-            try
-            {
-                var targetDirs = ResolveDirectoriesForFolder(folder);
-                if (targetDirs.Count > 0)
-                {
-                    ScanDirectoryList(folder, targetDirs, folder.Name, logAction, ct, safeMode24Hours);
+                    ScanRecycleBin(folder, logAction);
                     UiInvoke(() => folder.IsScanning = false);
                     return;
                 }
 
-                UiInvoke(() => folder.SizeBytes = 0);
-                UiInvoke(() => folder.FileCount = 0);
-                UiInvoke(() => folder.FolderCount = 0);
-                UiInvoke(() => folder.TopFiles = new List<JunkFileItem>());
-                UiInvoke(() => folder.StatusMessage = "Empty or Not Found");
-                UiInvoke(() => folder.IsScanning = false);
-                return;
-            }
-            catch (UnauthorizedAccessException ex)
+                if (folder.Id == "SystemRestorePoints")
+                {
+                    ScanRestorePoints(folder, logAction);
+                    UiInvoke(() => folder.IsScanning = false);
+                    return;
+                }
+
+                if (folder.Id == "WinUpdateCleanup")
+                {
+                    // DISM /AnalyzeComponentStore can run for minutes. This scope is
+                    // deliberately never pre-selected because cleaning it is irreversible,
+                    // yet "Scan all" used to analyse it on every pass - leaving the progress
+                    // bar parked at 26/27 while every other scope had already finished.
+                    // Analyse it only when the user opted in (or a host asks explicitly).
+                    if (!forceSystemAnalysis && !folder.IsSelected)
+                    {
+                        UiInvoke(() =>
+                        {
+                            folder.SizeBytes = 0;
+                            folder.FileCount = 0;
+                            folder.FolderCount = 0;
+                            folder.TopFiles = new List<JunkFileItem>();
+                            folder.HasError = false;
+                            folder.StatusMessage = "Select this category to analyze the component store";
+                            folder.IsScanning = false;
+                        });
+                        return;
+                    }
+
+                    await ScanWindowsUpdateCleanupAsync(folder, logAction, ct).ConfigureAwait(false);
+                    UiInvoke(() => folder.IsScanning = false);
+                    return;
+                }
+
+                if (folder.Id == "DeviceDriverPackages")
+                {
+                    var targetDirs = ResolveDirectoriesForFolder(folder);
+                    if (targetDirs.Count > 0)
+                    {
+                        ScanDirectoryList(folder, targetDirs, folder.Name, logAction, ct, safeMode24Hours);
+                    }
+
+                    try
+                    {
+                        var driverStoreResult = await WindowsDriverMaintenanceService.ScanSupersededDriverPackagesAsync(ct).ConfigureAwait(false);
+                        if (driverStoreResult.TotalSupersededBytes > 0 || driverStoreResult.SupersededPackageCount > 0)
+                        {
+                            UiInvoke(() =>
+                            {
+                                folder.SizeBytes += driverStoreResult.TotalSupersededBytes;
+                                folder.FileCount += driverStoreResult.SupersededPackageCount;
+
+                                var currentTop = folder.TopFiles?.ToList() ?? new List<JunkFileItem>();
+                                foreach (var pkg in driverStoreResult.SupersededPackages.OrderByDescending(p => p.EstimatedSizeBytes).Take(15))
+                                {
+                                    currentTop.Add(new JunkFileItem
+                                    {
+                                        FileName = $"{pkg.PublishedName} ({pkg.OriginalName})",
+                                        FilePath = string.IsNullOrEmpty(pkg.FolderPath) ? $"DriverStore\\{pkg.PublishedName}" : pkg.FolderPath,
+                                        SizeBytes = pkg.EstimatedSizeBytes,
+                                        LastModified = pkg.DriverDate?.ToLocalTime() ?? DateTime.Now
+                                    });
+                                }
+                                folder.TopFiles = currentTop.OrderByDescending(f => f.SizeBytes).Take(30).ToList();
+                                folder.StatusMessage = driverStoreResult.SupersededPackages.Any(p => p.State == DriverPackageState.Staged)
+                                    ? $"Ready: {TargetFolderInfo.FormatBytes(folder.SizeBytes)} ({driverStoreResult.SupersededPackageCount} obsolete/never-installed packages)"
+                                    : $"Ready: {TargetFolderInfo.FormatBytes(folder.SizeBytes)} ({driverStoreResult.SupersededPackageCount} superseded packages)";
+                            });
+
+                            logAction(
+                                $"DriverStore Analysis: {driverStoreResult.SupersededPackageCount:N0} reclaimable packages " +
+                                $"({driverStoreResult.StagedPackageCount:N0} never installed, {TargetFolderInfo.FormatBytes(driverStoreResult.TotalSupersededBytes)}). " +
+                                $"Retained {driverStoreResult.BoundPackageCount:N0} active and {driverStoreResult.InstalledPackageCount:N0} installed packages.",
+                                LogLevel.Info);
+                        }
+                        else
+                        {
+                            UiInvoke(() => folder.StatusMessage =
+                                $"Ready: {TargetFolderInfo.FormatBytes(folder.SizeBytes)} ({driverStoreResult.BoundPackageCount + driverStoreResult.InstalledPackageCount} drivers active)");
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        logAction($"Note during DriverStore inspection: {ex.Message}", LogLevel.Info);
+                    }
+
+                    UiInvoke(() => folder.IsScanning = false);
+                    return;
+                }
+
+                try
+                {
+                    var targetDirs = ResolveDirectoriesForFolder(folder);
+                    if (targetDirs.Count > 0)
+                    {
+                        ScanDirectoryList(folder, targetDirs, folder.Name, logAction, ct, safeMode24Hours);
+                        UiInvoke(() => folder.IsScanning = false);
+                        return;
+                    }
+
+                    UiInvoke(() => folder.SizeBytes = 0);
+                    UiInvoke(() => folder.FileCount = 0);
+                    UiInvoke(() => folder.FolderCount = 0);
+                    UiInvoke(() => folder.TopFiles = new List<JunkFileItem>());
+                    UiInvoke(() => folder.StatusMessage = "Empty or Not Found");
+                    UiInvoke(() => folder.IsScanning = false);
+                    return;
+                }
+                catch (UnauthorizedAccessException ex)
+                {
+                    UiInvoke(() => folder.StatusMessage = "Access Denied (Admin Required)");
+                    UiInvoke(() => folder.HasError = true);
+                    UiInvoke(() => folder.ErrorMessage = ex.Message);
+                    logAction($"Admin privileges required to scan {folder.Name}: {ex.Message}", LogLevel.Warning);
+                }
+                catch (Exception ex)
+                {
+                    UiInvoke(() => folder.StatusMessage = "Scan Error");
+                    UiInvoke(() => folder.HasError = true);
+                    UiInvoke(() => folder.ErrorMessage = ex.Message);
+                    logAction($"Error scanning {folder.Name}: {ex.Message}", LogLevel.Error);
+                }
+                finally
+                {
+                    UiInvoke(() => folder.IsScanning = false);
+                }
+            }, ct);
+        }
+        finally
+        {
+            LiveDiagnostics.Event("scan", "end", new
             {
-                UiInvoke(() => folder.StatusMessage = "Access Denied (Admin Required)");
-                UiInvoke(() => folder.HasError = true);
-                UiInvoke(() => folder.ErrorMessage = ex.Message);
-                logAction($"Admin privileges required to scan {folder.Name}: {ex.Message}", LogLevel.Warning);
-            }
-            catch (Exception ex)
-            {
-                UiInvoke(() => folder.StatusMessage = "Scan Error");
-                UiInvoke(() => folder.HasError = true);
-                UiInvoke(() => folder.ErrorMessage = ex.Message);
-                logAction($"Error scanning {folder.Name}: {ex.Message}", LogLevel.Error);
-            }
-            finally
-            {
-                UiInvoke(() => folder.IsScanning = false);
-            }
-        }, ct);
+                id = folder.Id,
+                name = folder.Name,
+                sizeBytes = folder.SizeBytes,
+                fileCount = folder.FileCount,
+                status = folder.StatusMessage,
+                error = folder.ErrorMessage,
+                ms = Environment.TickCount64 - scanStart
+            });
+        }
     }
 
     #region Directory Resolvers (Single Source of Truth for Scan & Clean)
@@ -799,6 +868,8 @@ public partial class CleanerService
         {
             if (ct.IsCancellationRequested) break;
 
+            int before = fileCount;
+            var sw = System.Diagnostics.Stopwatch.StartNew();
             try
             {
                 NativeFileScanner.ScanDirectory(dir, file =>
@@ -846,6 +917,14 @@ public partial class CleanerService
             catch (Exception ex)
             {
                 System.Diagnostics.Trace.WriteLine($"[Deltempo] Suppressed exception: {ex.Message}");
+            }
+
+            // Diagnostic breadcrumb for the next "scan is slow" report: a category that
+            // takes >250 ms on one of its directories now says which one and how long.
+            sw.Stop();
+            if (sw.Elapsed.TotalMilliseconds >= 250)
+            {
+                logAction($"[Scan timing] {categoryTitle} / {dir}: {sw.Elapsed.TotalMilliseconds:N0} ms, {fileCount - before:N0} files", LogLevel.Info);
             }
         }
 
@@ -945,7 +1024,9 @@ public partial class CleanerService
     {
         try
         {
-            var analysis = await DismComponentStoreAnalyzer.AnalyzeAsync(ct).ConfigureAwait(false);
+            var analysis = ComponentStoreAnalysisOverride != null
+                ? await ComponentStoreAnalysisOverride(ct).ConfigureAwait(false)
+                : await DismComponentStoreAnalyzer.AnalyzeAsync(ct).ConfigureAwait(false);
             if (analysis == null || !analysis.HasData)
             {
                 UiInvoke(() =>
@@ -1023,502 +1104,542 @@ public partial class CleanerService
         // this file" from "we tried and failed" is forced to report a run where every
         // deletion errored as a success with zero bytes reclaimed.
         int filesFailed = 0;
-
-        await Task.Run(async () =>
+        long cleanStart = Environment.TickCount64;
+        LiveDiagnostics.Event("clean", "start", new
         {
-            EnableFileManagementPrivileges();
+            id = folder.Id,
+            name = folder.Name,
+            safeMode = safeMode24Hours
+        });
 
-            if (folder.IsSpecialShellTarget && folder.Id == "RecycleBin")
+        try
+        {
+            await Task.Run(async () =>
             {
-                try
-                {
-                    if (folder.SizeBytes == 0 && folder.FileCount == 0)
-                    {
-                        ScanRecycleBin(folder, (m, l) => { });
-                    }
-                    long initialSize = folder.SizeBytes;
-                    int initialCount = folder.FileCount;
-                    uint flags = SHERB_NOCONFIRMATION | SHERB_NOPROGRESSUI | SHERB_NOSOUND;
-                    int hresult = SHEmptyRecycleBin(IntPtr.Zero, null, flags);
-                    if (hresult == 0)
-                    {
-                        freedBytes = initialSize;
-                        filesDeleted = initialCount;
-                        UiInvoke(() => folder.SizeBytes = 0);
-                        UiInvoke(() => folder.FileCount = 0);
-                        UiInvoke(() => folder.StatusMessage = "Emptied successfully");
-                        logAction($"Emptied Recycle Bin: {TargetFolderInfo.FormatBytes(freedBytes)} reclaimed", LogLevel.Success);
-                    }
-                    else
-                    {
-                        UiInvoke(() => folder.StatusMessage = "Empty");
-                    }
-                }
-                catch (Exception ex)
-                {
-                    UiInvoke(() => folder.StatusMessage = "Error emptying");
-                    logAction($"Error emptying Recycle Bin: {ex.Message}", LogLevel.Error);
-                }
-                finally
-                {
-                    UiInvoke(() => folder.IsCleaning = false);
-                }
-                return;
-            }
+                EnableFileManagementPrivileges();
 
-            if (folder.Id == "SystemRestorePoints")
-            {
-                try
+                if (folder.IsSpecialShellTarget && folder.Id == "RecycleBin")
                 {
-                    var (ok, reclaimed, msg) = CleanRestorePointsAsync(false, logAction, ct).GetAwaiter().GetResult();
-                    if (ok && reclaimed > 0)
+                    try
                     {
-                        freedBytes = reclaimed;
-                        filesDeleted = 1;
-                        UiInvoke(() => folder.SizeBytes = 0);
-                        UiInvoke(() => folder.FileCount = 0);
-                        UiInvoke(() => folder.StatusMessage = $"Reclaimed: {TargetFolderInfo.FormatBytes(reclaimed)}");
-                    }
-                    else
-                    {
-                        UiInvoke(() => folder.StatusMessage = "Preserved Latest / Clean");
-                    }
-                }
-                catch (Exception ex)
-                {
-                    UiInvoke(() => folder.StatusMessage = "Error");
-                    UiInvoke(() => folder.HasError = true);
-                    UiInvoke(() => folder.ErrorMessage = ex.Message);
-                    logAction($"Error cleaning restore points: {ex.Message}", LogLevel.Warning);
-                }
-                finally
-                {
-                    UiInvoke(() => folder.IsCleaning = false);
-                }
-                return;
-            }
-
-            if (folder.Id == "WinUpdateCleanup")
-            {
-                try
-                {
-                    var (ok, reclaimed, message) = await RunDismComponentCleanupAsync(logAction, ct, resetBase: true).ConfigureAwait(false);
-                    if (ok)
-                    {
-                        freedBytes = reclaimed;
-                        filesDeleted = 1;
-                        UiInvoke(() =>
+                        if (folder.SizeBytes == 0 && folder.FileCount == 0)
                         {
-                            folder.SizeBytes = 0;
-                            folder.FileCount = 0;
-                            folder.StatusMessage = reclaimed > 0
-                                ? $"Reclaimed: {TargetFolderInfo.FormatBytes(reclaimed)}"
-                                : "Cleaned (0 B reclaimed)";
-                        });
-                        logAction(message, LogLevel.Success);
-                    }
-                    else
-                    {
-                        UiInvoke(() =>
-                        {
-                            folder.StatusMessage = "Cleanup Failed";
-                            folder.HasError = true;
-                            folder.ErrorMessage = message;
-                        });
-                        filesFailed++;
-                        logAction(message, LogLevel.Warning);
-                    }
-                }
-                catch (OperationCanceledException)
-                {
-                    throw;
-                }
-                catch (Exception ex)
-                {
-                    UiInvoke(() => folder.StatusMessage = "Cleanup Failed");
-                    UiInvoke(() => folder.HasError = true);
-                    UiInvoke(() => folder.ErrorMessage = ex.Message);
-                    filesFailed++;
-                    logAction($"Error cleaning the Windows component store: {ex.Message}", LogLevel.Warning);
-                }
-                finally
-                {
-                    UiInvoke(() => folder.IsCleaning = false);
-                }
-                return;
-            }
-
-            if (folder.IsOrphanedAppFolder)
-            {
-                try
-                {
-                    if (Directory.Exists(folder.FolderPath))
-                    {
-                        // Enumerate without descending into reparse points. Two reasons, both
-                        // real on a developer profile: a junction to a shared store (installed
-                        // skills, plugins) is counted once per link, inflating the reported
-                        // reclaimable size by the same amount repeatedly; and traversal would
-                        // enter linked trees that this folder does not actually own.
-                        var residualEnum = new EnumerationOptions
-                        {
-                            IgnoreInaccessible = true,
-                            RecurseSubdirectories = true,
-                            AttributesToSkip = FileAttributes.ReparsePoint
-                        };
-
-                        if (folder.SizeBytes == 0)
-                        {
-                            try
-                            {
-                                var di = new DirectoryInfo(folder.FolderPath);
-                                var files = di.EnumerateFiles("*", residualEnum).ToList();
-                                folder.SizeBytes = files.Sum(f => f.Length);
-                                folder.FileCount = files.Count;
-                            }
-                            catch { }
+                            ScanRecycleBin(folder, (m, l) => { });
                         }
                         long initialSize = folder.SizeBytes;
-                        int initialFiles = folder.FileCount;
-
-                        // Respect the user's Send-to-Recycle-Bin choice. This path previously
-                        // called LargeFileHunterService.MoveToRecycleBin UNCONDITIONALLY, so
-                        // orphaned-app residuals landed in the Recycle Bin even with the
-                        // toggle off - the exact "I disabled it but files still go to the
-                        // bin" report. Recycle only when the setting says so.
-                        bool recycleResidual = SettingsService.Current.SendToRecycleBin;
-
-                        bool TryRemoveResidual() => recycleResidual
-                            ? LargeFileHunterService.MoveToRecycleBin(folder.FolderPath)
-                            : DeleteOrphanResidualPermanently(folder.FolderPath, logAction);
-
-                        bool ok = TryRemoveResidual();
-                        if (!ok)
-                        {
-                            // Proactively inspect file lockers and terminate non-system helper processes
-                            try
-                            {
-                                var di = new DirectoryInfo(folder.FolderPath);
-                                foreach (var file in di.EnumerateFiles("*", residualEnum))
-                                {
-                                    var lockers = WinTempCleaner.Core.Safety.RestartManagerService.GetLockingProcesses(file.FullName);
-                                    foreach (var locker in lockers)
-                                    {
-                                        if (!WinTempCleaner.Core.Safety.RestartManagerService.IsProtectedSystemProcess(locker.ProcessName))
-                                        {
-                                            try
-                                            {
-                                                using var proc = System.Diagnostics.Process.GetProcessById(locker.ProcessId);
-                                                proc.Kill(entireProcessTree: true);
-                                                proc.WaitForExit(1000);
-                                            }
-                                            catch { }
-                                        }
-                                    }
-                                }
-                                ok = TryRemoveResidual();
-                            }
-                            catch { }
-                        }
-
-                        if (ok)
+                        int initialCount = folder.FileCount;
+                        uint flags = SHERB_NOCONFIRMATION | SHERB_NOPROGRESSUI | SHERB_NOSOUND;
+                        int hresult = SHEmptyRecycleBin(IntPtr.Zero, null, flags);
+                        if (hresult == 0)
                         {
                             freedBytes = initialSize;
-                            filesDeleted = initialFiles;
-                            foldersDeleted = 1;
+                            filesDeleted = initialCount;
                             UiInvoke(() => folder.SizeBytes = 0);
                             UiInvoke(() => folder.FileCount = 0);
-                            UiInvoke(() => folder.StatusMessage = recycleResidual ? "Moved to Recycle Bin (Undoable)" : "Deleted");
-                            logAction(recycleResidual
-                                ? $"Safely recycled residual folder '{folder.FolderPath}' to Windows Recycle Bin ({TargetFolderInfo.FormatBytes(initialSize)})"
-                                : $"Permanently deleted residual folder '{folder.FolderPath}' ({TargetFolderInfo.FormatBytes(initialSize)})",
-                                LogLevel.Success);
+                            UiInvoke(() => folder.StatusMessage = "Emptied successfully");
+                            logAction($"Emptied Recycle Bin: {TargetFolderInfo.FormatBytes(freedBytes)} reclaimed", LogLevel.Success);
                         }
                         else
                         {
-                            UiInvoke(() => folder.StatusMessage = "In Use or Locked");
-                            logAction($"Could not {(recycleResidual ? "recycle" : "delete")} '{folder.FolderPath}'. File may be in use or require admin rights.", LogLevel.Warning);
-                            filesFailed++;
-                        }
-                    }
-                }
-                catch (Exception ex)
-                {
-                    UiInvoke(() => folder.StatusMessage = "Error");
-                    UiInvoke(() => folder.HasError = true);
-                    UiInvoke(() => folder.ErrorMessage = ex.Message);
-                    logAction($"Error cleaning residual folder '{folder.FolderPath}': {ex.Message}", LogLevel.Error);
-                    filesFailed++;
-                }
-                finally
-                {
-                    UiInvoke(() => folder.IsCleaning = false);
-                }
-                return;
-            }
-
-            var directoriesToClean = ResolveDirectoriesForFolder(folder);
-
-            // Use the authoritative CleanupPlanner → CleanupExecutor path
-            bool applyShield = safeMode24Hours && folder.IsSafeModeEligible;
-            bool sendToRecycle = SettingsService.Current.SendToRecycleBin;
-
-            // Phase timing. A cleanup that takes minutes must be able to say WHERE the
-            // minutes went - without this, a slow run is indistinguishable from a
-            // slow disk. One line per scope, in the app's own log, so the next slow
-            // run names its own culprit instead of guessing.
-            var phaseWatch = System.Diagnostics.Stopwatch.StartNew();
-            double planMs = 0;
-            double executeMs = 0;
-            double purgeMs = 0;
-
-            var plan = CleanupPlanner.CreatePlan(
-                scopeId: folder.Id,
-                scopeName: folder.Name,
-                directories: directoriesToClean,
-                category: folder.Category,
-                apply24HourShield: applyShield,
-                sendToRecycleBin: sendToRecycle,
-                ct: ct);
-            planMs = phaseWatch.Elapsed.TotalMilliseconds;
-
-            // Explain a zero-byte result instead of leaving it as a silent dead end.
-            // The scan total includes every file, but the safety engine withholds
-            // Protected and ReviewRequired bytes from deletion; publish that split
-            // so the card can explain itself.
-            var protectedBytes = plan.Actions
-                .Where(a => a.Action == IntendedCleanupAction.SkipProtected)
-                .Sum(a => a.SizeBytes);
-            var reviewRequiredBytes = plan.Actions
-                .Where(a => a.Action == IntendedCleanupAction.SkipReviewRequired)
-                .Sum(a => a.SizeBytes);
-            UiInvoke(() => folder.ProtectedBytes = protectedBytes);
-            UiInvoke(() => folder.ReviewRequiredBytes = reviewRequiredBytes);
-
-            var txResult = await CleanupExecutor.ExecutePlanAsync(
-                plan,
-                directoriesToClean,
-                logAction,
-                progressReport,
-                ct).ConfigureAwait(false);
-            executeMs = phaseWatch.Elapsed.TotalMilliseconds - planMs;
-
-            freedBytes = txResult.TotalFreedBytes;
-            filesDeleted = txResult.TotalItemsFreed;
-            // FailedCount is a real failure signal, not a skip. Counting it inside
-            // filesSkipped (as this line previously did) is what let a run where every
-            // deletion errored still report "files protected: N" and exit successfully.
-            filesFailed = txResult.FailedCount;
-            filesSkipped = txResult.SkippedCount + txResult.ReviewRequiredCount + txResult.UnknownCount;
-
-            // Clean empty subdirectories safely (Targeted bottom-up pruning from affected directories)
-            double purgeStart = phaseWatch.Elapsed.TotalMilliseconds;
-            var candidateDirs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            bool aggressivePrune = SettingsService.Current.AggressiveEmptyFolderPrune;
-
-            if (txResult.AffectedParentDirectories.Count > 0 && !aggressivePrune)
-            {
-                foreach (var parentDir in txResult.AffectedParentDirectories)
-                {
-                    var current = parentDir;
-                    while (!string.IsNullOrEmpty(current))
-                    {
-                        bool isInsideTarget = false;
-                        foreach (var targetPath in directoriesToClean)
-                        {
-                            if (current.StartsWith(targetPath, StringComparison.OrdinalIgnoreCase) &&
-                                !current.Equals(targetPath.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase))
-                            {
-                                isInsideTarget = true;
-                                break;
-                            }
-                        }
-
-                        if (!isInsideTarget) break;
-
-                        candidateDirs.Add(current);
-
-                        try
-                        {
-                            var parent = Directory.GetParent(current);
-                            current = parent?.FullName;
-                        }
-                        catch
-                        {
-                            break;
-                        }
-                    }
-                }
-            }
-            else
-            {
-                // Aggressive mode or fallback: inspect entire target directory trees for empty folders
-                foreach (var targetPath in directoriesToClean)
-                {
-                    if (ct.IsCancellationRequested) break;
-                    if (!Directory.Exists(targetPath)) continue;
-
-                    try
-                    {
-                        var dirInfo = new DirectoryInfo(targetPath);
-                        var enumOptions = new EnumerationOptions
-                        {
-                            IgnoreInaccessible = true,
-                            RecurseSubdirectories = true,
-                            AttributesToSkip = FileAttributes.ReparsePoint
-                        };
-                        foreach (var subDir in dirInfo.EnumerateDirectories("*", enumOptions))
-                        {
-                            candidateDirs.Add(subDir.FullName);
+                            UiInvoke(() => folder.StatusMessage = "Empty");
                         }
                     }
                     catch (Exception ex)
                     {
-                        System.Diagnostics.Trace.WriteLine($"[Deltempo] Suppressed directory enumeration: {ex.Message}");
+                        UiInvoke(() => folder.StatusMessage = "Error emptying");
+                        logAction($"Error emptying Recycle Bin: {ex.Message}", LogLevel.Error);
                     }
+                    finally
+                    {
+                        UiInvoke(() => folder.IsCleaning = false);
+                    }
+                    return;
                 }
-            }
 
-            var subCheckOptions = new EnumerationOptions { IgnoreInaccessible = true };
-
-            // Empty-folder purge. This spent FOUR filesystem round-trips per candidate
-            // folder: Directory.Exists, then ProtectionPolicy.IsProtected (which stats
-            // the path again to rule out a reparse point), then
-            // PathSecurity.IsReparsePointOrLink (a third stat), then a fresh
-            // DirectoryInfo for its Attributes (a fourth). On a machine where one
-            // attribute read costs ~50us - which is what Defender's on-access filter
-            // does to a real system volume - 3,123 folders meant 3,123 x 4 stats, all
-            // of them serial, before a single RemoveDirectoryW.
-            //
-            // Now ONE DirectoryInfo per folder: its attributes answer the existence
-            // question AND the reparse question, and the policy is handed those
-            // attributes instead of re-reading them.
-            //
-            // The loop stays SEQUENTIAL and deepest-first (longer path first, so a
-            // child is removed before its parent is tried). Running it in parallel
-            // would break that order: a parent tried before its child still exists is
-            // not empty, so it would be skipped and never revisited - and the folder
-            // count the user sees would silently drop.
-            foreach (var dirPath in candidateDirs.OrderByDescending(p => p.Length))
-            {
-                if (ct.IsCancellationRequested) break;
-                try
+                if (folder.Id == "SystemRestorePoints")
                 {
-                    var dirInfo = new DirectoryInfo(dirPath);
-                    if (!dirInfo.Exists) continue;
-
-                    FileAttributes attributes = dirInfo.Attributes;
-                    if ((attributes & FileAttributes.ReparsePoint) != 0) continue;
-
-                    // The policy can be told the attributes we already read instead of
-                    // stat-ing the path a second time to rule out a link.
-                    if (ProtectionPolicy.IsProtected(dirPath, out _, attributes)) continue;
-
-                    if (dirInfo.EnumerateFileSystemInfos("*", subCheckOptions).Any())
+                    try
                     {
-                        continue;
-                    }
-
-                    if ((attributes & FileAttributes.ReadOnly) != 0)
-                    {
-                        try { dirInfo.Attributes = FileAttributes.Normal; }
-                        catch (Exception ex)
+                        var (ok, reclaimed, msg) = CleanRestorePointsAsync(false, logAction, ct).GetAwaiter().GetResult();
+                        if (ok && reclaimed > 0)
                         {
-                            System.Diagnostics.Debug.WriteLine($"[Deltempo.Cleaner] Normalizing attributes failed: {ex.Message}");
+                            freedBytes = reclaimed;
+                            filesDeleted = 1;
+                            UiInvoke(() => folder.SizeBytes = 0);
+                            UiInvoke(() => folder.FileCount = 0);
+                            UiInvoke(() => folder.StatusMessage = $"Reclaimed: {TargetFolderInfo.FormatBytes(reclaimed)}");
+                        }
+                        else
+                        {
+                            UiInvoke(() => folder.StatusMessage = "Preserved Latest / Clean");
                         }
                     }
-
-                    if (RemoveDirectoryW(dirInfo.FullName) || !dirInfo.Exists)
+                    catch (Exception ex)
                     {
-                        foldersDeleted++;
+                        UiInvoke(() => folder.StatusMessage = "Error");
+                        UiInvoke(() => folder.HasError = true);
+                        UiInvoke(() => folder.ErrorMessage = ex.Message);
+                        logAction($"Error cleaning restore points: {ex.Message}", LogLevel.Warning);
                     }
-                }
-                catch (Exception ex)
-                {
-                    System.Diagnostics.Trace.WriteLine($"[Deltempo] Suppressed exception: {ex.Message}");
-                }
-            }
-
-            purgeMs = phaseWatch.Elapsed.TotalMilliseconds - purgeStart - executeMs;
-
-            // One line per scope saying where the time went. A cleanup that takes
-            // minutes must be able to name its own slow phase - plan, delete or
-            // folder purge - instead of leaving the user with a total and a guess.
-            System.Diagnostics.Trace.WriteLine(
-                $"[Deltempo] Clean phase timing for '{folder.Id}': " +
-                $"plan {planMs:N0}ms, delete {executeMs:N0}ms, folder purge {purgeMs:N0}ms, " +
-                $"{plan.Actions.Count:N0} planned, {foldersDeleted:N0} folders purged.");
-
-            // Flush Explorer thumbnail databases if cleaned
-            if (folder.Id == "Thumbnails")
-            {
-                try
-                {
-                    SHChangeNotify(0x08000000 /* SHCNE_ASSOCCHANGED */, 0x0000 /* SHCNF_IDLIST */, IntPtr.Zero, IntPtr.Zero);
-                }
-                catch (Exception ex)
-                {
-                    System.Diagnostics.Debug.WriteLine($"[Deltempo.Cleaner] SHChangeNotify failed: {ex.Message}");
-                }
-            }
-
-            // Execute Windows Plug-and-Play Driver Maintenance if Device Driver Packages is cleaned
-            if (folder.Id == "DeviceDriverPackages" && ElevationService.IsRunAsAdmin())
-            {
-                try
-                {
-                    var driverResult = await WindowsDriverMaintenanceService.RunPnpDriverCleanAsync(logAction, ct).ConfigureAwait(false);
-                    if (driverResult.BytesFreed > 0)
+                    finally
                     {
-                        freedBytes += driverResult.BytesFreed;
+                        UiInvoke(() => folder.IsCleaning = false);
                     }
-                    if (driverResult.PackagesPurged > 0)
+                    return;
+                }
+
+                if (folder.Id == "WinUpdateCleanup")
+                {
+                    try
                     {
-                        filesDeleted += driverResult.PackagesPurged;
+                        var (ok, reclaimed, message) = await RunDismComponentCleanupAsync(logAction, ct, resetBase: true).ConfigureAwait(false);
+                        if (ok)
+                        {
+                            freedBytes = reclaimed;
+                            filesDeleted = 1;
+                            UiInvoke(() =>
+                            {
+                                folder.SizeBytes = 0;
+                                folder.FileCount = 0;
+                                folder.StatusMessage = reclaimed > 0
+                                    ? $"Reclaimed: {TargetFolderInfo.FormatBytes(reclaimed)}"
+                                    : "Cleaned (0 B reclaimed)";
+                            });
+                            logAction(message, LogLevel.Success);
+                        }
+                        else
+                        {
+                            UiInvoke(() =>
+                            {
+                                folder.StatusMessage = "Cleanup Failed";
+                                folder.HasError = true;
+                                folder.ErrorMessage = message;
+                            });
+                            filesFailed++;
+                            logAction(message, LogLevel.Warning);
+                        }
                     }
+                    catch (OperationCanceledException)
+                    {
+                        throw;
+                    }
+                    catch (Exception ex)
+                    {
+                        UiInvoke(() => folder.StatusMessage = "Cleanup Failed");
+                        UiInvoke(() => folder.HasError = true);
+                        UiInvoke(() => folder.ErrorMessage = ex.Message);
+                        filesFailed++;
+                        logAction($"Error cleaning the Windows component store: {ex.Message}", LogLevel.Warning);
+                    }
+                    finally
+                    {
+                        UiInvoke(() => folder.IsCleaning = false);
+                    }
+                    return;
                 }
-                catch (Exception ex)
+
+                if (folder.IsOrphanedAppFolder)
                 {
-                    logAction?.Invoke($"Note during PnP driver maintenance: {ex.Message}", LogLevel.Warning);
+                    try
+                    {
+                        if (Directory.Exists(folder.FolderPath))
+                        {
+                            // Enumerate without descending into reparse points. Two reasons, both
+                            // real on a developer profile: a junction to a shared store (installed
+                            // skills, plugins) is counted once per link, inflating the reported
+                            // reclaimable size by the same amount repeatedly; and traversal would
+                            // enter linked trees that this folder does not actually own.
+                            var residualEnum = new EnumerationOptions
+                            {
+                                IgnoreInaccessible = true,
+                                RecurseSubdirectories = true,
+                                AttributesToSkip = FileAttributes.ReparsePoint
+                            };
+
+                            if (folder.SizeBytes == 0)
+                            {
+                                try
+                                {
+                                    var di = new DirectoryInfo(folder.FolderPath);
+                                    var files = di.EnumerateFiles("*", residualEnum).ToList();
+                                    folder.SizeBytes = files.Sum(f => f.Length);
+                                    folder.FileCount = files.Count;
+                                }
+                                catch (Exception ex)
+                                {
+                                    System.Diagnostics.Trace.WriteLine($"[Deltempo] Residual size probe failed for '{folder.FolderPath}': {ex.Message}");
+                                }
+                            }
+                            long initialSize = folder.SizeBytes;
+                            int initialFiles = folder.FileCount;
+
+                            // Respect the user's Send-to-Recycle-Bin choice. This path previously
+                            // called LargeFileHunterService.MoveToRecycleBin UNCONDITIONALLY, so
+                            // orphaned-app residuals landed in the Recycle Bin even with the
+                            // toggle off - the exact "I disabled it but files still go to the
+                            // bin" report. Recycle only when the setting says so.
+                            bool recycleResidual = SettingsService.Current.SendToRecycleBin;
+
+                            bool TryRemoveResidual() => recycleResidual
+                                ? LargeFileHunterService.MoveToRecycleBin(folder.FolderPath)
+                                : DeleteOrphanResidualPermanently(folder.FolderPath, logAction);
+
+                            bool ok = TryRemoveResidual();
+                            if (!ok)
+                            {
+                                // Proactively inspect file lockers and terminate non-system helper processes
+                                try
+                                {
+                                    var di = new DirectoryInfo(folder.FolderPath);
+                                    foreach (var file in di.EnumerateFiles("*", residualEnum))
+                                    {
+                                        var lockers = WinTempCleaner.Core.Safety.RestartManagerService.GetLockingProcesses(file.FullName);
+                                        foreach (var locker in lockers)
+                                        {
+                                            if (!WinTempCleaner.Core.Safety.RestartManagerService.IsProtectedSystemProcess(locker.ProcessName))
+                                            {
+                                                try
+                                                {
+                                                    using var proc = System.Diagnostics.Process.GetProcessById(locker.ProcessId);
+                                                    proc.Kill(entireProcessTree: true);
+                                                    proc.WaitForExit(1000);
+                                                }
+                                                catch (Exception ex)
+                                                {
+                                                    // Non-fatal: the process may have exited between discovery and kill.
+                                                    System.Diagnostics.Trace.WriteLine(
+                                                        $"[Deltempo] Could not terminate locker {locker.ProcessName} (PID {locker.ProcessId}): {ex.Message}");
+                                                }
+                                            }
+                                        }
+                                    }
+                                    ok = TryRemoveResidual();
+                                }
+                                catch (Exception ex)
+                                {
+                                    // Non-fatal: the failure is reported by the normal "not deleted" path below,
+                                    // but the reason must not vanish from diagnostics.
+                                    System.Diagnostics.Trace.WriteLine(
+                                        $"[Deltempo] Residual locker sweep failed for '{folder.FolderPath}': {ex.Message}");
+                                }
+                            }
+
+                            if (ok)
+                            {
+                                freedBytes = initialSize;
+                                filesDeleted = initialFiles;
+                                foldersDeleted = 1;
+                                UiInvoke(() => folder.SizeBytes = 0);
+                                UiInvoke(() => folder.FileCount = 0);
+                                UiInvoke(() => folder.StatusMessage = recycleResidual ? "Moved to Recycle Bin (Undoable)" : "Deleted");
+                                logAction(recycleResidual
+                                    ? $"Safely recycled residual folder '{folder.FolderPath}' to Windows Recycle Bin ({TargetFolderInfo.FormatBytes(initialSize)})"
+                                    : $"Permanently deleted residual folder '{folder.FolderPath}' ({TargetFolderInfo.FormatBytes(initialSize)})",
+                                    LogLevel.Success);
+                            }
+                            else
+                            {
+                                UiInvoke(() => folder.StatusMessage = "In Use or Locked");
+                                logAction($"Could not {(recycleResidual ? "recycle" : "delete")} '{folder.FolderPath}'. File may be in use or require admin rights.", LogLevel.Warning);
+                                filesFailed++;
+                            }
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        UiInvoke(() => folder.StatusMessage = "Error");
+                        UiInvoke(() => folder.HasError = true);
+                        UiInvoke(() => folder.ErrorMessage = ex.Message);
+                        logAction($"Error cleaning residual folder '{folder.FolderPath}': {ex.Message}", LogLevel.Error);
+                        filesFailed++;
+                    }
+                    finally
+                    {
+                        UiInvoke(() => folder.IsCleaning = false);
+                    }
+                    return;
                 }
-            }
 
+                var directoriesToClean = ResolveDirectoriesForFolder(folder);
 
-            folder.LastTransactionResult = txResult;
+                // Use the authoritative CleanupPlanner → CleanupExecutor path
+                bool applyShield = safeMode24Hours && folder.IsSafeModeEligible;
+                bool sendToRecycle = SettingsService.Current.SendToRecycleBin;
 
-            UiInvoke(() => folder.SizeBytes = Math.Max(0, folder.SizeBytes - freedBytes));
-            UiInvoke(() => folder.FileCount = Math.Max(0, folder.FileCount - filesDeleted));
+                // Phase timing. A cleanup that takes minutes must be able to say WHERE the
+                // minutes went - without this, a slow run is indistinguishable from a
+                // slow disk. One line per scope, in the app's own log, so the next slow
+                // run names its own culprit instead of guessing.
+                var phaseWatch = System.Diagnostics.Stopwatch.StartNew();
+                double planMs = 0;
+                double executeMs = 0;
+                double purgeMs = 0;
 
-            if (freedBytes > 0)
-            {
-                UiInvoke(() => folder.StatusMessage = $"Reclaimed: {TargetFolderInfo.FormatBytes(freedBytes)}");
-                logAction?.Invoke($"Cleaned {folder.Name}: {TargetFolderInfo.FormatBytes(freedBytes)} reclaimed ({filesDeleted:N0} deleted, {txResult.InUseLockedCount:N0} in use, {txResult.RecentShieldedCount:N0} shielded <24h, {txResult.PolicyProtectedCount:N0} protected)", LogLevel.Success);
-            }
-            else if (filesSkipped > 0)
-            {
-                if (txResult.InUseLockedCount > 0 && txResult.RecentShieldedCount == 0 && txResult.PolicyProtectedCount == 0)
+                var plan = CleanupPlanner.CreatePlan(
+                    scopeId: folder.Id,
+                    scopeName: folder.Name,
+                    directories: directoriesToClean,
+                    category: folder.Category,
+                    apply24HourShield: applyShield,
+                    sendToRecycleBin: sendToRecycle,
+                    ct: ct);
+                planMs = phaseWatch.Elapsed.TotalMilliseconds;
+
+                // Explain a zero-byte result instead of leaving it as a silent dead end.
+                // The scan total includes every file, but the safety engine withholds
+                // Protected and ReviewRequired bytes from deletion; publish that split
+                // so the card can explain itself.
+                var protectedBytes = plan.Actions
+                    .Where(a => a.Action == IntendedCleanupAction.SkipProtected)
+                    .Sum(a => a.SizeBytes);
+                var reviewRequiredBytes = plan.Actions
+                    .Where(a => a.Action == IntendedCleanupAction.SkipReviewRequired)
+                    .Sum(a => a.SizeBytes);
+                UiInvoke(() => folder.ProtectedBytes = protectedBytes);
+                UiInvoke(() => folder.ReviewRequiredBytes = reviewRequiredBytes);
+
+                var txResult = await CleanupExecutor.ExecutePlanAsync(
+                    plan,
+                    directoriesToClean,
+                    logAction,
+                    progressReport,
+                    ct).ConfigureAwait(false);
+                executeMs = phaseWatch.Elapsed.TotalMilliseconds - planMs;
+
+                freedBytes = txResult.TotalFreedBytes;
+                filesDeleted = txResult.TotalItemsFreed;
+                // FailedCount is a real failure signal, not a skip. Counting it inside
+                // filesSkipped (as this line previously did) is what let a run where every
+                // deletion errored still report "files protected: N" and exit successfully.
+                filesFailed = txResult.FailedCount;
+                filesSkipped = txResult.SkippedCount + txResult.ReviewRequiredCount + txResult.UnknownCount;
+
+                // Clean empty subdirectories safely (Targeted bottom-up pruning from affected directories)
+                double purgeStart = phaseWatch.Elapsed.TotalMilliseconds;
+                var candidateDirs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                bool aggressivePrune = SettingsService.Current.AggressiveEmptyFolderPrune;
+
+                if (txResult.AffectedParentDirectories.Count > 0 && !aggressivePrune)
                 {
-                    UiInvoke(() => folder.StatusMessage = $"In Use ({txResult.InUseLockedCount:N0} locked)");
-                    logAction?.Invoke($"Notice {folder.Name}: {txResult.InUseLockedCount:N0} files currently held open by active running applications", LogLevel.Info);
-                }
-                else if (txResult.RecentShieldedCount > 0)
-                {
-                    UiInvoke(() => folder.StatusMessage = $"Shielded ({txResult.RecentShieldedCount:N0} <24h)");
-                    logAction?.Invoke($"Protected {folder.Name}: {txResult.RecentShieldedCount:N0} files preserved by 24h safety shield", LogLevel.Info);
+                    foreach (var parentDir in txResult.AffectedParentDirectories)
+                    {
+                        var current = parentDir;
+                        while (!string.IsNullOrEmpty(current))
+                        {
+                            bool isInsideTarget = false;
+                            foreach (var targetPath in directoriesToClean)
+                            {
+                                if (current.StartsWith(targetPath, StringComparison.OrdinalIgnoreCase) &&
+                                    !current.Equals(targetPath.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase))
+                                {
+                                    isInsideTarget = true;
+                                    break;
+                                }
+                            }
+
+                            if (!isInsideTarget) break;
+
+                            candidateDirs.Add(current);
+
+                            try
+                            {
+                                var parent = Directory.GetParent(current);
+                                current = parent?.FullName;
+                            }
+                            catch
+                            {
+                                break;
+                            }
+                        }
+                    }
                 }
                 else
                 {
-                    UiInvoke(() => folder.StatusMessage = $"Protected ({filesSkipped:N0} items)");
-                    logAction?.Invoke($"Protected {folder.Name}: {filesSkipped:N0} files preserved by safety policy or verification", LogLevel.Info);
-                }
-            }
-            else
-            {
-                UiInvoke(() => folder.StatusMessage = "Already Clean (0 B)");
-                logAction?.Invoke($"Checked {folder.Name}: Already clean (0 bytes)", LogLevel.Info);
-            }
+                    // Aggressive mode or fallback: inspect entire target directory trees for empty folders
+                    foreach (var targetPath in directoriesToClean)
+                    {
+                        if (ct.IsCancellationRequested) break;
+                        if (!Directory.Exists(targetPath)) continue;
 
-            UiInvoke(() => folder.IsCleaning = false);
-        }, ct);
+                        try
+                        {
+                            var dirInfo = new DirectoryInfo(targetPath);
+                            var enumOptions = new EnumerationOptions
+                            {
+                                IgnoreInaccessible = true,
+                                RecurseSubdirectories = true,
+                                AttributesToSkip = FileAttributes.ReparsePoint
+                            };
+                            foreach (var subDir in dirInfo.EnumerateDirectories("*", enumOptions))
+                            {
+                                candidateDirs.Add(subDir.FullName);
+                            }
+                        }
+                        catch (Exception ex)
+                        {
+                            System.Diagnostics.Trace.WriteLine($"[Deltempo] Suppressed directory enumeration: {ex.Message}");
+                        }
+                    }
+                }
+
+                var subCheckOptions = new EnumerationOptions { IgnoreInaccessible = true };
+
+                // Empty-folder purge. This spent FOUR filesystem round-trips per candidate
+                // folder: Directory.Exists, then ProtectionPolicy.IsProtected (which stats
+                // the path again to rule out a reparse point), then
+                // PathSecurity.IsReparsePointOrLink (a third stat), then a fresh
+                // DirectoryInfo for its Attributes (a fourth). On a machine where one
+                // attribute read costs ~50us - which is what Defender's on-access filter
+                // does to a real system volume - 3,123 folders meant 3,123 x 4 stats, all
+                // of them serial, before a single RemoveDirectoryW.
+                //
+                // Now ONE DirectoryInfo per folder: its attributes answer the existence
+                // question AND the reparse question, and the policy is handed those
+                // attributes instead of re-reading them.
+                //
+                // The loop stays SEQUENTIAL and deepest-first (longer path first, so a
+                // child is removed before its parent is tried). Running it in parallel
+                // would break that order: a parent tried before its child still exists is
+                // not empty, so it would be skipped and never revisited - and the folder
+                // count the user sees would silently drop.
+                foreach (var dirPath in candidateDirs.OrderByDescending(p => p.Length))
+                {
+                    if (ct.IsCancellationRequested) break;
+                    try
+                    {
+                        var dirInfo = new DirectoryInfo(dirPath);
+                        if (!dirInfo.Exists) continue;
+
+                        FileAttributes attributes = dirInfo.Attributes;
+                        if ((attributes & FileAttributes.ReparsePoint) != 0) continue;
+
+                        // The policy can be told the attributes we already read instead of
+                        // stat-ing the path a second time to rule out a link.
+                        if (ProtectionPolicy.IsProtected(dirPath, out _, attributes)) continue;
+
+                        if (dirInfo.EnumerateFileSystemInfos("*", subCheckOptions).Any())
+                        {
+                            continue;
+                        }
+
+                        if ((attributes & FileAttributes.ReadOnly) != 0)
+                        {
+                            try { dirInfo.Attributes = FileAttributes.Normal; }
+                            catch (Exception ex)
+                            {
+                                System.Diagnostics.Debug.WriteLine($"[Deltempo.Cleaner] Normalizing attributes failed: {ex.Message}");
+                            }
+                        }
+
+                        if (RemoveDirectoryW(dirInfo.FullName) || !dirInfo.Exists)
+                        {
+                            foldersDeleted++;
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        System.Diagnostics.Trace.WriteLine($"[Deltempo] Suppressed exception: {ex.Message}");
+                    }
+                }
+
+                purgeMs = phaseWatch.Elapsed.TotalMilliseconds - purgeStart - executeMs;
+
+                // One line per scope saying where the time went. A cleanup that takes
+                // minutes must be able to name its own slow phase - plan, delete or
+                // folder purge - instead of leaving the user with a total and a guess.
+                System.Diagnostics.Trace.WriteLine(
+                    $"[Deltempo] Clean phase timing for '{folder.Id}': " +
+                    $"plan {planMs:N0}ms, delete {executeMs:N0}ms, folder purge {purgeMs:N0}ms, " +
+                    $"{plan.Actions.Count:N0} planned, {foldersDeleted:N0} folders purged.");
+
+                // Flush Explorer thumbnail databases if cleaned
+                if (folder.Id == "Thumbnails")
+                {
+                    try
+                    {
+                        SHChangeNotify(0x08000000 /* SHCNE_ASSOCCHANGED */, 0x0000 /* SHCNF_IDLIST */, IntPtr.Zero, IntPtr.Zero);
+                    }
+                    catch (Exception ex)
+                    {
+                        System.Diagnostics.Debug.WriteLine($"[Deltempo.Cleaner] SHChangeNotify failed: {ex.Message}");
+                    }
+                }
+
+                // Execute Windows Plug-and-Play Driver Maintenance if Device Driver Packages is cleaned
+                if (folder.Id == "DeviceDriverPackages" && ElevationService.IsRunAsAdmin())
+                {
+                    try
+                    {
+                        var driverResult = await WindowsDriverMaintenanceService.RunPnpDriverCleanAsync(logAction, ct).ConfigureAwait(false);
+                        if (driverResult.BytesFreed > 0)
+                        {
+                            freedBytes += driverResult.BytesFreed;
+                        }
+                        if (driverResult.PackagesPurged > 0)
+                        {
+                            filesDeleted += driverResult.PackagesPurged;
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        logAction?.Invoke($"Note during PnP driver maintenance: {ex.Message}", LogLevel.Warning);
+                    }
+                }
+
+
+                folder.LastTransactionResult = txResult;
+
+                UiInvoke(() => folder.SizeBytes = Math.Max(0, folder.SizeBytes - freedBytes));
+                UiInvoke(() => folder.FileCount = Math.Max(0, folder.FileCount - filesDeleted));
+
+                if (freedBytes > 0)
+                {
+                    UiInvoke(() => folder.StatusMessage = $"Reclaimed: {TargetFolderInfo.FormatBytes(freedBytes)}");
+                    logAction?.Invoke($"Cleaned {folder.Name}: {TargetFolderInfo.FormatBytes(freedBytes)} reclaimed ({filesDeleted:N0} deleted, {txResult.InUseLockedCount:N0} in use, {txResult.RecentShieldedCount:N0} shielded <24h, {txResult.PolicyProtectedCount:N0} protected)", LogLevel.Success);
+                }
+                else if (filesSkipped > 0)
+                {
+                    if (txResult.InUseLockedCount > 0 && txResult.RecentShieldedCount == 0 && txResult.PolicyProtectedCount == 0)
+                    {
+                        UiInvoke(() => folder.StatusMessage = $"In Use ({txResult.InUseLockedCount:N0} locked)");
+                        logAction?.Invoke($"Notice {folder.Name}: {txResult.InUseLockedCount:N0} files currently held open by active running applications", LogLevel.Info);
+                    }
+                    else if (txResult.RecentShieldedCount > 0)
+                    {
+                        UiInvoke(() => folder.StatusMessage = $"Shielded ({txResult.RecentShieldedCount:N0} <24h)");
+                        logAction?.Invoke($"Protected {folder.Name}: {txResult.RecentShieldedCount:N0} files preserved by 24h safety shield", LogLevel.Info);
+                    }
+                    else
+                    {
+                        UiInvoke(() => folder.StatusMessage = $"Protected ({filesSkipped:N0} items)");
+                        logAction?.Invoke($"Protected {folder.Name}: {filesSkipped:N0} files preserved by safety policy or verification", LogLevel.Info);
+                    }
+                }
+                else
+                {
+                    UiInvoke(() => folder.StatusMessage = "Already Clean (0 B)");
+                    logAction?.Invoke($"Checked {folder.Name}: Already clean (0 bytes)", LogLevel.Info);
+                }
+
+                UiInvoke(() => folder.IsCleaning = false);
+            }, ct);
+        }
+        finally
+        {
+            LiveDiagnostics.Event("clean", "end", new
+            {
+                id = folder.Id,
+                name = folder.Name,
+                freedBytes,
+                filesDeleted,
+                foldersDeleted,
+                filesSkipped,
+                filesFailed,
+                status = folder.StatusMessage,
+                error = folder.ErrorMessage,
+                ms = Environment.TickCount64 - cleanStart
+            });
+        }
 
         return (freedBytes, filesDeleted, foldersDeleted, filesSkipped, filesFailed);
     }

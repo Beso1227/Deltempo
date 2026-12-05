@@ -56,6 +56,15 @@ public class CleanerServiceTests : IDisposable
         Assert.Contains(targets, t => t.Id == "SystemRestorePoints");
         Assert.Contains(targets, t => t.Id == "RecycleBin");
         Assert.Contains(targets, t => t.Id == "WinUpdateCleanup");
+
+        // A background auto-clean must never run a scope the user unticked or one this
+        // machine cannot access - notably pnputil driver-package deletion.
+        var root = new DirectoryInfo(AppContext.BaseDirectory);
+        while (root != null && !File.Exists(Path.Combine(root.FullName, "deltempo.sln"))) root = root.Parent;
+        Assert.NotNull(root);
+        string autoClean = File.ReadAllText(Path.Combine(root!.FullName,
+            "src", "Deltempo.Core", "Services", "AutoCleanService.cs"));
+        Assert.Contains("t.IsSelected && t.HasAccess", autoClean);
     }
 
     [Fact]
@@ -543,6 +552,9 @@ Signer Name:        Microsoft Windows Hardware Compatibility Publisher
         Assert.True(ProcessOptimizerService.IsProtectedProcess("smss"));
         Assert.True(ProcessOptimizerService.IsProtectedProcess("wininit"));
         Assert.True(ProcessOptimizerService.IsProtectedProcess("lsass"));
+        // Windhawk injects the user's mods; trimming or killing it switches them off.
+        Assert.True(ProcessOptimizerService.IsProtectedProcess("Windhawk"));
+        Assert.True(ProcessOptimizerService.IsProtectedProcess("WindhawkSvc"));
     }
 
     [Fact]

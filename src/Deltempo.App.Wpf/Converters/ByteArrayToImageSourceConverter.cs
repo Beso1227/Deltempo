@@ -10,7 +10,7 @@ namespace WinTempCleaner.Converters;
 /// Turns PNG-encoded icon bytes into a frozen WPF <see cref="ImageSource"/>.
 ///
 /// Core no longer produces WPF types: <c>AppIconService</c> returns raw PNG bytes
-/// so WinUI 3 can build a SoftwareBitmapSource from the same bytes. This is the
+/// so a headless consumer can build an image from the same bytes. This is the
 /// WPF half of that pair, and it is where the framework-specific decoding lives
 /// again.
 ///

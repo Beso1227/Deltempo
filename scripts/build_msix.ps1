@@ -91,10 +91,10 @@ function Find-WindowsSdkTool([string]$Name) {
 # makeappx.exe and signtool.exe also ship in the Microsoft.Windows.SDK.BuildTools
 # NuGet package this repo already depends on, so packaging works on machines
 # without a machine-wide Windows SDK (the CI runner and dev boxes alike).
-# Resolution mirrors tools/build-store-package.ps1.
+# Resolution runs against Core, which every remaining project references.
 function Find-SdkBuildTools([string]$Name) {
     $roots = @()
-    $folders = dotnet msbuild (Join-Path $projectRoot 'src\Deltempo.App.WinUI\Deltempo.App.WinUI.csproj') `
+    $folders = dotnet msbuild (Join-Path $projectRoot 'src\Deltempo.Core\Deltempo.Core.csproj') `
         -getProperty:NuGetPackageFolders -nologo 2>$null
     if ($LASTEXITCODE -eq 0 -and $folders) {
         $roots += (($folders -join "`n") -split ';' | Where-Object { $_ })

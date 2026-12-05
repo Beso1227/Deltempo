@@ -60,6 +60,11 @@ public class ForceDeleteEngineTests : IDisposable
         string programFiles = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
         var decision = ForceDeleteGate.Evaluate(programFiles);
         Assert.Equal(ForceDeleteTier.AbsoluteBlock, decision.Tier);
+
+        // Windhawk lives under Program Files on many installs, but an explicit override
+        // must never be enough to delete the user's enabled mods.
+        string windhawk = Path.Combine(programFiles, "Windhawk", "mods");
+        Assert.Equal(ForceDeleteTier.AbsoluteBlock, ForceDeleteGate.Evaluate(windhawk).Tier);
     }
 
     [Fact]

@@ -1,5 +1,5 @@
 // Deltempo Documentation & Landing Page PWA Service Worker
-const CACHE_NAME = 'deltempo-cache-v3.9.47';
+const CACHE_NAME = 'deltempo-cache-v3.9.48';
 
 const PRECACHE_ASSETS = [
   './',
@@ -14,7 +14,7 @@ const PRECACHE_ASSETS = [
   'fonts/jetbrains-mono-latin.woff2',
   'fonts/jetbrains-mono-latin-ext.woff2',
   'vendor/lenis.min.js',
-  'motion.js?v=3.9.47',
+  'motion.js?v=3.9.48',
   'manifest.json?v=3.9.47',
   'favicon.ico',
   'favicon-32.png',

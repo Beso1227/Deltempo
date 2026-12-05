@@ -5,6 +5,11 @@ namespace WinTempCleaner.Services;
 
 public static class DriveTelemetryService
 {
+    /// <summary>
+    /// Real system-drive figures only. If Windows refuses the query the result carries
+    /// zero sizes and MeasurementSucceeded=false; the UI says "unavailable" instead of
+    /// inventing a plausible-looking disk.
+    /// </summary>
     public static DriveTelemetryInfo GetSystemDriveTelemetry()
     {
         try
@@ -20,18 +25,13 @@ public static class DriveTelemetryService
             try { freeBytes = drive.AvailableFreeSpace; } catch { }
             try { volumeLabel = string.IsNullOrEmpty(drive.VolumeLabel) ? "Local Disk" : drive.VolumeLabel; } catch { }
 
-            if (totalBytes <= 0)
-            {
-                totalBytes = 500L * 1024 * 1024 * 1024;
-                freeBytes = 200L * 1024 * 1024 * 1024;
-            }
-
             return new DriveTelemetryInfo
             {
                 DriveLetter = drive.Name.TrimEnd('\\'),
                 VolumeLabel = volumeLabel,
                 TotalBytes = totalBytes,
-                FreeBytes = freeBytes
+                FreeBytes = freeBytes,
+                MeasurementSucceeded = totalBytes > 0
             };
         }
         catch
@@ -40,8 +40,9 @@ public static class DriveTelemetryService
             {
                 DriveLetter = "C:",
                 VolumeLabel = "Local Disk",
-                TotalBytes = 500L * 1024 * 1024 * 1024,
-                FreeBytes = 200L * 1024 * 1024 * 1024
+                TotalBytes = 0,
+                FreeBytes = 0,
+                MeasurementSucceeded = false
             };
         }
     }

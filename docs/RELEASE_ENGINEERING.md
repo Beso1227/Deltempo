@@ -62,7 +62,7 @@ Before any release artifact is built or distributed:
 
    ```powershell
    dotnet build tests/Deltempo.Tests/Deltempo.Tests.csproj -c Release
-   ./tests/Deltempo.Tests/bin/Release/net10.0-windows/Deltempo.Tests.exe --filter "Category!=Benchmark"
+   ./tests/Deltempo.Tests/bin/Release/net10.0-windows/Deltempo.Tests.exe --filter "Category!=Benchmark&Category!=FuzzDeep"
    ```
 
    *Verification:* 100% tests must pass (0 failures, 0 skips).
@@ -201,14 +201,13 @@ The WPF head is never AOT'd — `WinTempCleaner` is not trimmable by design.
 
 ### 3.7 Local Multi-Head Build Tree
 
-`scripts/build_all_archs.ps1` publishes the three heads for both architectures into one
+`scripts/build_all_archs.ps1` publishes the two heads for both architectures into one
 inspectable, gitignored tree and writes provenance beside the binaries:
 
 ```text
 artifacts/
   wpf/x64/Deltempo.exe               wpf/arm64/Deltempo-arm64.exe
   cli/x64/deltempo_cli.exe           cli/arm64/deltempo_cli-arm64.exe
-  winui/x64/                         winui/arm64/
   manifest.json  checksums.sha256  README.md
 ```
 
@@ -216,9 +215,9 @@ artifacts/
   (`0x8664` x64, `0xAA64` ARM64) before the script reports success.
 - `manifest.json` records version, commit, dirty-tree flag, SDK, sizes and SHA-256.
 - It never writes the release pipeline's `publish*/dist*` paths, and it never writes a
-  Store `.msix`: a placeholder-identity package belongs nowhere near an artifact folder
-  that could be mistaken for a submission. Use `tools/build-store-package.ps1` once
-  Partner Center has issued the real identity.
+  placeholder-identity `.msix`: such a package belongs nowhere near an artifact folder
+  that could be mistaken for a submission. The WPF MSIX comes from
+  `scripts/build_msix.ps1` in the release pipeline.
 
 ---
 

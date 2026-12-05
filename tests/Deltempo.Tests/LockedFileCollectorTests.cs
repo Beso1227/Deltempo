@@ -7,12 +7,12 @@ using Xunit;
 namespace Deltempo.Tests;
 
 /// <summary>
-/// The shared collector both shells use to build the In-Use &amp; Locked Files inspector.
+/// The shared collector the WPF shell uses to build the In-Use &amp; Locked Files inspector.
 ///
 /// The inspector's whole job is to explain a file the clean could not delete, so the
 /// collector is the only place where "what the audit trail recorded" becomes "what the
 /// user is told". It used to be an inline loop inside WPF's celebration click handler;
-/// it now feeds the WinUI preview too, which makes a silent drift between the two shells
+/// it now feeds the CLI too, which makes a silent drift between the two front ends
 /// possible for the first time. These cases pin the contract instead:
 ///
 ///  - only FileLocked failures belong in the list (an access-denied failure is a

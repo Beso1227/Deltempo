@@ -14,8 +14,8 @@ namespace Deltempo.Tests;
 /// row kept VerdictShort = UNKNOWN despite a completed analysis and the busy
 /// flag (IsAiAnalyzing) could remain latched if the caller's exception paths
 /// misbehaved. The report also surfaced the same spine dead at the ViewModel
-/// layer (an ElementName command binding inside a DataTemplate never fires in
-/// WinUI 3); that half is pinned by LargeFilesUiRepairParityTests.
+/// layer, where a command binding inside a DataTemplate never fired; that half is
+/// pinned by the large-file workspace tests.
 ///
 /// Reads-only settings; the online-AI switch is forced off for the duration of the
 /// run and restored afterwards, so the offline branch is exercised on every machine

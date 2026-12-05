@@ -203,5 +203,13 @@ public class SafetyEngineClassificationTests : IDisposable
         // contents, which is the classic trailing-separator marker bug.
         Assert.True(ProtectionPolicy.IsProtected(root, out _));
         Assert.True(ProtectionPolicy.IsProtected(Path.Combine(root, "SomeGuid", "a.msi"), out _));
+
+        // Windhawk holds enabled-mod state, not cache: its root and every descendant are
+        // refused by both per-file and recursive-delete guards.
+        string windhawk = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Windhawk");
+        Assert.True(ProtectionPolicy.IsWindhawkStatePath(windhawk));
+        Assert.True(ProtectionPolicy.IsWindhawkStatePath(Path.Combine(windhawk, "mods", "mod.cpp")));
+        Assert.True(ProtectionPolicy.IsProtected(Path.Combine(windhawk, "mods", "mod.cpp"), out _));
     }
 }

@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using WinTempCleaner.Core.Cleaning;
 using WinTempCleaner.Models;
 
 namespace WinTempCleaner.Services;
@@ -22,6 +23,9 @@ public class DeepCleanResult
     public bool RestorePointsCleaned { get; set; }
     public TimeSpan Duration { get; set; }
 
+    /// <summary>True when the result is a projection from --dry-run; nothing was changed.</summary>
+    public bool DryRun { get; set; }
+
     public string FormattedDiskFreed => TargetFolderInfo.FormatBytes(DiskFreedBytes);
     public string FormattedRamFreed => TargetFolderInfo.FormatBytes(RamFreedBytes);
     public List<string> SummaryHighlights { get; set; } = new();
@@ -34,6 +38,7 @@ public static class DeepCleanEngine
         IProgress<DeepCleanProgress>? progress = null,
         bool purgeAllRestorePoints = false,
         bool skipDism = false,
+        bool dryRun = false,
         IEnumerable<TargetFolderInfo>? targets = null,
         CancellationToken ct = default)
     {
@@ -49,6 +54,81 @@ public static class DeepCleanEngine
                 DetailMessage = detail
             });
             logAction?.Invoke($"[{stage}] {detail}", LogLevel.Info);
+        }
+
+        // A dry run must never touch files, memory or system state. The CLI accepted
+        // --dry-run but ignored it, so a "preview" deep clean actually deleted files.
+        // Use the same deterministic planner as `clean --dry-run` and return a projection.
+        if (dryRun)
+        {
+            result.DryRun = true;
+            Report("Dry Run", 0.05, "Simulating deep clean — nothing will be deleted or optimized...");
+
+            var plannerTargets = targets?.ToList() ?? CleanerService.GetDefaultTargets();
+
+            // Same explicit-consent rule as the live path: orphaned folders and
+            // deliberately unselected scopes are never included in a projection. A dry run
+            // must not mutate the caller's target objects either - "nothing changed"
+            // includes selection state, not just files, memory and system state.
+            var plannedTargets = plannerTargets
+                .Where(t => !t.IsOrphanedAppFolder && t.IsSafeModeEligible && t.HasAccess &&
+                            !t.IsSpecialShellTarget && t.Id != "SystemRestorePoints")
+                .ToList();
+            result.CategoriesProcessed = plannedTargets.Count;
+
+            int index = 0;
+            foreach (var target in plannedTargets)
+            {
+                if (ct.IsCancellationRequested) break;
+                index++;
+                Report("Dry Run", 0.05 + (0.90 * index / Math.Max(1, plannedTargets.Count)),
+                    $"Planning {target.Name} ({index}/{plannedTargets.Count})...");
+
+                var directories = CleanerService.ResolveDirectoriesForFolderPublic(target);
+                if (directories.Count == 0) continue;
+
+                var plan = CleanupPlanner.CreatePlan(
+                    scopeId: target.Id,
+                    scopeName: target.Name,
+                    directories: directories,
+                    category: target.Category,
+                    apply24HourShield: true,
+                    sendToRecycleBin: SettingsService.Current.SendToRecycleBin,
+                    ct: ct);
+
+                result.DiskFreedBytes += plan.Actions
+                    .Where(a => a.Action != IntendedCleanupAction.SkipProtected &&
+                                a.Action != IntendedCleanupAction.SkipReviewRequired)
+                    .Sum(a => a.SizeBytes);
+                result.FilesDeleted += plan.Actions.Count(a =>
+                    a.Action != IntendedCleanupAction.SkipProtected &&
+                    a.Action != IntendedCleanupAction.SkipReviewRequired);
+            }
+
+            // pnputil package removals are real deletions but not filesystem actions,
+            // so the planner above cannot see them. Project the read-only driver scan
+            // too, otherwise a dry run understates what the live clean would do.
+            try
+            {
+                var driverScan = await WindowsDriverMaintenanceService
+                    .ScanSupersededDriverPackagesAsync(ct).ConfigureAwait(false);
+                if (driverScan.SupersededPackageCount > 0)
+                {
+                    result.DiskFreedBytes += driverScan.TotalSupersededBytes;
+                    result.FilesDeleted += driverScan.SupersededPackageCount;
+                    result.SummaryHighlights.Add(
+                        $"DRY RUN: {driverScan.SupersededPackageCount} superseded driver package(s) " +
+                        $"(~{TargetFolderInfo.FormatBytes(driverScan.TotalSupersededBytes)}) would be removed with pnputil; no driver was touched.");
+                }
+            }
+            catch (Exception ex)
+            {
+                result.SummaryHighlights.Add($"DRY RUN: driver package scan unavailable ({ex.Message}).");
+            }
+
+            result.SummaryHighlights.Add("DRY RUN — projection only. No files were deleted, no memory was flushed and no system repair was run.");
+            result.Duration = sw.Elapsed;
+            return result;
         }
 
         // =========================================================================

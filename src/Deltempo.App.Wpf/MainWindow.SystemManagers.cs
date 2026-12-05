@@ -452,17 +452,19 @@ public partial class MainWindow
         if (sender is Button btn && btn.DataContext is ProcessMemoryInfo proc)
         {
             var res = MessageBox.Show(
-                $"Safely end background task '{proc.DisplayName}'?",
-                "End Background Task",
+                $"Stop '{proc.DisplayName}' now? Unsaved work in this app will be lost.",
+                "Stop App",
                 MessageBoxButton.YesNo,
                 MessageBoxImage.Warning);
 
             if (res == MessageBoxResult.Yes)
             {
-                bool ok = ProcessOptimizerService.SafeTerminateProcess(proc.ProcessIds.Count > 0 ? proc.ProcessIds : [proc.ProcessId]);
+                var pids = proc.ProcessIds.Count > 0 ? proc.ProcessIds : [proc.ProcessId];
+                var expected = pids.ToDictionary(pid => pid, _ => proc.ProcessName);
+                bool ok = ProcessOptimizerService.SafeTerminateProcess(pids, expected);
                 if (ok)
                 {
-                    AddLog($"Terminated task '{proc.DisplayName}'.", LogLevel.Info);
+                    AddLog($"Stopped '{proc.DisplayName}'.", LogLevel.Info);
                     UpdateMemoryTelemetry();
                     _ = ReloadProcessesAsync();
                 }
@@ -479,6 +481,24 @@ public partial class MainWindow
         SoundService.PlayClickSound();
         var res = await MemoryOptimizerService.OptimizeRamAsync();
         AddLog($"[Process Optimizer] Trimmed background working sets across {res.ProcessesOptimized} tasks in {res.ExecutionTimeMs}ms. Trimmed pages are re-faulted from disk on next access.", LogLevel.Success);
+        UpdateMemoryTelemetry();
+        _ = ReloadProcessesAsync();
+    }
+
+    private async void ProcessSmartClean_Click(object sender, RoutedEventArgs e)
+    {
+        SoundService.PlayClickSound();
+        if (ProcessStatusSummaryText != null)
+            ProcessStatusSummaryText.Text = "Smart Clean running...";
+
+        var result = await Task.Run(() => ProcessSmartCleanService.Run(_allProcesses));
+
+        string stopped = result.StoppedNames.Count > 0
+            ? string.Join(", ", result.StoppedNames)
+            : "no apps";
+        AddLog($"[Smart Clean] Trimmed {result.Trimmed} background apps ({TargetFolderInfo.FormatBytes(result.FreedBytes)} of cached pages). Stopped: {stopped}.", LogLevel.Success);
+        if (ProcessStatusSummaryText != null)
+            ProcessStatusSummaryText.Text = $"Smart Clean: {result.Trimmed} trimmed, {result.Stopped} stopped";
         UpdateMemoryTelemetry();
         _ = ReloadProcessesAsync();
     }

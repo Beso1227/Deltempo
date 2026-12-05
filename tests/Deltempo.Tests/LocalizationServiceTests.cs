@@ -122,7 +122,7 @@ public class LocalizationServiceTests : IDisposable
     /// Get() hides a missing translation by falling back to English, so a key that only
     /// exists in "en" looks fine in the UI until the user switches language and sees one
     /// English label between translated ones. This walks the raw dictionaries instead and
-    /// names every gap. It is the guard the WinUI shell's attached-key layer leans on:
+    /// names every gap. It is the guard the settings UI's attached-key layer leans on:
     /// that layer only proves a key resolves, not that it is translated.
     /// </summary>
     [Fact]

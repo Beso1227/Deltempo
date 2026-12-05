@@ -12,21 +12,16 @@
 #     wpf/arm64/Deltempo-arm64.exe  same, native ARM64
 #     cli/x64/deltempo_cli.exe      self-contained single-file CLI
 #     cli/arm64/deltempo_cli-arm64.exe
-#     winui/x64/                    self-contained WinUI 3 shell (folder publish)
-#     winui/arm64/
 #
 # Why a separate script instead of build_release_exe.ps1: that one is the
 # release-pipeline layout (publish*/dist*/repo root), and release.yml consumes
 # those exact paths. This script is for a local, inspectable tree and never
 # touches them.
 #
-# The Store .msix is deliberately NOT produced here: tools/build-store-package.ps1
-# refuses a placeholder identity unless asked, and an artifact folder is exactly
-# where a placeholder package could be mistaken for a submittable one. Build it
-# explicitly once Partner Center has issued the real identity.
+# The Store-facing .msix is deliberately NOT produced here: an artifact folder is
+# exactly where a placeholder package could be mistaken for a submittable one.
 #
 #   .\scripts\build_all_archs.ps1
-#   .\scripts\build_all_archs.ps1 -SkipWinUI
 #   .\scripts\build_all_archs.ps1 -OutputRoot D:\builds\deltempo
 # ==============================================================================
 
@@ -36,8 +31,7 @@ param(
     [string]$OutputRoot = "",
 
     [switch]$SkipWpf,
-    [switch]$SkipCli,
-    [switch]$SkipWinUI
+    [switch]$SkipCli
 )
 
 # Deliberately NOT 'Stop': Windows PowerShell 5.1 promotes a native command's
@@ -119,7 +113,7 @@ function Assert-Architecture {
 }
 
 # Nothing may hold an output binary open. Same guard build_release_exe.ps1 uses.
-Get-Process 'deltempo_cli', 'Deltempo', 'Deltempo.WinUI' -ErrorAction SilentlyContinue |
+Get-Process 'deltempo_cli', 'Deltempo' -ErrorAction SilentlyContinue |
     Stop-Process -Force -ErrorAction SilentlyContinue
 Start-Sleep -Milliseconds 300
 
@@ -178,22 +172,7 @@ if (-not $SkipCli) {
 }
 
 # ------------------------------------------------------------------------------
-# 3. WinUI 3 head. Folder publish: the Windows App SDK runtime is self-contained
-#    and ~300 MB per architecture, so it stays a folder rather than a fat binary.
-#    Portable flavor (app.manifest, requireAdministrator); the Store flavor is
-#    produced by tools/build-store-package.ps1.
-# ------------------------------------------------------------------------------
-if (-not $SkipWinUI) {
-    foreach ($arch in $architectures) {
-        $out = Join-Path $OutputRoot ('winui\{0}' -f $arch.Arch)
-        Invoke-DotnetPublish -Project 'src/Deltempo.App.WinUI/Deltempo.App.WinUI.csproj' -Rid $arch.Rid -OutDir $out -ExtraArgs @(('-p:Platform={0}' -f $arch.Arch))
-
-        Assert-Architecture -Path (Join-Path $out 'Deltempo.WinUI.exe') -Expected $arch.Arch
-    }
-}
-
-# ------------------------------------------------------------------------------
-# 4. Provenance: checksums for the single-file binaries, manifest, README.
+# 3. Provenance: checksums for the single-file binaries, manifest, README.
 # ------------------------------------------------------------------------------
 $singleFileArtifacts = @(
     @{ Head = 'wpf';   Arch = 'x64';   Path = 'wpf/x64/Deltempo.exe' }
@@ -223,23 +202,6 @@ foreach ($item in $singleFileArtifacts) {
     })
 }
 
-$winuiEntries = New-Object System.Collections.Generic.List[object]
-foreach ($arch in $architectures) {
-    $dir = Join-Path $OutputRoot ('winui\{0}' -f $arch.Arch)
-    if (-not (Test-Path $dir)) { continue }
-
-    $files = Get-ChildItem $dir -Recurse -File
-    $winuiEntries.Add([ordered]@{
-        head      = 'winui'
-        arch      = $arch.Arch
-        path      = ('winui/{0}' -f $arch.Arch)
-        fileCount = $files.Count
-        bytes     = ($files | Measure-Object Length -Sum).Sum
-        exe       = ('winui/{0}/Deltempo.WinUI.exe' -f $arch.Arch)
-        exeSha256 = (Get-FileHash (Join-Path $dir 'Deltempo.WinUI.exe') -Algorithm SHA256).Hash.ToLowerInvariant()
-    })
-}
-
 [System.IO.File]::WriteAllText((Join-Path $OutputRoot 'checksums.sha256'), (($lines -join "`n") + "`n"), $utf8NoBom)
 
 $manifest = [ordered]@{
@@ -249,9 +211,8 @@ $manifest = [ordered]@{
     workingTreeDirty = $dirty
     builtAtUtc      = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
     dotnetSdk       = (& dotnet --version).Trim()
-    heads           = @('wpf', 'cli', 'winui')
+    heads           = @('wpf', 'cli')
     singleFile      = $entries
-    winui           = $winuiEntries
 }
 
 [System.IO.File]::WriteAllText(
@@ -276,8 +237,6 @@ This directory is gitignored; every file here is a build output.
     wpf/arm64/Deltempo-arm64.exe       WPF GUI, native ARM64
     cli/x64/deltempo_cli.exe           CLI, self-contained single file
     cli/arm64/deltempo_cli-arm64.exe   CLI, native ARM64
-    winui/x64/                         WinUI 3 shell, self-contained folder publish
-    winui/arm64/                       WinUI 3 shell, native ARM64
 
 ``.pdb`` files next to the binaries match those exact builds.
 
@@ -287,17 +246,13 @@ verifiable with ``Get-FileHash`` / ``sha256sum -c``.
 
 ## Not in this folder
 
-- **Store .msix** - produced by ``tools/build-store-package.ps1`` once Partner
-  Center has issued the real identity. A placeholder-identity package is
-  intentionally never written here, because this folder is exactly where it
-  could be mistaken for a submittable build.
 - **MSIX for the WPF head** - ``scripts/build_msix.ps1``; the release pipeline
-  owns that channel.
+  owns that channel. Placeholder-identity packages are intentionally never
+  written here, because this folder could mistake one for a submittable build.
 
 ## Rebuild
 
     .\scripts\build_all_archs.ps1
-    .\scripts\build_all_archs.ps1 -SkipWinUI      # faster: GUI + CLI only
 "@
 
 [System.IO.File]::WriteAllText((Join-Path $OutputRoot 'README.md'), $readme, $utf8NoBom)

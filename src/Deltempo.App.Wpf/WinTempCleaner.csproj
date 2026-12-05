@@ -35,6 +35,8 @@
 
   <ItemGroup>
     <Resource Include="app.ico" />
+    <!-- 512px master used in the header; the 32px app.ico stays the tray/window icon. -->
+    <Resource Include="Assets\app_logo_512.png" />
   </ItemGroup>
 
   <!--

@@ -145,7 +145,7 @@ public class AppIntelligenceTests
     /// Guards the real extraction path, not just the failure paths.
     ///
     /// <see cref="AppIconService"/> used to return a WPF ImageSource; it now
-    /// returns PNG-encoded bytes so WinUI 3 can render the same icons. The
+    /// returns PNG-encoded bytes so the UI can render the same icons. The
     /// existing test only asserted that bad paths return null, which means a
     /// completely broken encoder would have passed. This asserts that a real
     /// system binary yields bytes with a valid PNG signature.

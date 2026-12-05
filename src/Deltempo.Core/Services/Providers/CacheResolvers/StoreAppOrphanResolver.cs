@@ -9,6 +9,18 @@ using WinTempCleaner.Models;
 namespace WinTempCleaner.Services.Providers.CacheResolvers;
 
 /// <summary>
+/// Whether the AppModel repository evidence needed for orphan detection was readable.
+/// "Zero orphans" means nothing when the evidence could not be read, so callers must
+/// distinguish the two instead of presenting an empty list as a clean result.
+/// </summary>
+public enum StoreAppOrphanDetectionStatus
+{
+    NotChecked,
+    Available,
+    EvidenceUnavailable
+}
+
+/// <summary>
 /// Detects ORPHANED Microsoft Store / MSIX application data under
 /// %LOCALAPPDATA%\Packages.
 ///
@@ -35,6 +47,18 @@ public static class StoreAppOrphanResolver
     /// </summary>
     public static TimeSpan StalenessShield { get; set; } = TimeSpan.FromHours(24);
 
+    /// <summary>Outcome of the most recent Resolve call. Never null/default-ambiguous.</summary>
+    public static StoreAppOrphanDetectionStatus LastDetectionStatus { get; private set; }
+        = StoreAppOrphanDetectionStatus.NotChecked;
+
+    /// <summary>
+    /// Single canonical warning for an unreadable AppModel repository. Every shell and the
+    /// CLI must say the same thing when they show "zero orphans" from an unreadable source.
+    /// </summary>
+    public const string EvidenceUnavailableMessage =
+        "Store-app orphan detection was skipped: the AppModel package repository could not " +
+        "be read. Zero orphans is not evidence that none exist.";
+
     private const int MinPublisherIdLength = 13;
     private const int MaxPublisherIdLength = 14;
 
@@ -51,11 +75,23 @@ public static class StoreAppOrphanResolver
     /// Returns an EMPTY list - never a guess - when the package repository cannot be read,
     /// because without it "not found" cannot be distinguished from "cannot tell".
     /// </summary>
-    public static List<TargetFolderInfo> Resolve()
+    public static List<TargetFolderInfo> Resolve() => Resolve(out _);
+
+    /// <summary>
+    /// Resolves orphans and reports whether the underlying evidence was readable. The status
+    /// is also stored in <see cref="LastDetectionStatus"/> for callers that ran the scan
+    /// indirectly (for example through <c>CleanerService</c>).
+    /// </summary>
+    public static List<TargetFolderInfo> Resolve(out StoreAppOrphanDetectionStatus status)
     {
         var targets = new List<TargetFolderInfo>();
 
         var registered = ReadRegisteredPackages(out bool repositoryReadable);
+        LastDetectionStatus = repositoryReadable
+            ? StoreAppOrphanDetectionStatus.Available
+            : StoreAppOrphanDetectionStatus.EvidenceUnavailable;
+        status = LastDetectionStatus;
+
         if (!repositoryReadable || registered.Count == 0)
         {
             return targets; // fail closed

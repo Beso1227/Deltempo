@@ -1,8 +1,10 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Security.AccessControl;
 using System.Security.Principal;
+using WinTempCleaner.Core.Diagnostics;
 using WinTempCleaner.Core.Safety;
 using WinTempCleaner.Models;
 
@@ -109,6 +111,9 @@ public static class CleanupExecutor
     {
         ArgumentNullException.ThrowIfNull(plan);
 
+        using var operation = LiveDiagnostics.BeginOperation("clean");
+        LiveDiagnostics.Event("clean", "scope", new { scope = plan.ScopeId, actions = plan.Actions.Count });
+
         var result = new CleanupTransactionResult
         {
             ScopeId = plan.ScopeId,
@@ -204,6 +209,13 @@ public static class CleanupExecutor
                 int processed = 0;
                 long lastProgressReportTicks = Stopwatch.GetTimestamp();
 
+                // Success-path bookkeeping used to take the SAME lock on every file as the
+                // failure paths. On a 100k-file cache that is 100k lock acquisitions plus
+                // 100k List.Add calls signed by 16 workers. Successes are independent, so
+                // collect them lock-free and merge once before the totals are memoized.
+                var successAudits = new ConcurrentQueue<DeletionAuditRecord>();
+                var affectedParents = new ConcurrentQueue<string>();
+
                 int deletedCount = 0;
                 long deletedBytes = 0;
                 int recycledCount = 0;
@@ -220,7 +232,7 @@ public static class CleanupExecutor
                     CancellationToken = ct
                 };
 
-                var syncLock = new object();
+                var syncLock = new object(); // failures only: capped reason lists, rare in a healthy run
 
                 try
                 {
@@ -261,7 +273,14 @@ public static class CleanupExecutor
                         long? expectedSize = action.PlannedSizeBytes > 0 ? action.PlannedSizeBytes : action.SizeBytes;
 
                         FileCleanupFailureReason revalidationReasonCode;
-                        if (!RevalidateBeforeDeletion(action.FilePath, canonicalRoots, expectedSize, expectedTimestamp, out string validatedPath, out string revalidationReason, out revalidationReasonCode))
+                        // Call the core with the roots canonicalized once for the whole plan.
+                        // The public overload re-canonicalizes the entire root set on EVERY
+                        // file (LINQ + Path.GetFullPath per root per file), which is pure
+                        // overhead on the hottest path in the app - its own comment already
+                        // said the executor should be calling RevalidateCore directly.
+                        if (!RevalidateCore(action.FilePath, canonicalRoots, expectedSize, expectedTimestamp,
+                                out string validatedPath, out string revalidationReason,
+                                out revalidationReasonCode, out long currentSize))
                         {
                             Interlocked.Increment(ref skippedCount);
                             Interlocked.Add(ref skippedBytes, action.SizeBytes);
@@ -286,6 +305,13 @@ public static class CleanupExecutor
                                 });
                             }
                             logAction?.Invoke($"Revalidation aborted delete for '{action.FileName}': {revalidationReason}", LogLevel.Warning);
+                            LiveDiagnostics.Event("clean", "skip", new
+                            {
+                                file = action.FileName,
+                                rule = action.MatchedRule,
+                                reason = revalidationReason,
+                                code = revalidationReasonCode.ToString()
+                            });
                             return;
                         }
 
@@ -297,16 +323,10 @@ public static class CleanupExecutor
                         // deleted as another.
                         try
                         {
-                            long actualBytes = action.SizeBytes;
-                            try
-                            {
-                                var fi = new FileInfo(validatedPath);
-                                if (fi.Exists) actualBytes = fi.Length;
-                            }
-                            catch (Exception ex)
-                            {
-                                Trace.WriteLine($"[Cleanup] Size probe failed for '{validatedPath}': {ex.Message}");
-                            }
+                            // Revalidation already read the size from the SAME FileInfo it
+                            // used for existence, attributes, and drift checks. Re-stating
+                            // the file here was one extra filesystem round-trip per file.
+                            long actualBytes = currentSize;
 
                             bool success = false;
 
@@ -324,7 +344,7 @@ public static class CleanupExecutor
                             }
                             else
                             {
-                                success = DeletePermanently(validatedPath, out permWin32Err, out permFailDetail);
+                                success = DeletePermanently(validatedPath, alreadyValidated: true, out permWin32Err, out permFailDetail);
                                 if (success)
                                 {
                                     Interlocked.Increment(ref deletedCount);
@@ -370,33 +390,31 @@ public static class CleanupExecutor
                                         });
                                     }
                                     logAction?.Invoke($"Post-deletion verification failed for '{action.FileName}'", LogLevel.Warning);
+                                    LiveDiagnostics.Event("clean", "error", new
+                                    {
+                                        file = action.FileName,
+                                        rule = action.MatchedRule,
+                                        reason = "post-deletion verification failed"
+                                    });
                                 }
                                 else
                                 {
                                     string? parent = Path.GetDirectoryName(action.FilePath);
                                     if (!string.IsNullOrEmpty(parent))
-                                    {
-                                        lock (syncLock)
-                                        {
-                                            result.AffectedParentDirectories.Add(parent);
-                                        }
-                                    }
+                                        affectedParents.Enqueue(parent);
 
-                                    lock (syncLock)
+                                    successAudits.Enqueue(new DeletionAuditRecord
                                     {
-                                        result.AuditRecords.Add(new DeletionAuditRecord
-                                        {
-                                            FilePath = action.FilePath,
-                                            FileName = action.FileName,
-                                            RiskTier = action.SafetyTier,
-                                            MatchedRule = action.MatchedRule,
-                                            IntendedAction = action.Action,
-                                            Status = action.Action == IntendedCleanupAction.MoveToRecycleBin ? DeletionAuditStatus.Recycled : DeletionAuditStatus.Deleted,
-                                            ErrorCategory = CleanupErrorCategory.None,
-                                            SizeBytes = actualBytes,
-                                            TimestampUtc = DateTime.UtcNow
-                                        });
-                                    }
+                                        FilePath = action.FilePath,
+                                        FileName = action.FileName,
+                                        RiskTier = action.SafetyTier,
+                                        MatchedRule = action.MatchedRule,
+                                        IntendedAction = action.Action,
+                                        Status = action.Action == IntendedCleanupAction.MoveToRecycleBin ? DeletionAuditStatus.Recycled : DeletionAuditStatus.Deleted,
+                                        ErrorCategory = CleanupErrorCategory.None,
+                                        SizeBytes = actualBytes,
+                                        TimestampUtc = DateTime.UtcNow
+                                    });
                                 }
                             }
                             else
@@ -571,6 +589,17 @@ public static class CleanupExecutor
                 {
                     result.WasCancelled = true;
                 }
+                finally
+                {
+                    // Merge lock-free success bookkeeping even if a callback threw after
+                    // some files were already deleted: those deletions must still be in the
+                    // audit trail. Totals and audit counts are still immutable here (the
+                    // result memoizes them on first read).
+                    foreach (var parent in affectedParents)
+                        result.AffectedParentDirectories.Add(parent);
+                    foreach (var audit in successAudits)
+                        result.AuditRecords.Add(audit);
+                }
 
                 result.DeletedCount += deletedCount;
                 result.DeletedBytes += deletedBytes;
@@ -598,6 +627,7 @@ public static class CleanupExecutor
         }
 
         result.InvalidateAuditCounts();
+        operation.SetOutcome(result.WasCancelled ? "cancelled" : $"deleted={result.DeletedCount}");
         return result;
     }
 
@@ -676,10 +706,18 @@ public static class CleanupExecutor
     /// set whose members cannot be canonicalized.
     /// </summary>
     private static bool RevalidateCore(string filePath, List<string>? canonicalRoots, long? expectedSize, DateTime? expectedTimestamp, out string validatedPath, out string failureReason, out FileCleanupFailureReason reasonCode)
+        => RevalidateCore(filePath, canonicalRoots, expectedSize, expectedTimestamp, out validatedPath, out failureReason, out reasonCode, out _);
+
+    /// <summary>
+    /// Same revalidation, with the file's current size handed back so the executor does not
+    /// have to stat the file again before recording how many bytes it freed.
+    /// </summary>
+    private static bool RevalidateCore(string filePath, List<string>? canonicalRoots, long? expectedSize, DateTime? expectedTimestamp, out string validatedPath, out string failureReason, out FileCleanupFailureReason reasonCode, out long currentSize)
     {
         failureReason = string.Empty;
         reasonCode = FileCleanupFailureReason.Unknown;
         validatedPath = string.Empty;
+        currentSize = 0;
 
         if (string.IsNullOrWhiteSpace(filePath))
         {
@@ -787,6 +825,9 @@ public static class CleanupExecutor
 
         if (fsi is FileInfo fi)
         {
+            // One read serves both the drift check and the executor's byte accounting.
+            currentSize = fi.Length;
+
             // Size consistency check. A NULL expected size means the planner never learned
             // one and the check is genuinely unavailable. A ZERO expected size is a real
             // value - the old `if (expectedSize > 0)` guard conflated the two, so a 0-byte
@@ -794,7 +835,6 @@ public static class CleanupExecutor
             // drift detection at all.
             if (expectedSize.HasValue)
             {
-                long currentSize = fi.Length;
                 if (currentSize != expectedSize.Value)
                 {
                     failureReason = $"File size changed: expected {expectedSize.Value}, found {currentSize}.";
@@ -891,31 +931,56 @@ public static class CleanupExecutor
     internal static bool DeletePermanently(string path) => DeletePermanently(path, out _, out _);
 
     internal static bool DeletePermanently(string path, out int win32Error, out string? failureDetail)
+        => DeletePermanently(path, alreadyValidated: false, out win32Error, out failureDetail);
+
+    /// <summary>
+    /// Deletes a file whose existence, attributes, root containment and protection status
+    /// were just verified by <see cref="RevalidateCore"/>. Skips the duplicate probes the
+    /// caller has already paid for; the executor's post-deletion verification still proves
+    /// the file is gone. Callers without a fresh validation must use the overload above.
+    /// </summary>
+    internal static bool DeletePermanently(string path, bool alreadyValidated, out int win32Error, out string? failureDetail)
     {
         win32Error = 0;
         failureDetail = null;
 
         try
         {
-            if (!File.Exists(path) && !Directory.Exists(path))
+            if (!alreadyValidated && !File.Exists(path) && !Directory.Exists(path))
             {
                 return true;
             }
 
-            // Normalize attributes natively: remove ReadOnly, Hidden, and System attributes
-            SetFileAttributesW(path, FILE_ATTRIBUTE_NORMAL);
-            try
+            // Fast path for the overwhelmingly common case: revalidation just proved the
+            // file exists, is in scope and is deletable, so one DeleteFileW is enough. The
+            // escalated attribute-strip / POSIX-handle path below still handles read-only,
+            // hidden, locked and ACL-denied targets - it just no longer runs for every
+            // ordinary cache file.
+            if (alreadyValidated && DeleteFileW(path))
             {
-                var currentAttrs = File.GetAttributes(path);
-                if ((currentAttrs & (FileAttributes.ReadOnly | FileAttributes.Hidden | FileAttributes.System)) != 0)
-                {
-                    File.SetAttributes(path, FileAttributes.Normal);
-                }
+                return true;
             }
-            catch (Exception ex)
+
+            // Normalize attributes natively: remove ReadOnly, Hidden, and System attributes.
+            // The managed GetAttributes/SetAttributes retry used to run on EVERY file even
+            // though a successful native call had already done the same job - two extra
+            // round-trips per file in the hot path. Keep it only as a failure fallback.
+            bool attributesNormalized = SetFileAttributesW(path, FILE_ATTRIBUTE_NORMAL);
+            if (!attributesNormalized)
             {
-                // The native path below re-strips attributes itself, so this is non-fatal.
-                Trace.WriteLine($"[Cleanup] Attribute normalization skipped for '{path}': {ex.GetType().Name}: {ex.Message}");
+                try
+                {
+                    var currentAttrs = File.GetAttributes(path);
+                    if ((currentAttrs & (FileAttributes.ReadOnly | FileAttributes.Hidden | FileAttributes.System)) != 0)
+                    {
+                        File.SetAttributes(path, FileAttributes.Normal);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    // The native path below re-strips attributes itself, so this is non-fatal.
+                    Trace.WriteLine($"[Cleanup] Attribute normalization skipped for '{path}': {ex.GetType().Name}: {ex.Message}");
+                }
             }
 
             // Primary: Attempt modern Win10+ POSIX semantics delete (atomic, ignores read-only attribute, unlinks in-use handles)
@@ -946,7 +1011,9 @@ public static class CleanupExecutor
                         (uint)Marshal.SizeOf<FILE_DISPOSITION_INFO_EX>()))
                     {
                         hFile.Dispose();
-                        if (!File.Exists(path)) return true;
+                        // A prevalidated caller verifies deletion immediately afterwards, so
+                        // this second stat would ask the same question twice.
+                        if (alreadyValidated || !File.Exists(path)) return true;
                     }
                 }
             }

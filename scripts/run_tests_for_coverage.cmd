@@ -18,5 +18,5 @@ if not exist "%TEST_EXE%" (
     exit /b 1
 )
 
-dotnet-coverage collect "%TEST_EXE% --filter Category!=Benchmark" -f cobertura -o tests\Deltempo.Tests\TestResults\coverage.cobertura.xml %*
+dotnet-coverage collect "%TEST_EXE% --filter Category!=Benchmark&Category!=FuzzDeep" -f cobertura -o tests\Deltempo.Tests\TestResults\coverage.cobertura.xml %*
 endlocal

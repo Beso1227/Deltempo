@@ -47,10 +47,10 @@
                                            FontSize="16"
                                            FontWeight="Bold"
                                            Foreground="{DynamicResource TextHighBrush}"/>
-                                <TextBlock Text="Kernel-level Standby List, System File Cache &amp; Working Set Optimizer"
+                                <TextBlock Text="Clear cached memory from idle apps and Windows. Your open apps are left alone."
                                            FontSize="11.5"
                                            Foreground="{DynamicResource TextMediumBrush}"/>
-                                <TextBlock Text="Note: Windows automatically reclaims and reallocates cached memory as needed by active applications."
+                                <TextBlock Text="Cleared pages are simply re-read from disk when needed — this frees RAM, it does not make your PC faster."
                                            FontSize="10"
                                            Foreground="{DynamicResource TextMutedBrush}"
                                            Margin="0,2,0,0"/>
@@ -127,7 +127,7 @@
                                     Click="DeselectAllMemoryZones_Click"/>
                         </StackPanel>
                         <TextBlock x:Name="MemoryModalStatusText"
-                                   Text="8 memory zones ready for privileged NT flush"
+                                   Text="8 memory areas ready to clean"
                                    FontSize="10.5"
                                    Foreground="{DynamicResource TextMutedBrush}"
                                    HorizontalAlignment="Right"
@@ -234,8 +234,10 @@
 
                                                 <!-- Per-zone surgical flush button -->
                                                 <Button Grid.Column="5"
-                                                        Content="Flush"
+                                                        Content="{Binding ActionLabel}"
                                                         Tag="{Binding Target}"
+                                                        ToolTip="{Binding ActionHelp}"
+                                                        AutomationProperties.Name="{Binding ActionHelp}"
                                                         Style="{DynamicResource PillButton}"
                                                         FocusVisualStyle="{DynamicResource AccessibleFocusVisualStyle}"
                                                         Padding="10,4"
@@ -253,23 +255,37 @@
 
                     <!-- 4: Footer Actions -->
                     <Grid Grid.Row="4">
-                        <Button Content="Quick Trim Working Sets"
-                                Style="{DynamicResource PillButton}"
-                                FocusVisualStyle="{DynamicResource AccessibleFocusVisualStyle}"
-                                HorizontalAlignment="Left"
-                                VerticalAlignment="Center"
-                                Padding="14,6"
-                                FontSize="11"
-                                Click="QuickTrimWorkingSets_Click"/>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center">
+                            <Button x:Name="MemorySmartCleanBtn"
+                                    Content="Smart Clean"
+                                    Style="{DynamicResource PillButton}"
+                                    FocusVisualStyle="{DynamicResource AccessibleFocusVisualStyle}"
+                                    Padding="14,6"
+                                    FontSize="11"
+                                    Margin="0,0,8,0"
+                                    ToolTip="Clears cached memory and trims idle apps. No dirty-page writes, no registry flush, nothing closed."
+                                    AutomationProperties.Name="Smart Clean memory"
+                                    Click="MemorySmartClean_Click"/>
+                            <Button Content="Quick Trim"
+                                    Style="{DynamicResource PillButton}"
+                                    FocusVisualStyle="{DynamicResource AccessibleFocusVisualStyle}"
+                                    Padding="14,6"
+                                    FontSize="11"
+                                    ToolTip="Trim cached memory from background apps. Nothing is closed."
+                                    AutomationProperties.Name="Quick trim background app memory"
+                                    Click="QuickTrimWorkingSets_Click"/>
+                        </StackPanel>
 
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
                             <Button x:Name="PurgeSelectedZonesBtn"
-                                    Content="Purge Selected Zones"
+                                    Content="Clean Selected"
                                     Style="{DynamicResource HeroCTAButton}"
                                     FocusVisualStyle="{DynamicResource AccessibleFocusVisualStyle}"
                                     Padding="18,7"
                                     FontSize="11.5"
                                     Margin="0,0,8,0"
+                                    ToolTip="Run only the memory areas you selected. Cleared pages are re-read when needed."
+                                    AutomationProperties.Name="Clean selected memory areas"
                                     Click="PurgeSelectedZones_Click"/>
                             <Button Content="Close"
                                     Style="{DynamicResource PillButton}"

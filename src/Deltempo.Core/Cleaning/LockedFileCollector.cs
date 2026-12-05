@@ -14,7 +14,7 @@ namespace WinTempCleaner.Core.Cleaning;
 /// record's reason string ("... process: chrome (PID: 1234)"), which is why this
 /// collector parses it back out.
 ///
-/// Extracted verbatim from WPF's CelebrationViewLocked_Click so both shells show the
+/// Extracted verbatim from WPF's CelebrationViewLocked_Click so the WPF shell shows the
 /// same rows for the same run instead of drifting apart.
 /// </summary>
 public static class LockedFileCollector

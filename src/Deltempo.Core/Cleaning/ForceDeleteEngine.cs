@@ -133,7 +133,10 @@ public static class ForceDeleteEngine
                     isReadOnly = (attrs & (0x01 | 0x04)) != 0;
                 }
             }
-            catch { }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Trace.WriteLine($"[ForceDelete] Attribute query failed for '{normalized}': {ex.Message}");
+            }
 
             if (isFile)
             {
@@ -142,7 +145,10 @@ public static class ForceDeleteEngine
                     size = new FileInfo(normalized).Length;
                     lockers = RestartManagerService.GetLockingProcesses(normalized);
                 }
-                catch { }
+                catch (Exception ex)
+                {
+                    System.Diagnostics.Trace.WriteLine($"[ForceDelete] Size/locker probe failed for '{normalized}': {ex.Message}");
+                }
             }
             else if (isDir)
             {
@@ -150,7 +156,10 @@ public static class ForceDeleteEngine
                 {
                     size = CalculateDirectorySize(normalized);
                 }
-                catch { }
+                catch (Exception ex)
+                {
+                    System.Diagnostics.Trace.WriteLine($"[ForceDelete] Directory size probe failed for '{normalized}': {ex.Message}");
+                }
             }
         }
 
@@ -198,10 +207,17 @@ public static class ForceDeleteEngine
             var di = new DirectoryInfo(dirPath);
             foreach (var fi in di.EnumerateFiles("*", SearchOption.AllDirectories))
             {
-                try { total += fi.Length; } catch { }
+                try { total += fi.Length; }
+                catch (Exception ex)
+                {
+                    System.Diagnostics.Trace.WriteLine($"[ForceDelete] Size skipped for '{fi.FullName}': {ex.Message}");
+                }
             }
         }
-        catch { }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Trace.WriteLine($"[ForceDelete] Directory size walk skipped for '{dirPath}': {ex.Message}");
+        }
         return total;
     }
     public static async Task<ForceDeleteResult> ForceDeleteAsync(
@@ -357,7 +373,11 @@ public static class ForceDeleteEngine
         Action<string, LogLevel>? log)
     {
         long fileSize = 0;
-        try { fileSize = new FileInfo(filePath).Length; } catch { }
+        try { fileSize = new FileInfo(filePath).Length; }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Trace.WriteLine($"[ForceDelete] Size skipped for '{filePath}': {ex.Message}");
+        }
 
         if (options.StripReadOnlySystemHidden)
         {

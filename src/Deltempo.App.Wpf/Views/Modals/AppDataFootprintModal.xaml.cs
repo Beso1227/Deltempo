@@ -8,6 +8,7 @@ using System.Windows.Media;
 using System.Windows.Threading;
 using WinTempCleaner.Models;
 using WinTempCleaner.Services;
+using WinTempCleaner.ViewModels;
 
 namespace WinTempCleaner.Views.Modals;
 
@@ -104,48 +105,11 @@ public partial class AppDataFootprintModal : UserControl
 
     private static IEnumerable<FootprintRow> BuildRows(IReadOnlyCollection<AppDataFootprintEntry> entries)
     {
-        long largest = entries.Count > 0 ? entries.Max(e => e.SizeBytes) : 0;
-
-        foreach (var e in entries)
+        // All measurement, badge and share logic lives in Core and is unit-tested there.
+        // This method only turns colour strings into WPF brushes.
+        foreach (var row in WorkspacePresentation.BuildFootprintRows(entries))
         {
-            double share = largest > 0 ? (double)e.SizeBytes / largest * 100.0 : 0;
-
-            string badgeText;
-            string badgeForeground;
-            string badgeBackground;
-            Brush bar;
-
-            if (e.IsProtectedState)
-            {
-                badgeText = "Protected state";
-                badgeForeground = "#F59E0B";
-                badgeBackground = "#2A1E16";
-                bar = ResolveBrush("#F59E0B");
-            }
-            else if (e.CoveredByExistingScope)
-            {
-                badgeText = "Covered by a scope";
-                badgeForeground = "#10B981";
-                badgeBackground = "#12241C";
-                bar = ResolveBrush("#10B981");
-            }
-            else
-            {
-                badgeText = "Not currently cleaned";
-                badgeForeground = "#94A3B8";
-                badgeBackground = "#1B232C";
-                bar = ResolveBrush("#64748B");
-            }
-
-            yield return new FootprintRow(
-                $"{e.Name}  ·  {e.RootLabel}",
-                e.Path,
-                Models.TargetFolderInfo.FormatBytes(e.SizeBytes),
-                share,
-                badgeText,
-                badgeForeground,
-                badgeBackground,
-                bar);
+            yield return new FootprintRow(row, ResolveBrush(row.BarColor));
         }
     }
 
@@ -175,5 +139,13 @@ public partial class AppDataFootprintModal : UserControl
         string BadgeText,
         string BadgeForeground,
         string BadgeBackground,
-        Brush BarBrush);
+        Brush BarBrush)
+    {
+        // One mapping point between the testable Core row and the brush-carrying WPF row.
+        public FootprintRow(WorkspacePresentation.FootprintRowData data, Brush brush)
+            : this(data.Name, data.Path, data.FormattedSize, data.SharePercent,
+                   data.BadgeText, data.BadgeForeground, data.BadgeBackground, brush)
+        {
+        }
+    }
 }

@@ -716,7 +716,7 @@
                             <Grid Grid.Row="0" Margin="0,0,0,8">
                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                     <TextBlock Text="&#xE7E8;" FontFamily="{DynamicResource IconFont}" FontSize="13" Foreground="{DynamicResource ElectricCyanBrush}" Margin="0,0,6,0" VerticalAlignment="Center"/>
-                                    <TextBlock x:Name="RootDrawerTitle" Text="Deep Root Leftover Inspector" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource TextHighBrush}"/>
+                                    <TextBlock x:Name="RootDrawerTitle" Text="Leftovers found" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource TextHighBrush}"/>
                                     <Border Background="#1A00E5FF" BorderBrush="#3300E5FF" BorderThickness="1" CornerRadius="4" Padding="6,1" Margin="8,0,0,0" VerticalAlignment="Center">
                                         <TextBlock x:Name="RootReclaimableSizeBadge" Text="0 MB Found" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource ElectricCyanBrush}"/>
                                     </Border>
@@ -811,6 +811,13 @@
                                     <Button x:Name="DrawerTabShortcutsBtn" Style="{DynamicResource HeaderToolButton}" Content="Shortcuts &amp; System" Padding="8,2" Click="DrawerTab_Click"/>
                                 </StackPanel>
                                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                    <TextBox x:Name="RootTraceSearchBox"
+                                             Width="150" Height="24"
+                                             FontSize="10"
+                                             Margin="0,0,8,0"
+                                             ToolTip="Filter leftovers by name or path"
+                                             AutomationProperties.Name="Search leftovers"
+                                             TextChanged="RootTraceSearchBox_TextChanged"/>
                                     <Button Style="{DynamicResource PillButton}" Content="Select All" Padding="8,2" Margin="0,0,5,0" FontSize="10" Click="SelectAllTraces_Click"/>
                                     <Button Style="{DynamicResource PillButton}" Content="Select Recommended" Padding="8,2" FontSize="10" Click="SelectRecommendedTraces_Click"/>
                                 </StackPanel>
@@ -846,7 +853,7 @@
 
                                                         <!-- Confidence Badge -->
                                                         <Border Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Right" Padding="5,1" CornerRadius="3" Background="#1410B981" BorderBrush="#3310B981" BorderThickness="1">
-                                                            <TextBlock Text="{Binding Confidence}" FontSize="10" FontWeight="SemiBold" Foreground="#10B981"/>
+                                                            <TextBlock Text="{Binding ConfidenceLabel}" FontSize="10" FontWeight="SemiBold" Foreground="#10B981" ToolTip="{Binding ConfidenceHelp}"/>
                                                         </Border>
 
                                                         <!-- Size -->
@@ -871,7 +878,7 @@
                                         Click="PurgeRootTracesBtn_Click">
                                     <StackPanel Orientation="Horizontal">
                                         <TextBlock Text="&#xE74D;" FontFamily="{DynamicResource IconFont}" FontSize="11" Foreground="#FFFFFF" Margin="0,0,6,0" VerticalAlignment="Center"/>
-                                        <TextBlock Text="Purge All Selected Traces from Roots" FontSize="11" FontWeight="Bold" Foreground="#FFFFFF"/>
+                                        <TextBlock Text="Remove selected leftovers permanently" FontSize="11" FontWeight="Bold" Foreground="#FFFFFF"/>
                                     </StackPanel>
                                 </Button>
                             </Grid>
@@ -885,15 +892,23 @@
                             <ColumnDefinition Width="*"/>
                             <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
-                        <CheckBox x:Name="CreateRestorePointCheckBox"
-                                  Grid.Column="0"
-                                  IsChecked="False"
-                                  Content="Create System Restore Point checkpoint before uninstall"
-                                  FontSize="11"
-                                  Foreground="{DynamicResource TextMediumBrush}"
-                                  VerticalAlignment="Center"
-                                  Margin="0,0,16,0"
-                                  ToolTip="Optional safety checkpoint: Creates a Windows System Restore Point prior to launching uninstallation. Turned off by default."/>
+                        <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,16,0">
+                            <CheckBox x:Name="CreateRestorePointCheckBox"
+                                      IsChecked="False"
+                                      Content="Restore point first (recommended)"
+                                      FontSize="11"
+                                      Foreground="{DynamicResource TextMediumBrush}"
+                                      VerticalAlignment="Center"
+                                      ToolTip="Creates a Windows Restore Point before system changes are removed. If it cannot be created, the cleanup is aborted."/>
+                            <CheckBox x:Name="SaveEraseBackupCheckBox"
+                                      IsChecked="False"
+                                      Content="Save backup of registry/PATH"
+                                      FontSize="11"
+                                      Foreground="{DynamicResource TextMediumBrush}"
+                                      VerticalAlignment="Center"
+                                      Margin="12,0,0,0"
+                                      ToolTip="Writes removed registry values and PATH entries to a local JSON file before deletion."/>
+                        </StackPanel>
                         <StackPanel Grid.Column="1"
                                     Orientation="Horizontal"
                                     VerticalAlignment="Center"
@@ -912,14 +927,23 @@
                                        VerticalAlignment="Center"
                                        TextWrapping="Wrap"/>
                         </StackPanel>
-                        <Button Grid.Column="2"
-                                Style="{DynamicResource PillButton}"
-                                Padding="16,6"
-                                HorizontalAlignment="Right"
-                                Content="Done"
-                                FontSize="11"
-                                FontWeight="SemiBold"
-                                Click="CloseAppUninstallModal_Click"/>
+                        <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right">
+                            <Button x:Name="CancelEraseBtn"
+                                    Style="{DynamicResource PillButton}"
+                                    Padding="12,6"
+                                    Content="Cancel"
+                                    FontSize="11"
+                                    Visibility="Collapsed"
+                                    Margin="0,0,8,0"
+                                    AutomationProperties.Name="Cancel the running cleanup"
+                                    Click="CancelEraseBtn_Click"/>
+                            <Button Style="{DynamicResource PillButton}"
+                                    Padding="16,6"
+                                    Content="Done"
+                                    FontSize="11"
+                                    FontWeight="SemiBold"
+                                    Click="CloseAppUninstallModal_Click"/>
+                        </StackPanel>
                     </Grid>
                 </Grid>
             </Border>

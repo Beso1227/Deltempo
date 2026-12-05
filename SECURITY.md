@@ -8,8 +8,9 @@ codebase and a partial backport is a worse guarantee than an explicit "not suppo
 
 | Version | Supported          | Notes                                              |
 | ------- | ------------------ | -------------------------------------------------- |
-| 3.2.x   | :white_check_mark: | Current stable                                     |
-| 3.1.x   | :white_check_mark: | Previous stable, security fixes only               |
+| 4.x     | :white_check_mark: | Current stable                                     |
+| 3.2.x   | :x:                | Previous major, unsupported                        |
+| 3.1.x   | :x:                | Unsupported                                        |
 | 3.0.x   | :x:                | Unsupported                                        |
 | 2.x     | :x:                | Unsupported                                        |
 | 1.x     | :x:                | Unsupported                                        |
@@ -70,7 +71,7 @@ The Deltempo project maintains the following security practices and considers th
 - [x] **Automated security scanning** — CodeQL security analysis runs on every push and pull request.
 - [x] **Dependency monitoring** — Dependabot alerts for NuGet packages and GitHub Actions.
 - [x] **Deterministic safety engine** — rule-based file classification with 24-hour safety shield, no heuristics.
-- [x] **Test coverage enforcement** — 1747/1747 tests passing; CI enforces quality gates.
+- [x] **Test coverage enforcement** — 1637/1637 tests passing; CI enforces quality gates.
 - [x] **Reproducible builds** — release workflow builds standalone self-contained executables from tagged sources.
 - [x] **Zero telemetry by design** — no analytics, no tracking, no phone-home; all processing is local.
 - [x] **Opt-in network features** — AI analysis and CLI registration require explicit user action.

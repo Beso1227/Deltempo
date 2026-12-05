@@ -471,7 +471,7 @@ public static class AiModelCatalog
     /// </summary>
     /// <remarks>
     /// Compared by value rather than by instance: every refresh builds a new list, and
-    /// rebuilding a bound <c>ItemsSource</c> (or a WinUI collection) closes whatever the
+    /// rebuilding a bound <c>ItemsSource</c>  closes whatever the
     /// user has open. Names and badges are part of the comparison, so a pricing change or
     /// a corrected label still reaches the picker.
     /// </remarks>
@@ -546,11 +546,10 @@ public static class AiModelCatalog
     }
 
     /// <summary>
-    /// The provider list, in the order the settings show it. WPF's XAML and WinUI's
-    /// view-model used to carry their own copies of these labels - including an
-    /// "OpenAI (GPT-4o-mini)" label that had already outlived the model it named.
-    /// One list means a provider or a default can never be current in one app and stale in
-    /// the other.
+    /// The provider list, in the order the settings show it. The shell's XAML used to
+    /// carry its own copy of these labels - including an "OpenAI (GPT-4o-mini)" label
+    /// that had already outlived the model it named. One list means a provider or a
+    /// default can never be current in one place and stale in another.
     /// </summary>
     /// <remarks>
     /// Labels name the provider, never a model: a model name in a provider label is stale
@@ -719,7 +718,7 @@ public static class AiModelCatalog
 
     /// <summary>
     /// The one-line description of <paramref name="providerName"/>, or an empty string for
-    /// a provider the catalog does not know. Shared so WPF and WinUI cannot describe the
+    /// a provider the catalog does not know. Shared so the shell and CLI cannot describe the
     /// same provider differently.
     /// </summary>
     public static string DescribeProvider(string? providerName)

@@ -43,7 +43,7 @@ test executable directly, exactly as `.github/workflows/ci.yml` does:
 
 ```powershell
 dotnet build tests/Deltempo.Tests/Deltempo.Tests.csproj -c Release --no-restore
-./tests/Deltempo.Tests/bin/Release/net10.0-windows/Deltempo.Tests.exe --filter "Category!=Benchmark"
+./tests/Deltempo.Tests/bin/Release/net10.0-windows/Deltempo.Tests.exe --filter "Category!=Benchmark&Category!=FuzzDeep"
 ```
 
 The style gate must be run the same way CI runs it, against the solution:
@@ -90,7 +90,7 @@ not `dotnet test`:
 
 ```powershell
 dotnet build tests/Deltempo.Tests/Deltempo.Tests.csproj -c Release --no-restore
-# Standard campaign (100k cases, Category=Fuzz - also runs in CI via Category!=Benchmark)
+# Standard campaign (100k cases, Category=Fuzz - also runs in CI via Category!=Benchmark&Category!=FuzzDeep)
 ./tests/Deltempo.Tests/bin/Release/net10.0-windows/Deltempo.Tests.exe --filter "Category=Fuzz"
 # Deep campaign (1M cases, Category=FuzzDeep - local runs, excluded from CI)
 ./tests/Deltempo.Tests/bin/Release/net10.0-windows/Deltempo.Tests.exe --filter "Category=FuzzDeep"
@@ -105,7 +105,7 @@ external tool install is involved:
 ```powershell
 dotnet build tests/Deltempo.Tests/Deltempo.Tests.csproj -c Release --no-restore
 ./tests/Deltempo.Tests/bin/Release/net10.0-windows/Deltempo.Tests.exe `
-  --filter "Category!=Benchmark" `
+  --filter "Category!=Benchmark&Category!=FuzzDeep" `
   --coverage `
   --coverage-output-format cobertura `
   --results-directory tests/Deltempo.Tests/TestResults
@@ -114,21 +114,13 @@ dotnet build tests/Deltempo.Tests/Deltempo.Tests.csproj -c Release --no-restore
 This replaces the VSTest-only `--collect:"XPlat Code Coverage"` flag and the retired
 `dotnet-coverage` global tool, which is no longer what CI runs.
 
-Two enforced minimum line coverage thresholds run in CI:
+One enforced minimum line coverage threshold runs in CI:
 
-- **65%** on `WinTempCleaner.Core*` classes - the safety, cleaning, update and
+- **76%** on `WinTempCleaner.Core*` classes - the safety, cleaning, update and
   scanning pipelines. The WPF UI head is excluded because a headless CI run cannot
-  exercise views, and including it would make the number meaningless.
-- **25%** on `Deltempo.App.WinUI*` classes - the WinUI 3 shell's ViewModels. That
-  shell was outside every gate until 2026-10-22: its ViewModels were not compiled
-  into the test project at all, so thousands of lines of the shipping UI had no
-  tests and no coverage measurement. They now live in their own assembly
-  (`Deltempo.App.WinUI.ViewModels`) so the coverage collector can see them -
-  linking them into the test project would have executed them while excluding them
-  from the report, because the collector excludes the test assembly. The 25% is a
+  exercise views, and including it would make the number meaningless. This is a
   FLOOR, not a target: it sits below the measured value with headroom, so that
-  deleting a test file is caught while ordinary churn is not. Raise it as more
-  seams appear.
+  deleting a test is caught while ordinary churn is not.
 
 ### 3.5 Documentation Is Part of the Suite
 

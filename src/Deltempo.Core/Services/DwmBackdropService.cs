@@ -82,7 +82,7 @@ public static class DwmBackdropService
     /// Applies native Windows 11 DWM backdrop (Mica / Acrylic / Tabbed) to the specified window handle.
     /// Returns true if applied successfully, false otherwise.
     /// </summary>
-    // internal: the WinUI shell applies rounded corners through ApplyWindowCorners;
+    // internal: ApplyWindowCorners can round a window without a WPF handle;
     // the backdrop call itself has no product caller.
     internal static bool ApplyBackdrop(IntPtr hWnd, BackdropType type, bool isDarkMode = true)
     {

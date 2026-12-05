@@ -78,7 +78,11 @@ public static class OrphanedAppService
         "skills", "agents", "plugins", "commands", "mcp", "hooks", "workspace", "extensions",
 
         // User data roots that are never app residue
-        "Backup", "Backups", "Saved Games", "My Games"
+        "Backup", "Backups", "Saved Games", "My Games",
+
+        // Live mod-injection state: treating Windhawk's folders as orphan residue would
+        // delete the user's enabled mods and make them re-enable everything by hand.
+        "Windhawk"
     };
 
     /// <summary>

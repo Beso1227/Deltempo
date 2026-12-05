@@ -206,13 +206,6 @@ scratch/
 temp/
 tmp/
 .tmp_*
-# NOTE: graphify-out/ is output of the upstream `graphify` CLI (see PROJECT_MAP.md,
-# "Rebuilding"); it is regenerable, so it stays out of git. The page graphify emits loads
-# vis-network from a CDN, so a committed copy would not render offline anyway — there is no
-# vendored browser bundle to preserve, and scripts/generate_graphify.ps1 is now only a
-# wrapper around that CLI.
-graphify-out/
-GRAPHIFY.md
 vault/
 brag-output/
 # Archify diagram working folders: candidate JSON, rendered HTML, and the

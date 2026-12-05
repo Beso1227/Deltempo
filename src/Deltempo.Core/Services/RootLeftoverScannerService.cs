@@ -40,6 +40,20 @@ public class LeftoverItem
     public long SizeBytes { get; set; }
     public string FormattedSize => SizeBytes > 0 ? TargetFolderInfo.FormatBytes(SizeBytes) : string.Empty;
     public LeftoverConfidence Confidence { get; set; } = LeftoverConfidence.High;
+
+    public string ConfidenceLabel => Confidence switch
+    {
+        LeftoverConfidence.High => "Certain",
+        LeftoverConfidence.Medium => "Likely",
+        _ => "Shared-uncertain"
+    };
+
+    public string ConfidenceHelp => Confidence switch
+    {
+        LeftoverConfidence.High => "Clearly belongs to this app: exact install path, registry key or shortcut.",
+        LeftoverConfidence.Medium => "Probably belongs to this app: a matching AppData, ProgramData or registry folder.",
+        _ => "Could be shared with another app. Complete erase includes it, but the safety shield still applies."
+    };
     public bool IsSelected { get; set; } = true;
 
     public string TypeBadge => Type switch
@@ -99,7 +113,10 @@ public static class RootLeftoverScannerService
         "LocalLow", "ProgramData", "Common Files", "Windows Defender", "SoftwareDistribution",
         "Documents", "Desktop", "Downloads", "Pictures", "Music", "Videos", "Saved Games",
         "dotnet", "Microsoft.NET", "WindowsApps", "Windows Defender Advanced Threat Protection",
-        "Microsoft Visual Studio", "Package Cache", "Microsoft SDKs", "Windows Kits"
+        "Microsoft Visual Studio", "Package Cache", "Microsoft SDKs", "Windows Kits",
+
+        // Windhawk's own folders are active mod/configuration state, never leftovers.
+        "Windhawk"
     };
 
     /// <summary>
@@ -147,7 +164,10 @@ public static class RootLeftoverScannerService
     {
         "Microsoft", "Windows", "Classes", "Clients", "Policies", "RegisteredApplications",
         "Security", "System", "SYSTEM", "HARDWARE", "SAM", ".NETFramework", ".NET",
-        "Microsoft .NET Framework", "Windows Defender", "Windows Mail", "Windows Media Player"
+        "Microsoft .NET Framework", "Windows Defender", "Windows Mail", "Windows Media Player",
+
+        // Windhawk stores its enabled-mod state in its own registry keys.
+        "Windhawk"
     };
 
     /// <summary>

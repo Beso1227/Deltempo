@@ -11,7 +11,9 @@ using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using WinTempCleaner.Core.Diagnostics;
 using WinTempCleaner.Core.Safety;
+using WinTempCleaner.Core.Scanning;
 using WinTempCleaner.Models;
 using WinTempCleaner.Services;
 using WinTempCleaner.ViewModels;
@@ -41,6 +43,7 @@ public partial class MainWindow
 
         EmptyStateBorder.Visibility = Visibility.Collapsed;
         SkeletonItemsControl.Visibility = Visibility.Visible;
+        ShellMotion.Enter(SkeletonItemsControl, risePx: 6);
         TargetCardsItemsControl.Visibility = Visibility.Collapsed;
 
         try
@@ -72,25 +75,44 @@ public partial class MainWindow
                         string rateStr = velocity.GetFormattedVelocity();
                         var eta = velocity.EstimateRemaining(done, totalTargets);
                         string etaStr = eta.HasValue && eta.Value.TotalSeconds >= 1 ? $" • ETA: {eta.Value.TotalSeconds:N0}s" : string.Empty;
+                        // One scope can legitimately outlive all the others (system analysis,
+                        // a large folder). Name it instead of parking the bar on a stale ETA.
+                        string[] remaining = done == totalTargets - 1
+                            ? _targets.Where(t => t.IsScanning).Take(2).Select(t => t.Name).ToArray()
+                            : Array.Empty<string>();
+                        string finishing = remaining.Length > 0
+                            ? " • finishing " + string.Join(", ", remaining)
+                            : string.Empty;
 
                         _ = Dispatcher.BeginInvoke(new Action(() =>
                         {
                             if (_isBusy)
                             {
-                                ProgressStatusText.Text = $"Scanning ({done}/{totalTargets}) • {rateStr}{etaStr}";
+                                ProgressStatusText.Text = $"Scanning ({done}/{totalTargets}) • {rateStr}{(finishing.Length > 0 ? finishing : etaStr)}";
                                 double pct = (double)done / totalTargets * 100.0;
                                 AppProgressBar.IsIndeterminate = false;
                                 AppProgressBar.Value = pct;
                                 ProgressPercentageText.Text = $"{(int)pct}%";
+                                LiveDiagnostics.Event("scan", "progress", new
+                                {
+                                    done,
+                                    total = totalTargets,
+                                    pct,
+                                    status = ProgressStatusText.Text
+                                });
                             }
                         }));
                     }
                 },
                 maxParallelismPerVolume: 3,
-                ct: _cts.Token);
+                ct: _cts.Token,
+                diagnostics: (volume, elapsed) =>
+                    ScanDiagnostics.ReportSlowVolumeResolution(volume, elapsed, AddLog));
 
+            ShellMotion.StopTree(SkeletonItemsControl);
             SkeletonItemsControl.Visibility = Visibility.Collapsed;
             TargetCardsItemsControl.Visibility = Visibility.Visible;
+            ShellMotion.Enter(TargetCardsItemsControl, risePx: 8);
 
             if (_targets.Count == 0 || _targets.All(t => t.SizeBytes == 0 && !t.IsScanning))
             {
@@ -103,15 +125,19 @@ public partial class MainWindow
         }
         catch (OperationCanceledException)
         {
+            ShellMotion.StopTree(SkeletonItemsControl);
             SkeletonItemsControl.Visibility = Visibility.Collapsed;
             TargetCardsItemsControl.Visibility = Visibility.Visible;
+            ShellMotion.Enter(TargetCardsItemsControl, risePx: 8);
             ProgressStatusText.Text = "Scan cancelled.";
             AddLog("Scan operation was cancelled by user.", LogLevel.Warning);
         }
         catch (Exception ex)
         {
+            ShellMotion.StopTree(SkeletonItemsControl);
             SkeletonItemsControl.Visibility = Visibility.Collapsed;
             TargetCardsItemsControl.Visibility = Visibility.Visible;
+            ShellMotion.Enter(TargetCardsItemsControl, risePx: 8);
             ProgressStatusText.Text = "Scan error.";
             AddLog($"Scan error: {ex.Message}", LogLevel.Error);
         }
@@ -250,6 +276,12 @@ public partial class MainWindow
                 double targetSpan = 100.0 / selectedTargets.Count;
 
                 ProgressStatusText.Text = $"Cleaning {target.Name}...";
+                LiveDiagnostics.Event("clean", "target", new
+                {
+                    name = target.Name,
+                    index = i + 1,
+                    total = selectedTargets.Count
+                });
 
                 long lastDispatchTicks = 0;
                 var progressHandler = new Action<double>(val =>
@@ -263,6 +295,11 @@ public partial class MainWindow
                             double currentPct = targetBaseProgress + (val * targetSpan);
                             AppProgressBar.Value = Math.Min(100, currentPct);
                             ProgressPercentageText.Text = $"{(int)AppProgressBar.Value}%";
+                            LiveDiagnostics.Event("clean", "progress", new
+                            {
+                                target = target.Name,
+                                pct = AppProgressBar.Value
+                            });
                         }));
                     }
                 });
@@ -406,7 +443,7 @@ public partial class MainWindow
     {
         CelebrationModalOverlay.Visibility = Visibility.Collapsed;
 
-        // Same collector the WinUI preview uses, so both shells list exactly the same
+        // The shared collector, so the inspector and CLI list exactly the same
         // files for the same run.
         List<LockedFileItem> lockedRecords =
             Core.Cleaning.LockedFileCollector.FromTargets(_targets);
@@ -472,17 +509,21 @@ public partial class MainWindow
 
         try
         {
+            // Progress<T> already marshals to the UI thread. The extra Dispatcher.Invoke
+            // made every stage update synchronous on the worker; throttle to ~10 fps too.
+            long lastProgressTicks = 0;
             var progress = new Progress<DeepCleanProgress>(p =>
             {
-                Dispatcher.Invoke(() =>
-                {
-                    ProgressStatusText.Text = $"[{p.CurrentStage}] {p.DetailMessage}";
-                    HeroSubtext.Text = p.DetailMessage;
-                });
+                long now = Stopwatch.GetTimestamp();
+                if (Stopwatch.GetElapsedTime(lastProgressTicks, now).TotalMilliseconds < 100 &&
+                    !string.IsNullOrEmpty(p.CurrentStage)) return;
+                lastProgressTicks = now;
+                ProgressStatusText.Text = $"[{p.CurrentStage}] {p.DetailMessage}";
+                HeroSubtext.Text = p.DetailMessage;
             });
 
             var result = await DeepCleanEngine.ExecuteDeepCleanAsync(
-                logAction: (msg, lvl) => Dispatcher.Invoke(() => AddLog(msg, lvl)),
+                logAction: (msg, lvl) => AddLog(msg, lvl),
                 progress: progress,
                 purgeAllRestorePoints: false,
                 ct: _cts.Token);
@@ -549,7 +590,7 @@ public partial class MainWindow
 
     private void SelectSafeOnlyButton_Click(object sender, RoutedEventArgs e)
     {
-        // Selects only 100% safe caches. Shared with the WinUI shell so "safe" means
+        // Selects only 100% safe caches. Shared rule so "safe" means
         // the same thing on both: orphaned app leftovers and irreversible scopes
         // (DISM /ResetBase) stay unticked.
         CleaningPipelineViewModel.SelectSafeTargets(_targets);
@@ -675,7 +716,7 @@ public partial class MainWindow
     {
         if (LogDrawerBorder.Visibility == Visibility.Visible)
         {
-            LogDrawerBorder.Visibility = Visibility.Collapsed;
+            ShellMotion.CloseOverlay(LogDrawerBorder);
             BottomActionDockBorder.CornerRadius = new CornerRadius(0, 0, 19, 19);
             ToggleLogText.Text = "Activity Log";
             ToggleLogIcon.Text = "\uE756";
@@ -683,7 +724,7 @@ public partial class MainWindow
         }
         else
         {
-            LogDrawerBorder.Visibility = Visibility.Visible;
+            ShellMotion.OpenOverlay(LogDrawerBorder);
             BottomActionDockBorder.CornerRadius = new CornerRadius(0, 0, 0, 0);
             LogDrawerBorder.CornerRadius = new CornerRadius(0, 0, 19, 19);
             ToggleLogText.Text = "Hide Log";

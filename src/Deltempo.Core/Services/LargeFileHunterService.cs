@@ -247,7 +247,7 @@ public class LargeFileInfo : INotifyPropertyChanged
             return;
         }
 
-        // No WPF Application (the WinUI 3 shell): the same cross-thread raise now fails
+        // No WPF Application (headless CLI): the same cross-thread raise now fails
         // with RPC_E_WRONG_THREAD instead, so hand it to the host's UI marshaler.
         if (dispatcher == null)
         {
@@ -719,7 +719,7 @@ public static class LargeFileHunterService
     }
 
     // NOTE: GetAiUnavailableReason used to wrap GetAiReadiness here, mapping
-    // Ready/BuiltInLocal to null. No product code called it - both shells read
+    // Ready/BuiltInLocal to null. No product code called it - the WPF shell reads
     // GetAiReadiness(out reason) directly - so the suite was pinning a dead
     // convenience method. The test now pins the API the product actually uses.
 
@@ -818,7 +818,7 @@ public static class LargeFileHunterService
     /// The Ask-AI target rule WPF's AskAiSelectedLargeFiles_Click encoded inline
     /// (MainWindow.Settings.cs): analyze the ticked files; with no tick fall back
     /// to everything that was never verified online; with everything verified,
-    /// re-analyze all of them. Shared by the WinUI workspace, the WPF handler and
+    /// re-analyze all of them. Shared by the WPF handler and
     /// the post-scan auto-query so one rule cannot drift into three.
     /// </summary>
     public static List<LargeFileInfo> SelectAnalyzeTargets(IEnumerable<LargeFileInfo> files)
@@ -838,6 +838,28 @@ public static class LargeFileHunterService
         }
 
         return targets;
+    }
+
+    /// <summary>
+    /// Human-readable provider/model actually used by the next AI batch. The manual
+    /// "Analyze with AI" action shows this so a user can see that the settings they chose
+    /// are the ones being applied, instead of guessing from a generic spinner.
+    /// </summary>
+    public static string GetConfiguredAiLabel()
+    {
+        var settings = SettingsService.Current;
+        if (string.IsNullOrWhiteSpace(settings.AiProvider) ||
+            settings.AiProvider.Equals("BuiltIn", StringComparison.OrdinalIgnoreCase))
+        {
+            return "Built-in Knowledge Engine";
+        }
+
+        // An empty saved model is normal: changing provider clears it and the catalog
+        // supplies the provider default. DescribeChosenModel rejects an empty id, so
+        // resolving first is what keeps the batch label from throwing before a single
+        // file is analysed.
+        string model = AiModelCatalog.ResolveModelId(settings.AiProvider, settings.AiModelName);
+        return AiModelCatalog.DescribeChosenModel(settings.AiProvider, model);
     }
 
     public static async Task BatchAnalyzeWithAiAsync(

@@ -19,7 +19,7 @@
         <converters:WidthToCompactDoubleConverter x:Key="WidthToCompactDoubleConverter"/>
 
         <!-- ByteArrayToImageSourceConverter (PNG icon bytes → WPF ImageSource).
-             Core returns bytes rather than WPF types so WinUI 3 can render the same
+             Core returns bytes rather than WPF types so the UI can render the same
              icons; this is the WPF half of that pair. -->
         <converters:ByteArrayToImageSourceConverter x:Key="ByteArrayToImageSourceConverter"/>
 
@@ -395,8 +395,8 @@
                                 RenderTransformOrigin="0.5,0.5">
                             <Border.RenderTransform>
                                 <TransformGroup>
-                                    <ScaleTransform ScaleX="1.0" ScaleY="1.0"/>
-                                    <TranslateTransform Y="0"/>
+                                    <ScaleTransform x:Name="ctaScale" ScaleX="1.0" ScaleY="1.0"/>
+                                    <TranslateTransform x:Name="ctaTranslate" Y="0"/>
                                 </TransformGroup>
                             </Border.RenderTransform>
                             <Border.Effect>
@@ -408,26 +408,10 @@
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter TargetName="outerBorder" Property="Opacity" Value="0.95"/>
                                 <Setter TargetName="outerBorder" Property="BorderBrush" Value="#55FFFFFF"/>
-                                <Setter TargetName="outerBorder" Property="RenderTransform">
-                                    <Setter.Value>
-                                        <TransformGroup>
-                                            <ScaleTransform ScaleX="1.015" ScaleY="1.015"/>
-                                            <TranslateTransform Y="-1"/>
-                                        </TransformGroup>
-                                    </Setter.Value>
-                                </Setter>
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
                                 <Setter TargetName="outerBorder" Property="Background" Value="{DynamicResource HeroActionBtnPressedBrush}"/>
                                 <Setter TargetName="outerBorder" Property="Opacity" Value="0.88"/>
-                                <Setter TargetName="outerBorder" Property="RenderTransform">
-                                    <Setter.Value>
-                                        <TransformGroup>
-                                            <ScaleTransform ScaleX="0.985" ScaleY="0.985"/>
-                                            <TranslateTransform Y="1"/>
-                                        </TransformGroup>
-                                    </Setter.Value>
-                                </Setter>
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
                                 <Setter TargetName="outerBorder" Property="Opacity" Value="0.3"/>
@@ -460,7 +444,7 @@
                                 Padding="{TemplateBinding Padding}"
                                 RenderTransformOrigin="0.5,0.5">
                             <Border.RenderTransform>
-                                <TranslateTransform Y="0"/>
+                                <TranslateTransform x:Name="pillTranslate" Y="0"/>
                             </Border.RenderTransform>
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
@@ -468,19 +452,9 @@
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter TargetName="border" Property="Background" Value="{DynamicResource PillButtonHoverBrush}"/>
                                 <Setter TargetName="border" Property="BorderBrush" Value="{DynamicResource AccentBlueBrush}"/>
-                                <Setter TargetName="border" Property="RenderTransform">
-                                    <Setter.Value>
-                                        <TranslateTransform Y="-1"/>
-                                    </Setter.Value>
-                                </Setter>
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
                                 <Setter TargetName="border" Property="Background" Value="{DynamicResource SurfaceCardHoverBrush}"/>
-                                <Setter TargetName="border" Property="RenderTransform">
-                                    <Setter.Value>
-                                        <TranslateTransform Y="1"/>
-                                    </Setter.Value>
-                                </Setter>
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
                                 <Setter TargetName="border" Property="Opacity" Value="0.35"/>
@@ -525,7 +499,7 @@
                                 Padding="{TemplateBinding Padding}"
                                 RenderTransformOrigin="0.5,0.5">
                             <Border.RenderTransform>
-                                <TranslateTransform Y="0"/>
+                                <TranslateTransform x:Name="navTranslate" Y="0"/>
                             </Border.RenderTransform>
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
@@ -557,11 +531,6 @@
                                 <Setter TargetName="border" Property="Background" Value="{DynamicResource SurfaceCardHoverBrush}"/>
                                 <Setter TargetName="border" Property="BorderBrush" Value="{DynamicResource HairlineBorderBrush}"/>
                                 <Setter Property="Foreground" Value="{DynamicResource TextHighBrush}"/>
-                                <Setter TargetName="border" Property="RenderTransform">
-                                    <Setter.Value>
-                                        <TranslateTransform Y="-0.5"/>
-                                    </Setter.Value>
-                                </Setter>
                             </Trigger>
                             <MultiTrigger>
                                 <MultiTrigger.Conditions>
@@ -573,11 +542,6 @@
                             </MultiTrigger>
                             <Trigger Property="IsPressed" Value="True">
                                 <Setter TargetName="border" Property="Background" Value="{DynamicResource PillButtonBorderBrush}"/>
-                                <Setter TargetName="border" Property="RenderTransform">
-                                    <Setter.Value>
-                                        <TranslateTransform Y="0.5"/>
-                                    </Setter.Value>
-                                </Setter>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>

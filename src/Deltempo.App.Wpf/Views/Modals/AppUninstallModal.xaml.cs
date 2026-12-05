@@ -3,9 +3,11 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
+using WinTempCleaner.Core.Diagnostics;
 using WinTempCleaner.Models;
 using WinTempCleaner.Services;
 
@@ -19,6 +21,7 @@ public partial class AppUninstallModal : UserControl
     private string _currentAppFilter = "All";
     private string _currentDrawerFilter = "All";
     private bool _isBusy;
+    private CancellationTokenSource? _eraseCts;
 
     public event Action<string, LogLevel>? LogRequested;
     public event Action? Closed;
@@ -362,6 +365,8 @@ public partial class AppUninstallModal : UserControl
     {
         _isBusy = busy;
         BusyProgressBar.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
+        if (CancelEraseBtn != null)
+            CancelEraseBtn.Visibility = busy && _eraseCts != null ? Visibility.Visible : Visibility.Collapsed;
 
         if (!string.IsNullOrWhiteSpace(status))
         {
@@ -370,6 +375,14 @@ public partial class AppUninstallModal : UserControl
 
         int selectedCount = _currentScanResult?.Items.Count(i => i.IsSelected) ?? 0;
         PurgeRootTracesBtn.IsEnabled = !busy && selectedCount > 0;
+    }
+
+    private void CancelEraseBtn_Click(object sender, RoutedEventArgs e)
+    {
+        if (_eraseCts == null) return;
+        _eraseCts.Cancel();
+        StatusFooterText.Text = "Cancelling cleanup after the current item...";
+        LogRequested?.Invoke("[Complete Erase] Cancellation requested.", LogLevel.Warning);
     }
 
     private async void ScanTracesBtn_Click(object sender, RoutedEventArgs e)
@@ -513,9 +526,9 @@ public partial class AppUninstallModal : UserControl
             bool success = await InstalledAppService.UninstallAppAsync(app, silent: false);
             if (success)
             {
-                StatusFooterText.Text = "Official uninstaller finished. Scanning roots for leftover traces...";
-                LogRequested?.Invoke("[App Uninstaller] Uninstaller process exited. Scanning root remnants...", LogLevel.Info);
-                await InspectAppTracesAsync(app, snapshot);
+                StatusFooterText.Text = "Official uninstaller finished. Removing every leftover trace...";
+                LogRequested?.Invoke("[App Uninstaller] Uninstaller process exited. Starting complete erase...", LogLevel.Info);
+                await RunCompleteEraseAsync(app, snapshot);
             }
             else
             {
@@ -544,10 +557,159 @@ public partial class AppUninstallModal : UserControl
         }
     }
 
+    private async Task RunCompleteEraseAsync(InstalledAppItem app, AppTraceSnapshot snapshot)
+    {
+        _currentInspectedApp = app;
+        UpdateDrawerAiCard(app);
+        RootDrawerTitle.Text = $"Leftovers found: {app.DisplayName}";
+        RootLeftoversDrawer.Visibility = Visibility.Visible;
+        StatusFooterText.Text = $"Scanning every leftover trace for {app.DisplayName}...";
+
+        var scan = await RootLeftoverScannerService.ScanAppTracesAsync(app, snapshot);
+        _currentScanResult = scan;
+        CompleteEraseService.SelectAll(scan.Items);
+        var blocked = CompleteEraseService.Preflight(scan.Items, app);
+        var selected = scan.Items.Where(i => i.IsSelected).ToList();
+
+        RootReclaimableSizeBadge.Text = $"{scan.FormattedTotalSize} ({scan.Items.Count} found)";
+        ApplyDrawerTabFilter();
+        UpdateDrawerSelectionSummary();
+
+        if (selected.Count == 0)
+        {
+            string nothing = blocked.Count > 0
+                ? $"Every trace was blocked by the safety shield for {app.DisplayName}. Nothing was removed."
+                : $"No leftovers were found for {app.DisplayName}.";
+            StatusFooterText.Text = nothing;
+            LogRequested?.Invoke($"[Complete Erase] {nothing}", LogLevel.Info);
+            return;
+        }
+
+        var byType = selected.GroupBy(i => i.TypeBadge)
+            .OrderByDescending(g => g.Count())
+            .Select(g => $"• {g.Key}: {g.Count()}")
+            .ToList();
+        string size = TargetFolderInfo.FormatBytes(selected.Sum(i => i.SizeBytes));
+        string blockedText = blocked.Count > 0
+            ? $"\n\n{blocked.Count} item(s) are blocked by Windows safety rules and will be left untouched:\n" +
+              string.Join("\n", blocked.Take(5).Select(b => $"• {b.PathOrKey} — {b.Reason}")) +
+              (blocked.Count > 5 ? $"\n… and {blocked.Count - 5} more" : string.Empty)
+            : string.Empty;
+
+        var confirm = MessageBox.Show(
+            $"Permanently remove {selected.Count} leftover item(s) ({size}) for {app.DisplayName}?\n\n" +
+            string.Join("\n", byType) +
+            "\n\nFiles, folders, registry keys, services, tasks and PATH entries will be removed. " +
+            "This action CANNOT be undone. Proceed?" + blockedText,
+            "Eradicate Root Traces", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
+
+        if (confirm != MessageBoxResult.Yes)
+        {
+            LogRequested?.Invoke("[Complete Erase] Cancelled by user before removal.", LogLevel.Warning);
+            return;
+        }
+
+        bool checkpoint = CreateRestorePointCheckBox.IsChecked == true &&
+                          CompleteEraseService.TouchesSystemState(scan.Items);
+        var options = new CompleteEraseOptions
+        {
+            CreateRestorePoint = checkpoint,
+            SaveBackup = SaveEraseBackupCheckBox.IsChecked == true
+        };
+
+        _eraseCts = new CancellationTokenSource();
+        CancelEraseBtn.Visibility = Visibility.Visible;
+
+        void OnProgress(string step)
+        {
+            LiveDiagnostics.Event("uninstall", "item", new { step });
+            LogRequested?.Invoke($"[Complete Erase] {step}", LogLevel.Info);
+            Dispatcher.Invoke(() => StatusFooterText.Text = step);
+        }
+
+        try
+        {
+            var result = await CompleteEraseService.RunAsync(
+                scan.Items, app, options, OnProgress, _eraseCts.Token);
+
+            if (!string.IsNullOrEmpty(result.AbortReason))
+            {
+                StatusFooterText.Text = result.AbortReason;
+                LogRequested?.Invoke($"[Complete Erase] {result.AbortReason}", LogLevel.Warning);
+                MessageBox.Show(result.AbortReason, "Complete Erase Stopped", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            string summary =
+                $"Removed {result.Purge.ItemsPurgedCount} leftover item(s) ({result.Purge.FormattedReclaimed}) for {app.DisplayName}.";
+            if (result.Purge.RebootScheduledCount > 0)
+                summary += $" {result.Purge.RebootScheduledCount} locked item(s) will be removed after a restart.";
+            if (result.Purge.ErrorsCount > 0)
+                summary += $" {result.Purge.ErrorsCount} item(s) could not be removed.";
+            if (!string.IsNullOrEmpty(result.BackupPath))
+                summary += $" Backup: {result.BackupPath}";
+
+            StatusFooterText.Text = summary;
+            LogRequested?.Invoke($"[Complete Erase] {summary}",
+                result.Purge.ErrorsCount > 0 ? LogLevel.Warning : LogLevel.Success);
+
+            await InspectAppTracesAsync(app, snapshot);
+            await LoadAppsAsync();
+            StatusFooterText.Text = summary;
+
+            OfferRestartIfNeeded(result.Purge.RebootScheduledCount, result.Purge.RebootScheduledItems);
+        }
+        catch (OperationCanceledException)
+        {
+            StatusFooterText.Text = "Complete erase cancelled after the current item.";
+            LogRequested?.Invoke("[Complete Erase] Cancelled by user.", LogLevel.Warning);
+        }
+        catch (Exception ex)
+        {
+            StatusFooterText.Text = $"Complete erase failed: {ex.Message}";
+            LogRequested?.Invoke($"[Complete Erase] Failed: {ex.Message}", LogLevel.Error);
+            MessageBox.Show($"The cleanup could not be completed.\n\n{ex.Message}",
+                "Complete Erase Failed", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+        finally
+        {
+            _eraseCts?.Dispose();
+            _eraseCts = null;
+            CancelEraseBtn.Visibility = Visibility.Collapsed;
+        }
+    }
+
+    private void OfferRestartIfNeeded(int count, IReadOnlyList<string> paths)
+    {
+        if (count == 0) return;
+
+        var detail = string.Join("\n", paths.Take(8).Select(p => $"• {p}"));
+        if (paths.Count > 8) detail += $"\n… and {paths.Count - 8} more";
+
+        var answer = MessageBox.Show(
+            $"{count} locked item(s) will be deleted automatically at the next restart:\n\n{detail}\n\nRestart now? " +
+            "Choose No to restart later.",
+            "Finish removal after restart", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No);
+
+        if (answer != MessageBoxResult.Yes) return;
+
+        try
+        {
+            Process.Start(new ProcessStartInfo("shutdown.exe",
+                "/r /t 10 /c \"Deltempo is finishing the removal of locked leftovers\"")
+            { UseShellExecute = false, CreateNoWindow = true });
+            LogRequested?.Invoke("[Complete Erase] Restart scheduled in 10 seconds.", LogLevel.Warning);
+        }
+        catch (Exception ex)
+        {
+            LogRequested?.Invoke($"[Complete Erase] Could not schedule restart: {ex.Message}", LogLevel.Warning);
+        }
+    }
+
     private async Task InspectAppTracesAsync(InstalledAppItem app, AppTraceSnapshot? snapshot = null)
     {
         _currentInspectedApp = app;
-        RootDrawerTitle.Text = $"Root Remnants: {app.DisplayName}";
+        RootDrawerTitle.Text = $"Leftovers found: {app.DisplayName}";
         RootReclaimableSizeBadge.Text = "Scanning...";
         UpdateDrawerAiCard(app);
         RootLeftoversDrawer.Visibility = Visibility.Visible;
@@ -568,6 +730,14 @@ public partial class AppUninstallModal : UserControl
         if (_currentScanResult == null) return;
 
         IEnumerable<LeftoverItem> queryable = _currentScanResult.Items;
+        string query = RootTraceSearchBox?.Text?.Trim() ?? string.Empty;
+        if (!string.IsNullOrWhiteSpace(query))
+        {
+            queryable = queryable.Where(i =>
+                i.PathOrKey.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                i.Description.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                i.TypeBadge.Contains(query, StringComparison.OrdinalIgnoreCase));
+        }
         switch (_currentDrawerFilter)
         {
             case "Files":
@@ -581,8 +751,14 @@ public partial class AppUninstallModal : UserControl
                 break;
         }
 
-        LeftoversItemsControl.ItemsSource = queryable.ToList();
+        LeftoversItemsControl.ItemsSource = queryable
+            .OrderByDescending(i => i.SizeBytes)
+            .ThenBy(i => i.TypeBadge, StringComparer.OrdinalIgnoreCase)
+            .ToList();
     }
+
+    private void RootTraceSearchBox_TextChanged(object sender, TextChangedEventArgs e)
+        => ApplyDrawerTabFilter();
 
     private void DrawerTab_Click(object sender, RoutedEventArgs e)
     {

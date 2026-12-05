@@ -38,7 +38,6 @@ public class SyncOverAsyncGuardTests
     /// </summary>
     public static IEnumerable<object[]> DeliberateSites()
     {
-        yield return new object[] { Path.Combine("src", "Deltempo.App.WinUI", "App.xaml.cs"), 1 };
         yield return new object[] { Path.Combine("src", "Deltempo.App.Wpf", "App.xaml.cs"), 3 };
         yield return new object[] { Path.Combine("src", "Deltempo.Core", "Abstractions", "IProcessRunner.cs"), 4 };
         yield return new object[] { Path.Combine("src", "Deltempo.Core", "Scanning", "NativeFileScanner.cs"), 1 };

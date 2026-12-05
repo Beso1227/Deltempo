@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
+using WinTempCleaner.Core.Diagnostics;
 using WinTempCleaner.Core.Update;
 
 namespace WinTempCleaner.Core.Update;
@@ -49,6 +50,7 @@ public class UpdateTransactionCoordinator
     {
         _logAction?.Invoke($"[Deltempo:updater] {msg}");
         Trace.WriteLine($"[Deltempo:updater] {msg}");
+        LiveDiagnostics.Event("update", "step", new { message = msg });
     }
 
     /// <summary>

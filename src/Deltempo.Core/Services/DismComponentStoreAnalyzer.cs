@@ -42,6 +42,27 @@ public sealed record ComponentStoreAnalysis(
 /// </remarks>
 public static class DismComponentStoreAnalyzer
 {
+    // /AnalyzeComponentStore is itself a servicing operation and can take minutes. A
+    // scan followed by a clean used to run it three times (scan, before cleanup, after
+    // cleanup); share one result for the lifetime of a short servicing session instead.
+    private static readonly object CacheGate = new();
+    private static readonly TimeSpan CacheLifetime = TimeSpan.FromMinutes(10);
+    private static Task<ComponentStoreAnalysis?>? _pending;
+    private static ComponentStoreAnalysis? _cached;
+    private static DateTime _cachedUtc;
+
+    internal static Func<CancellationToken, Task<ComponentStoreAnalysis?>>? AnalysisOverride { get; set; }
+
+    public static void InvalidateCache()
+    {
+        lock (CacheGate)
+        {
+            _cached = null;
+            _cachedUtc = default;
+            _pending = null;
+        }
+    }
+
     private static string GetDismPath()
     {
         string winDir = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
@@ -62,24 +83,61 @@ public static class DismComponentStoreAnalyzer
     /// returns <c>null</c> rather than throwing, because every caller treats the
     /// analysis as advisory.
     /// </summary>
-    public static async Task<ComponentStoreAnalysis?> AnalyzeAsync(CancellationToken ct = default)
+    public static Task<ComponentStoreAnalysis?> AnalyzeAsync(CancellationToken ct = default)
+    {
+        Task<ComponentStoreAnalysis?> task;
+        lock (CacheGate)
+        {
+            if (_cached != null && DateTime.UtcNow - _cachedUtc < CacheLifetime)
+                return Task.FromResult<ComponentStoreAnalysis?>(_cached);
+
+            // Share one in-flight analysis: a scan and the following clean both ask for
+            // the same number within seconds, and only one servicing job is needed.
+            task = _pending ??= RunUncachedAsync();
+        }
+
+        // The shared job must not be cancelled by the caller that happened to start it;
+        // WaitAsync cancels only this caller's wait, leaving other waiters intact.
+        return ct.CanBeCanceled ? task.WaitAsync(ct) : task;
+    }
+
+    private static async Task<ComponentStoreAnalysis?> RunUncachedAsync()
     {
         try
         {
-            string dismPath = GetDismPath();
-            if (!File.Exists(dismPath)) return null;
+            var overrideAnalyzer = AnalysisOverride;
+            ComponentStoreAnalysis? parsed;
+            if (overrideAnalyzer != null)
+            {
+                parsed = await overrideAnalyzer(CancellationToken.None).ConfigureAwait(false);
+            }
+            else
+            {
+                string dismPath = GetDismPath();
+                if (!File.Exists(dismPath)) return null;
 
-            var result = await SystemProcessRunner.Instance.RunAsync(
-                dismPath,
-                "/English /Online /Cleanup-Image /AnalyzeComponentStore",
-                TimeSpan.FromMinutes(10),
-                ct).ConfigureAwait(false);
+                var result = await SystemProcessRunner.Instance.RunAsync(
+                    dismPath,
+                    "/English /Online /Cleanup-Image /AnalyzeComponentStore",
+                    TimeSpan.FromMinutes(10),
+                    CancellationToken.None).ConfigureAwait(false);
 
-            // DISM sometimes reports the store as healthy yet returns a non-zero code
-            // for a servicing lock. Only a successful run is trustworthy.
-            if (result.TimedOut || result.ExitCode != 0) return null;
+                // DISM sometimes reports the store as healthy yet returns a non-zero code
+                // for a servicing lock. Only a successful run is trustworthy.
+                if (result.TimedOut || result.ExitCode != 0) return null;
 
-            return Parse(result.StandardOutput + "\n" + result.StandardError);
+                parsed = Parse(result.StandardOutput + "\n" + result.StandardError);
+            }
+
+            if (parsed != null)
+            {
+                lock (CacheGate)
+                {
+                    _cached = parsed;
+                    _cachedUtc = DateTime.UtcNow;
+                }
+            }
+            return parsed;
         }
         catch (OperationCanceledException)
         {
@@ -89,6 +147,10 @@ public static class DismComponentStoreAnalyzer
         {
             System.Diagnostics.Trace.WriteLine($"[Deltempo] AnalyzeComponentStore failed: {ex.Message}");
             return null;
+        }
+        finally
+        {
+            lock (CacheGate) _pending = null;
         }
     }
 

@@ -3,7 +3,6 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008" 
-             xmlns:safety="clr-namespace:WinTempCleaner.Core.Safety;assembly=Deltempo.Core"
              mc:Ignorable="d" 
              d:DesignHeight="600" d:DesignWidth="860">
     <Grid Background="Transparent">
@@ -44,11 +43,11 @@
                                            VerticalAlignment="Center"/>
                             </Border>
                             <StackPanel VerticalAlignment="Center">
-                                <TextBlock Text="Force Delete &amp; Stubborn Purge"
+                                <TextBlock Text="Force Delete"
                                            FontSize="16"
                                            FontWeight="Bold"
                                            Foreground="{DynamicResource TextHighBrush}"/>
-                                <TextBlock Text="Bypass locks, attributes, ownership and ACLs to permanently remove stubborn files and folders"
+                                <TextBlock Text="Remove locked or stubborn files permanently. Protected Windows files are never touched."
                                            FontSize="11.5"
                                            Foreground="{DynamicResource TextMediumBrush}"/>
                             </StackPanel>
@@ -149,12 +148,12 @@
                                 </Grid.ColumnDefinitions>
                                 <StackPanel Grid.Column="0" VerticalAlignment="Center">
                                     <TextBlock x:Name="TargetSummaryText"
-                                               Text="0 target(s) queued"
+                                               Text="No files added yet"
                                                FontSize="12"
                                                FontWeight="SemiBold"
                                                Foreground="{DynamicResource TextHighBrush}"/>
                                     <TextBlock x:Name="GateSummaryText"
-                                               Text="Absolute-blocked system paths are shielded and can never be removed."
+                                               Text="Windows system files are protected and will not be deleted."
                                                FontSize="10.5"
                                                Foreground="{DynamicResource TextMutedBrush}"
                                                Margin="0,2,0,0"/>
@@ -162,17 +161,17 @@
                                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                                     <CheckBox x:Name="TerminateLockersToggle"
                                               Style="{DynamicResource ModernSwitchCheckBox}"
-                                              Content="Terminate lockers"
+                                              Content="Close apps using the file"
                                               IsChecked="True"
                                               Margin="0,0,16,0"
                                               FontSize="11.5"
-                                              ToolTip="Force-kill the applications holding a handle on the target before deleting"/>
+                                              ToolTip="Closes apps holding the file so it can be deleted. Unsaved work in those apps will be lost."/>
                                     <CheckBox x:Name="RecycleToggle"
                                               Style="{DynamicResource ModernSwitchCheckBox}"
-                                              Content="Recycle bin"
+                                              Content="Move to Recycle Bin instead"
                                               IsChecked="False"
                                               FontSize="11.5"
-                                              ToolTip="Send items to the Recycle Bin instead of a permanent purge"/>
+                                              ToolTip="When on, items go to the Recycle Bin and can be restored. When off, deletion is permanent."/>
                                 </StackPanel>
                             </Grid>
 
@@ -201,8 +200,15 @@
                             CornerRadius="12"
                             Padding="12,8"
                             Margin="0,0,0,12">
-                        <ScrollViewer VerticalScrollBarVisibility="Auto">
-                            <ItemsControl x:Name="ForceDeleteItemsControl">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" CanContentScroll="True">
+                            <ItemsControl x:Name="ForceDeleteItemsControl"
+                                          VirtualizingPanel.IsVirtualizing="True"
+                                          VirtualizingPanel.VirtualizationMode="Recycling">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <VirtualizingStackPanel/>
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
                                         <Border Background="{DynamicResource SurfaceCardBrush}"
@@ -230,7 +236,7 @@
                                                         <Style TargetType="CheckBox" BasedOn="{DynamicResource ModernSwitchCheckBox}">
                                                             <Style.Triggers>
                                                                 <!-- Shielded paths are filtered out of execution, so the toggle is inert. -->
-                                                                <DataTrigger Binding="{Binding GateTier}" Value="{x:Static safety:ForceDeleteTier.AbsoluteBlock}">
+                                                                <DataTrigger Binding="{Binding GateTierLabel}" Value="AbsoluteBlock">
                                                                     <Setter Property="IsEnabled" Value="False"/>
                                                                     <Setter Property="ToolTip" Value="Shielded by the safety gate — this target can never be deleted"/>
                                                                 </DataTrigger>
@@ -311,11 +317,11 @@
                                                             <Setter Property="Background" Value="{DynamicResource SurfaceSubCardBrush}"/>
                                                             <Setter Property="BorderBrush" Value="{DynamicResource HairlineBorderBrush}"/>
                                                             <Style.Triggers>
-                                                                <DataTrigger Binding="{Binding GateTier}" Value="{x:Static safety:ForceDeleteTier.AbsoluteBlock}">
+                                                                <DataTrigger Binding="{Binding GateTierLabel}" Value="AbsoluteBlock">
                                                                     <Setter Property="Background" Value="{DynamicResource WarningBadgeBgBrush}"/>
                                                                     <Setter Property="BorderBrush" Value="{DynamicResource DestructiveRedBrush}"/>
                                                                 </DataTrigger>
-                                                                <DataTrigger Binding="{Binding GateTier}" Value="{x:Static safety:ForceDeleteTier.OverrideRequired}">
+                                                                <DataTrigger Binding="{Binding GateTierLabel}" Value="OverrideRequired">
                                                                     <Setter Property="Background" Value="{DynamicResource WarningBadgeBgBrush}"/>
                                                                     <Setter Property="BorderBrush" Value="{DynamicResource WarningBadgeBorderBrush}"/>
                                                                 </DataTrigger>
@@ -326,15 +332,15 @@
                                                                FontWeight="SemiBold">
                                                         <TextBlock.Style>
                                                             <Style TargetType="TextBlock">
-                                                                <Setter Property="Text" Value="Safe"/>
+                                                                <Setter Property="Text" Value="Ready"/>
                                                                 <Setter Property="Foreground" Value="{DynamicResource EmeraldGreenBrush}"/>
                                                                 <Style.Triggers>
-                                                                    <DataTrigger Binding="{Binding GateTier}" Value="{x:Static safety:ForceDeleteTier.AbsoluteBlock}">
-                                                                        <Setter Property="Text" Value="Shielded"/>
+                                                                    <DataTrigger Binding="{Binding GateTierLabel}" Value="AbsoluteBlock">
+                                                                        <Setter Property="Text" Value="Protected"/>
                                                                         <Setter Property="Foreground" Value="{DynamicResource DestructiveRedBrush}"/>
                                                                     </DataTrigger>
-                                                                    <DataTrigger Binding="{Binding GateTier}" Value="{x:Static safety:ForceDeleteTier.OverrideRequired}">
-                                                                        <Setter Property="Text" Value="Confirm"/>
+                                                                    <DataTrigger Binding="{Binding GateTierLabel}" Value="OverrideRequired">
+                                                                        <Setter Property="Text" Value="Needs confirmation"/>
                                                                         <Setter Property="Foreground" Value="{DynamicResource WarningBadgeTextBrush}"/>
                                                                     </DataTrigger>
                                                                 </Style.Triggers>
@@ -375,7 +381,7 @@
 
                         <TextBlock Grid.Column="0"
                                    x:Name="FooterHintText"
-                                   Text="A confirmation prompt appears before anything is deleted."
+                                   Text="Preview first. Nothing is deleted until you confirm."
                                    FontSize="10.5"
                                    Foreground="{DynamicResource TextMutedBrush}"
                                    VerticalAlignment="Center"
@@ -383,7 +389,7 @@
 
                         <Button x:Name="DryRunBtn"
                                 Grid.Column="1"
-                                Content="Dry Run"
+                                Content="Preview"
                                 Style="{DynamicResource PillButton}"
                                 Padding="16,6"
                                 FontSize="11.5"
@@ -393,7 +399,7 @@
 
                         <Button x:Name="ExecuteBtn"
                                 Grid.Column="2"
-                                Content="Force Delete"
+                                Content="Delete permanently"
                                 Style="{DynamicResource HeroCTAButton}"
                                 Padding="24,7.5"
                                 FontSize="12"

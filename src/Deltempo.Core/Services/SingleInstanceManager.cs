@@ -31,7 +31,7 @@ public static class SingleInstanceManager
     /// <summary>
     /// Acquires the single-instance mutex.
     ///
-    /// <paramref name="mutexName"/> exists so a second shell (the WinUI preview) can
+    /// <paramref name="mutexName"/> exists so a second host can
     /// own its own instance instead of colliding with the shipped WPF app: two
     /// different products sharing one mutex would refuse to run side by side. The
     /// shipped app keeps the default name, so its behaviour is unchanged.

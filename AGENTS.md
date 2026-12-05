@@ -2,7 +2,7 @@
 
 ## Read this first
 
-`PROJECT_MAP.md` (repository root) is the map: the six projects, the eight layers,
+`PROJECT_MAP.md` (repository root) is the map: the four projects, the seven layers,
 the entry points, the invariants that must not be broken, and the gate commands.
 Read it before your first grep.
 
@@ -38,3 +38,14 @@ else, read the file you are about to edit.
 - Do not commit or push anything unless the user asks for it. Do not rewrite
   published history, version numbers or release claims as a side effect of another
   task.
+- **Every plan appears in Plannotator.** In plan mode, use `submit_plan` if the
+  tool is offered; otherwise call the `plannotator` tool with `action: "last"`
+  after presenting the plan. For a plan saved to a file, use `action: "annotate"`
+  with that path. End the turn after opening and wait for the reviewer's feedback.
+
+<!-- lean-ctx -->
+## lean-ctx
+
+lean-ctx is active — the MCP tools replace native equivalents.
+Full rules: LEAN-CTX.md (open on demand — do not auto-load).
+<!-- /lean-ctx -->

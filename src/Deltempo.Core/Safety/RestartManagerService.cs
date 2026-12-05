@@ -383,7 +383,11 @@ public static class RestartManagerService
     {
         "system", "smss", "csrss", "wininit", "services", "lsass", "svchost", "fontdrvhost",
         "winlogon", "explorer", "dwm", "sihost", "taskhostw", "RuntimeBroker", "SearchHost",
-        "StartMenuExperienceHost", "ShellExperienceHost", "Deltempo", "deltempo_cli"
+        "StartMenuExperienceHost", "ShellExperienceHost", "Deltempo", "deltempo_cli",
+
+        // Third-party injection host: killing it as a "file locker" disables the user's
+        // Windhawk mods. Reserved for apps that must never be shut down by a clean.
+        "windhawk", "windhawksvc"
     };
 
     public static readonly HashSet<string> DisposableBackgroundHelperProcesses = new(StringComparer.OrdinalIgnoreCase)

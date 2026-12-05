@@ -101,7 +101,7 @@ public class InstalledAppItem : INotifyPropertyChanged
 
     /// <summary>
     /// PNG-encoded icon bytes, or null when no icon could be extracted.
-    /// Deliberately not a WPF ImageSource: WinUI 3 cannot consume one.
+    /// Deliberately not a WPF ImageSource: a headless caller cannot consume one.
     /// </summary>
     public byte[]? AppIcon
     {
@@ -1055,8 +1055,8 @@ public static class InstalledAppService
 ///
 /// The returned bytes are framework-neutral on purpose. This used to hand back
 /// a WPF <c>ImageSource</c>, which made every consumer of the icon a WPF
-/// consumer - and WinUI 3 cannot render an ImageSource at all. Bytes let the
-/// WPF app build a BitmapImage and the WinUI app build a SoftwareBitmapSource
+/// consumer - and a headless host cannot render an ImageSource at all. Bytes let the
+/// WPF app build a BitmapImage
 /// from one shared extraction path, so the two cannot drift apart.
 /// </summary>
 public static class AppIconService

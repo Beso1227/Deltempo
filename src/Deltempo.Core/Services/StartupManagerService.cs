@@ -8,6 +8,7 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using WinTempCleaner.Core.Abstractions;
+using WinTempCleaner.Core.Diagnostics;
 using WinTempCleaner.Models;
 
 namespace WinTempCleaner.Services;
@@ -66,8 +67,8 @@ public class StartupItem : INotifyPropertyChanged
         _ => "#10B981"
     };
     // Availability is exposed as plain bools. This type used to also publish WPF
-    // Visibility properties, which made every consumer a WPF consumer; WinUI 3
-    // cannot read System.Windows.Visibility. Each bool below is the same
+    // Visibility properties, which made every consumer a WPF consumer; a headless
+    // host cannot read System.Windows.Visibility. Each bool below is the same
     // condition the matching Visibility property encoded.
     public bool IsProtected => StartupManagerService.IsProtectedStartupItem(this);
     public bool CanCleanOrphaned => IsFileMissing && !IsProtected;
@@ -554,7 +555,8 @@ public static class StartupManagerService
         "MSPresenceing",
         "ctfmon",
         "cmd",
-        "explorer"
+        "explorer",
+        "Windhawk"
     };
 
     public static bool IsProtectedStartupItem(StartupItem item)
@@ -567,7 +569,8 @@ public static class StartupManagerService
         if (cmdLower.Contains("securityhealthsystray") ||
             cmdLower.Contains("smartscreen") ||
             cmdLower.Contains("msmpeng") ||
-            cmdLower.Contains("windefend"))
+            cmdLower.Contains("windefend") ||
+            cmdLower.Contains("windhawk"))
         {
             return true;
         }
@@ -585,6 +588,7 @@ public static class StartupManagerService
             if (!enable && IsProtectedStartupItem(item))
             {
                 Trace.WriteLine($"[Deltempo] Prevented disabling protected startup item: {item.Name}");
+                LiveDiagnostics.Event("startup", "refuse", new { name = item.Name, reason = "protected" });
                 return false;
             }
 
@@ -683,6 +687,7 @@ public static class StartupManagerService
                 }
 
                 item.IsEnabled = enable;
+                LiveDiagnostics.Event("startup", "toggled", new { name = item.Name, enabled = enable, location = item.Location });
                 return true;
             }
             else if (item.Location.Contains("Startup"))
@@ -716,6 +721,7 @@ public static class StartupManagerService
 
                 item.Command = targetPath;
                 item.IsEnabled = enable;
+                LiveDiagnostics.Event("startup", "toggled", new { name = item.Name, enabled = enable, location = item.Location });
                 return true;
             }
             else if (item.Location == "Task Scheduler")
@@ -733,14 +739,17 @@ public static class StartupManagerService
                 if (p?.ExitCode == 0)
                 {
                     item.IsEnabled = enable;
+                    LiveDiagnostics.Event("startup", "toggled", new { name = item.Name, enabled = enable });
                     return true;
                 }
+                LiveDiagnostics.Event("startup", "error", new { name = item.Name, reason = "scheduled task command failed" });
                 return false;
             }
         }
         catch (Exception ex)
         {
             Trace.WriteLine($"[Deltempo] Failed to toggle startup item '{item.Name}': {ex.Message}");
+            LiveDiagnostics.Event("startup", "error", new { name = item.Name, reason = ex.Message });
         }
 
         return false;

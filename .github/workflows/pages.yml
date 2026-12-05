@@ -18,11 +18,12 @@ on:
     types: [completed]
   schedule:
     # The README download chart is rendered from the releases API on every
-    # deploy, so a daily deploy is what keeps it current between releases. It is
+    # deploy, so a six-hourly deploy keeps it current between releases. It is
     # published here rather than committed because main requires a green status
     # check: a bot commit would be rejected by branch protection, while a Pages
-    # deploy publishes the same file with no commit at all.
-    - cron: "17 4 * * *"
+    # deploy publishes the same file with no commit at all. The badge beside the
+    # chart is fetched live by shields.io on each README view.
+    - cron: "17 0,6,12,18 * * *"
   workflow_dispatch:
 
 permissions:

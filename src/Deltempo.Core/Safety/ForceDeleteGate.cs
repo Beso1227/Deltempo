@@ -103,6 +103,13 @@ public static class ForceDeleteGate
             return new ForceDeleteGateDecision(ForceDeleteTier.AbsoluteBlock, normalized, "Cannot delete Deltempo's own operating binary or application root.");
         }
 
+        // 3b. Windhawk stores its enabled mods here. Force-delete confirmation is not an
+        // acceptable guard: the user asked Deltempo never to touch Windhawk at all.
+        if (ProtectionPolicy.IsWindhawkStatePath(normalized))
+        {
+            return new ForceDeleteGateDecision(ForceDeleteTier.AbsoluteBlock, normalized, "Windhawk mod configuration and state cannot be deleted.");
+        }
+
         // 4. Protect core Windows folder itself
         string winDir = Environment.GetFolderPath(Environment.SpecialFolder.Windows).TrimEnd('\\').ToLowerInvariant();
         if (lower == winDir)

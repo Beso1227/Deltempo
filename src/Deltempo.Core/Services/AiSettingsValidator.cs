@@ -32,7 +32,7 @@ public sealed record AiSettingsIssue(string Field, string Message, AiSettingsIss
 /// <see cref="OnlineFileIntelligenceService.TestConnectionAsync"/> and let the request
 /// fail. A missing key, a typo in the Ollama URL and an unknown provider all arrived as
 /// the same "connection failed" line, after a network round trip that could take 45
-/// seconds. The rules are pure so they can be tested and so WPF and WinUI cannot drift.
+/// seconds. The rules are pure so they can be tested and so the shell and CLI cannot drift.
 ///
 /// The rules are deliberately permissive where the catalog is permissive: a model name
 /// is optional (the catalog supplies the provider default) and an empty Ollama endpoint

@@ -9,7 +9,7 @@ Security vulnerabilities should never be opened as a public issue — see [SECUR
 ## Read the map first
 
 [`PROJECT_MAP.md`](PROJECT_MAP.md) is the shortest path from "where does X live" to the
-file that owns X: the six projects, the layers, the entry points, and the invariants the
+file that owns X: the four projects, the layers, the entry points, and the invariants the
 suite enforces. Deeper background lives in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
 (why the engine is shaped this way) and [`docs/TESTING.md`](docs/TESTING.md) (how the suite
 is organised and run).
@@ -33,14 +33,14 @@ is organised and run).
    dotnet build deltempo.sln -c Release
 
    # 2. Verify code style. Run this against deltempo.sln - never against a single
-   #    project. The solution holds the WPF app, Core, the CLI, the WinUI shell and the
-   #    test project, so a per-project check silently covers only part of the solution
-   #    and will pass while CI fails.
+   #    project. The solution holds the WPF app, Core, the CLI and the test project,
+   #    so a per-project check silently covers only part of the solution and will
+   #    pass while CI fails.
    dotnet format deltempo.sln --verify-no-changes --no-restore
 
    # 3. Build and run the automated test suite
    dotnet build tests/Deltempo.Tests/Deltempo.Tests.csproj -c Release
-   ./tests/Deltempo.Tests/bin/Release/net10.0-windows/Deltempo.Tests.exe --filter "Category!=Benchmark"
+   ./tests/Deltempo.Tests/bin/Release/net10.0-windows/Deltempo.Tests.exe --filter "Category!=Benchmark&Category!=FuzzDeep"
    ```
 
    > **Why not `dotnet test`?** The suite uses xunit.v3, which runs on Microsoft.Testing.Platform. The .NET 10 SDK's `dotnet test` cannot drive it ("Testing with VSTest target is no longer supported"). Build once, then invoke the test executable directly. See [`docs/TESTING.md`](docs/TESTING.md).
@@ -79,10 +79,9 @@ resolvers, or the release workflow.
 
 These are enforced by CI, and each has caught a real defect on this repository:
 
-- **`dotnet format` against a single project.** The solution holds six projects
-  (`Deltempo.Core`, the WPF shell, the WinUI shell, the WinUI view models, the CLI and
-  the tests), so a per-project run covers a fraction of the code and passes while CI
-  fails. Seven files once shipped with a trailing-newline failure that a per-project
+- **`dotnet format` against a single project.** The solution holds four projects
+  (`Deltempo.Core`, the WPF shell, the CLI and the tests), so a per-project run covers
+  a fraction of the code and passes while CI fails. Seven files once shipped with a trailing-newline failure that a per-project
   check reported as clean.
 - **Bumping the version anywhere but `Directory.Build.props`.** Version, `FileVersion` and `AssemblyVersion` are centralized there; individual `.csproj` files must not override them.
 - **Changing the published test count without changing the suite.** `DocumentationConsistencyTests` derives the real test count by reflection and fails if the README badge disagrees — and it checks the badge, the prose, the eight translations, `SECURITY.md`, `docs/ai-catalog.json`, `docs/llms.txt`, `docs/llms-full.txt`, `docs/index.html` and the changelog's current card. Bump every current claim together, and never hand-write a number you have not measured.

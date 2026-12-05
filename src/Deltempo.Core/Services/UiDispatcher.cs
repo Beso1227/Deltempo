@@ -5,15 +5,12 @@ namespace WinTempCleaner.Services;
 /// services.
 ///
 /// The services used to hard-code WPF (<c>System.Windows.Application.Current.Dispatcher</c>).
-/// Under the WinUI 3 shell that property is null, so the fallback ran the callback inline
-/// on a worker thread. Raising <see cref="System.ComponentModel.INotifyPropertyChanged"/>
-/// from there crosses into WinRT and fails with RPC_E_WRONG_THREAD (0x8001010E) - which is
-/// exactly how the first Cleaner scan in the WinUI shell died: every target kept its 0 B
-/// placeholder because the size assignments were rejected before they landed.
+/// Under a headless host that property is null, so the fallback ran the callback inline on
+/// a worker thread and property changes were rejected before they landed - every scanned
+/// target kept its 0 B placeholder.
 ///
-/// The host installs its own marshaler once at startup (the WinUI shell installs a
-/// DispatcherQueue marshaler from App.OnLaunched). With no host installed the callback runs
-/// inline, which is what the CLI and the test suite rely on.
+/// The host installs its own marshaler once at startup. With no host installed the callback
+/// runs inline, which is what the CLI and the test suite rely on.
 /// </summary>
 public static class UiDispatcher
 {

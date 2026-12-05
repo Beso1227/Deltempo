@@ -17,7 +17,7 @@ public enum DriveMediaKind
     Scm = 5
 }
 
-/// <summary>Read-only drive report mode shared by both shells.</summary>
+/// <summary>Read-only drive report mode shared by the WPF shell and CLI.</summary>
 public enum DriveReportMode
 {
     Health,

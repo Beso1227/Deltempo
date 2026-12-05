@@ -1,6 +1,10 @@
+using System.Collections.Concurrent;
+using System.Text;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using WinTempCleaner.Core.Diagnostics;
+using WinTempCleaner.Core.Safety;
 using WinTempCleaner.Models;
 using WinTempCleaner.Services;
 
@@ -10,6 +14,8 @@ public partial class SystemRepairModal : UserControl
 {
     private bool _isSystemRepairRunning;
     private CancellationTokenSource? _systemRepairCts;
+    private SystemHealthAssessmentResult? _lastAssessment;
+    private IReadOnlyList<RepairToolType> _smartPlan = Array.Empty<RepairToolType>();
 
     public event Action<string, LogLevel>? LogRequested;
     public event Action? Closed;
@@ -99,12 +105,35 @@ public partial class SystemRepairModal : UserControl
         }
     }
 
+    private readonly ConcurrentQueue<string> _terminalLines = new();
+    private int _terminalFlushScheduled;
+
     private void AppendSystemRepairTerminal(string line)
     {
-        Dispatcher.Invoke(() =>
+        _terminalLines.Enqueue(line);
+        ScheduleTerminalFlush();
+    }
+
+    // DISM/SFC emit hundreds of lines. A synchronous marshal and scroll per line made
+    // the whole app stutter; one BeginInvoke drains the whole queued burst instead.
+    private void ScheduleTerminalFlush()
+    {
+        if (Interlocked.Exchange(ref _terminalFlushScheduled, 1) == 1) return;
+
+        Dispatcher.BeginInvoke(() =>
         {
-            SystemRepairTerminalTextBox.AppendText(line + Environment.NewLine);
-            SystemRepairTerminalTextBox.ScrollToEnd();
+            var batch = new StringBuilder();
+            while (_terminalLines.TryDequeue(out string? queued))
+                batch.AppendLine(queued);
+
+            if (batch.Length > 0)
+            {
+                SystemRepairTerminalTextBox.AppendText(batch.ToString());
+                SystemRepairTerminalTextBox.ScrollToEnd();
+            }
+
+            Interlocked.Exchange(ref _terminalFlushScheduled, 0);
+            if (!_terminalLines.IsEmpty) ScheduleTerminalFlush();
         });
     }
 
@@ -144,6 +173,16 @@ public partial class SystemRepairModal : UserControl
         }
     }
 
+    private void UpdateSmartRepairPreview(SystemHealthAssessmentResult result)
+    {
+        _lastAssessment = result;
+        _smartPlan = SmartRepairPlanner.Plan(result);
+        SmartRepairPreviewCard.Visibility = _smartPlan.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        SmartRepairPreviewText.Text = _smartPlan.Count == 0
+            ? "Everything looks healthy. No repairs are needed."
+            : string.Join("\n", _smartPlan.Select(tool => "• " + SmartRepairPlanner.Reason(tool)));
+    }
+
     private async void RunQuickAssessment_Click(object sender, RoutedEventArgs e)
     {
         if (_isSystemRepairRunning) return;
@@ -177,6 +216,8 @@ public partial class SystemRepairModal : UserControl
             SystemRepairProgressBar.Value = 100;
             SystemRepairProgressPercentText.Text = "100%";
             SystemRepairStatusText.Text = $"Assessment complete: {result.OverallRating}";
+            UpdateSmartRepairPreview(result);
+            if (result.RebootPending) RebootPendingBanner.Visibility = Visibility.Visible;
 
             // Update 4 Matrix Subsystem Cards
             UpdateSubsystemPill(ComponentStoreIndicator, ComponentStoreStatusText, result.ComponentStoreHealthy, result.ComponentStoreDetails);
@@ -252,6 +293,28 @@ public partial class SystemRepairModal : UserControl
         }
     }
 
+    private async void RunSmartRepairPlan_Click(object sender, RoutedEventArgs e)
+    {
+        if (_isSystemRepairRunning || _smartPlan.Count == 0) return;
+
+        SoundService.PlayClickSound();
+        SmartRepairPreviewCard.Visibility = Visibility.Collapsed;
+
+        foreach (RepairToolType tool in _smartPlan)
+        {
+            await ExecuteRepairActionAsync(SmartRepairPlanner.Reason(tool), (onProgress, log, ct) => tool switch
+            {
+                RepairToolType.DismRestoreHealth => SystemRepairService.RunDismRestoreHealthAsync(log, onProgress, ct),
+                RepairToolType.SfcScan => SystemRepairService.RunSfcScannowAsync(log, onProgress, ct),
+                RepairToolType.ChkdskScan => SystemRepairService.RunChkdskScanAsync("C:", log, onProgress, ct),
+                _ => Task.FromResult(new RepairExecutionResult { Tool = tool, Success = true })
+            });
+        }
+
+        // Re-assess so the matrix and the preview reflect the repaired machine.
+        RunQuickAssessment_Click(sender, e);
+    }
+
     private async void RunAutonomousRepair_Click(object sender, RoutedEventArgs e)
     {
         await ExecuteRepairActionAsync("Autonomous System Repair", async (onProgress, log, ct) =>
@@ -301,9 +364,35 @@ public partial class SystemRepairModal : UserControl
         });
     }
 
+    private async Task<bool> PrepareRiskyRepairAsync(string title, string impact, bool canUndo)
+    {
+        string undo = canUndo ? "You can change this back later." : "This cannot be undone.";
+        if (MessageBox.Show($"{impact}\n\n{undo}\n\nContinue?", title,
+                MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
+        {
+            return false;
+        }
+
+        if (CreateRestorePointBeforeRepairCheckBox?.IsChecked == true)
+        {
+            var checkpoint = await SystemRestorePointService.CreateRestorePointAsync(
+                $"Before Deltempo repair: {title}");
+            if (!checkpoint.Success)
+            {
+                LogRequested?.Invoke($"No restore point was created - repair skipped: {checkpoint.Message}", LogLevel.Warning);
+                AppendSystemRepairTerminal($"\n[ABORT] No restore point: {checkpoint.Message}");
+                return false;
+            }
+            LogRequested?.Invoke($"Restore point created before {title}.", LogLevel.Success);
+        }
+        return true;
+    }
+
     private async void RunWinSxSCleanup_Click(object sender, RoutedEventArgs e)
     {
-        await ExecuteRepairActionAsync("WinSxS Component Store Scavenging", (onProgress, log, ct) =>
+        if (!await PrepareRiskyRepairAsync("Clean old update files",
+                "Removes superseded Windows update copies from the component store.", false)) return;
+        await ExecuteRepairActionAsync("Clean old update files", (onProgress, log, ct) =>
         {
             return SystemRepairService.RunDismComponentCleanupAsync(log, onProgress, ct);
         });
@@ -319,7 +408,9 @@ public partial class SystemRepairModal : UserControl
 
     private async void RunWindowsUpdateReset_Click(object sender, RoutedEventArgs e)
     {
-        await ExecuteRepairActionAsync("Windows Update Servicing Stack Reset", (onProgress, log, ct) =>
+        if (!await PrepareRiskyRepairAsync("Fix Windows Update",
+                "Clears stuck update downloads and restarts the update service.", false)) return;
+        await ExecuteRepairActionAsync("Fix Windows Update", (onProgress, log, ct) =>
         {
             return SystemRepairService.ResetWindowsUpdateStackAsync(log, onProgress, ct);
         });
@@ -327,7 +418,9 @@ public partial class SystemRepairModal : UserControl
 
     private async void RunNetworkReset_Click(object sender, RoutedEventArgs e)
     {
-        await ExecuteRepairActionAsync("Network & Winsock Stack Reset", (onProgress, log, ct) =>
+        if (MessageBox.Show("Clears network settings and DNS cache. Wi-Fi or VPN may need reconnecting.\n\nContinue?",
+                "Reset network", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
+        await ExecuteRepairActionAsync("Reset network", (onProgress, log, ct) =>
         {
             return SystemRepairService.ResetNetworkStackAsync(log, onProgress, ct);
         });
@@ -362,6 +455,7 @@ public partial class SystemRepairModal : UserControl
         SetSystemRepairRunning(true, opName);
         SystemRepairProgressBar.Value = 0;
         SystemRepairProgressPercentText.Text = "0%";
+        LiveDiagnostics.Event("repair", "start", new { operation = opName });
         AppendSystemRepairTerminal($"\n>>> [{DateTime.Now:HH:mm:ss}] Starting {opName}...");
 
         void OnProgress(double val)
@@ -378,10 +472,20 @@ public partial class SystemRepairModal : UserControl
         {
             var result = await action(OnProgress, AppendSystemRepairTerminal, _systemRepairCts.Token);
 
+            if (result.ExitCode == 3010 || result.Message.Contains("reboot", StringComparison.OrdinalIgnoreCase))
+                RebootPendingBanner.Visibility = Visibility.Visible;
+
             SystemRepairProgressBar.Value = 100;
             SystemRepairProgressPercentText.Text = "100%";
             SystemRepairStatusText.Text = result.Message;
 
+            LiveDiagnostics.Event("repair", "end", new
+            {
+                operation = opName,
+                success = result.Success,
+                exitCode = result.ExitCode,
+                ms = result.ExecutionTimeMs
+            });
             var level = result.Success ? LogLevel.Success : LogLevel.Warning;
             LogRequested?.Invoke($"[System Repair] {result.Message}", level);
             AppendSystemRepairTerminal($"\n<<< [{DateTime.Now:HH:mm:ss}] {opName} Finished. ExitCode: {result.ExitCode}. Success: {result.Success}");
@@ -461,13 +565,8 @@ public partial class SystemRepairModal : UserControl
 
     private async void PruneRestorePoints_Click(object sender, RoutedEventArgs e)
     {
-        var confirm = MessageBox.Show(
-            "Safely prune legacy VSS restore points?\n\nThis will purge older snapshots while retaining the latest restore point intact for safety.",
-            "Prune Older Restore Points",
-            MessageBoxButton.YesNo,
-            MessageBoxImage.Question);
-
-        if (confirm != MessageBoxResult.Yes) return;
+        if (!await PrepareRiskyRepairAsync("Prune old restore points",
+                "Removes older restore points and keeps the newest one.", false)) return;
 
         SoundService.PlayClickSound();
         if (PruneRestorePointsBtn != null) PruneRestorePointsBtn.IsEnabled = false;

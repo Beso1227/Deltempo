@@ -199,6 +199,13 @@ public static class ProtectionPolicy
             }
         }
 
+        // 0b. Windhawk enabled-mod state. Never a cache, never cleanup material.
+        if (IsWindhawkStatePathCanonical(path))
+        {
+            matchedReason = "Windhawk mod configuration and state";
+            return true;
+        }
+
         // 1. Root OS Critical Files (pagefile, hiberfil, bootmgr)
         if (ProtectedRootFileNames.Contains(fileName))
         {
@@ -364,12 +371,62 @@ public static class ProtectionPolicy
     /// </summary>
     private static readonly FrozenSet<string> NonDisposableStateDirectories = BuildNonDisposableStateDirectories();
 
+    /// <summary>
+    /// Windhawk's install and state roots. Its enabled mods live here, so neither a
+    /// per-file delete nor a recursive orphan/root purge may reach any of them. Kept as
+    /// its own predicate because TryGetProtectedDescendant is AppData-scoped and cannot
+    /// use the general IsProtected rules.
+    /// </summary>
+    private static readonly FrozenSet<string> WindhawkStateRoots = BuildWindhawkStateRoots();
+
+    private static FrozenSet<string> BuildWindhawkStateRoots()
+    {
+        var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        var roamingAppData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+        var progData = Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData);
+        var programFiles = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
+        var programFilesX86 = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86);
+
+        return new[]
+        {
+            Path.Combine(localAppData, "Windhawk"),
+            Path.Combine(localAppData, "Programs", "Windhawk"),
+            Path.Combine(roamingAppData, "Windhawk"),
+            Path.Combine(progData, "Windhawk"),
+            Path.Combine(programFiles, "Windhawk"),
+            Path.Combine(programFilesX86, "Windhawk")
+        }
+        .Where(d => !string.IsNullOrWhiteSpace(d))
+        .Select(d => d.TrimEnd('\\', '/'))
+        .ToFrozenSet(StringComparer.OrdinalIgnoreCase);
+    }
+
+    public static bool IsWindhawkStatePath(string? path)
+    {
+        if (string.IsNullOrWhiteSpace(path)) return false;
+
+        string canonical = PathSecurity.NormalizeCanonicalPath(path);
+        return !string.IsNullOrEmpty(canonical) && IsWindhawkStatePathCanonical(canonical);
+    }
+
+    private static bool IsWindhawkStatePathCanonical(string canonical)
+    {
+        foreach (var root in WindhawkStateRoots)
+        {
+            if (IsSameDirectoryOrUnder(canonical, root)) return true;
+        }
+
+        return false;
+    }
+
     private static FrozenSet<string> BuildNonDisposableStateDirectories()
     {
         var winDir = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
         var progData = Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData);
         var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
         var userProfile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        var programFiles = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
+        var programFilesX86 = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86);
 
         var dirs = new List<string>
         {
@@ -410,7 +467,17 @@ public static class ProtectionPolicy
             Path.Combine(progData, "Microsoft", "Windows Defender", "Quarantine"),
 
             // EA Desktop application settings, not a cache.
-            Path.Combine(localAppData, "Electronic Arts", "EA Desktop", "UserConfig")
+            Path.Combine(localAppData, "Electronic Arts", "EA Desktop", "UserConfig"),
+
+            // Windhawk keeps its enabled mods and their configuration here. It is not a
+            // cache: deleting any of it silently switches the user's mods off and they
+            // have to re-enable them by hand in Windhawk. Protect every install location
+            // so a cache scope, an orphan purge or a stale rulepack cannot reach it.
+            Path.Combine(localAppData, "Windhawk"),
+            Path.Combine(localAppData, "Programs", "Windhawk"),
+            Path.Combine(progData, "Windhawk"),
+            Path.Combine(programFiles, "Windhawk"),
+            Path.Combine(programFilesX86, "Windhawk")
         };
 
         return dirs
@@ -759,6 +826,15 @@ public static class ProtectionPolicy
         string canonical = PathSecurity.NormalizeCanonicalPath(path);
         if (string.IsNullOrEmpty(canonical) || !Directory.Exists(canonical)) return false;
 
+        // Windhawk is a third-party target, not an AppData-state item, so it needs its own
+        // check BEFORE the AppData-only fast path below. Otherwise a recursive purge of
+        // Program Files (or of LocalAppData as a whole) deletes its enabled-mod state.
+        if (IsWindhawkStatePathCanonical(canonical))
+        {
+            matchedSubtree = canonical;
+            return true;
+        }
+
         // The denylist is AppData-scoped, so nothing outside an AppData tree can match.
         if (!canonical.ToLowerInvariant().Contains(@"\appdata\", StringComparison.Ordinal)) return false;
 
@@ -805,7 +881,7 @@ public static class ProtectionPolicy
                     if (string.IsNullOrEmpty(childCanonical)) continue;
 
                     string childLower = childCanonical.ToLowerInvariant();
-                    if (IsAppDataStateCore(childLower))
+                    if (IsAppDataStateCore(childLower) || IsWindhawkStatePathCanonical(childCanonical))
                     {
                         matchedSubtree = childCanonical;
                         return true;

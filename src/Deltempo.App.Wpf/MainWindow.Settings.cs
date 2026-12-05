@@ -36,6 +36,10 @@ public partial class MainWindow
     /// so the SelectionChanged handler does not treat that as a user switch.</summary>
     private bool _suppressAiProviderChange;
 
+    /// <summary>True while settings are being loaded into the UI, so checkbox events
+    /// from code do not write the same value back to disk.</summary>
+    internal bool SuppressSettingsLoad;
+
     /// <summary>True while the model suggestion list is being repopulated.</summary>
     private bool _suppressAiModelSuggestion;
 
@@ -93,6 +97,29 @@ public partial class MainWindow
     /// without recomputing the card's visibility rules.</summary>
     private bool _aiModelPickerEnabled;
 
+    private void SettingsDiagnosticLoggingCheckBox_Changed(object sender, RoutedEventArgs e)
+    {
+        if (SuppressSettingsLoad) return;
+
+        bool enabled = SettingsDiagnosticLoggingCheckBox?.IsChecked == true;
+        SettingsService.Update(s => s.DiagnosticLoggingEnabled = enabled);
+        AddLog(enabled
+            ? "Local diagnostic logging enabled. Nothing is uploaded."
+            : "Local diagnostic logging disabled.", LogLevel.Info);
+    }
+
+    private void SettingsThemeModeComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (SettingsThemeModeComboBox?.SelectedItem is not ComboBoxItem item) return;
+        if (!Enum.TryParse<AppThemeMode>(item.Tag as string, out var mode)) return;
+
+        ThemeService.SetMode(mode);
+        SettingsService.Update(s => s.ThemeMode = mode);
+        if (ThemeToggleIcon != null)
+            ThemeToggleIcon.Text = ThemeService.IsDarkMode ? "\uE708" : "\uE706";
+        AddLog($"Theme set to {item.Content}.", LogLevel.Info);
+    }
+
     private void SettingsTab_Checked(object sender, RoutedEventArgs e)
     {
         if (sender is RadioButton rb && rb.Tag is string tag)
@@ -128,11 +155,45 @@ public partial class MainWindow
         if (SettingsSafetyPanel != null) SettingsSafetyPanel.Visibility = safetyMatch ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    private bool IsPanelMatch(Panel panel, string term)
+    // Search used to look for a "SettingsSearchScope" element that does not exist, then
+    // fall back to "the API key row is visible" - so typing any term matched the Storage &
+    // Safe panel whenever a key-based provider was selected. Walk the panel's real content
+    // instead: labels, control names, values and automation names are all searchable.
+    private static bool IsPanelMatch(Panel panel, string term)
     {
         if (panel == null) return false;
-        return panel.FindName("SettingsSearchScope") is TextBlock tb && tb.Text.Contains(term, StringComparison.OrdinalIgnoreCase)
-            || panel.FindName("SettingsAiApiKeyRow") is FrameworkElement fe && fe.Visibility != Visibility.Collapsed;
+
+        int count = VisualTreeHelper.GetChildrenCount(panel);
+        for (int i = 0; i < count; i++)
+        {
+            if (ElementMatches(VisualTreeHelper.GetChild(panel, i), term)) return true;
+        }
+        return false;
+    }
+
+    private static bool ElementMatches(DependencyObject element, string term)
+    {
+        bool contains(string? text) => !string.IsNullOrEmpty(text) &&
+            text.Contains(term, StringComparison.OrdinalIgnoreCase);
+
+        switch (element)
+        {
+            case TextBlock textBlock when contains(textBlock.Text):
+                return true;
+            case FrameworkElement elementWithName when contains(elementWithName.Name):
+                return true;
+            case ContentControl contentControl when contains(contentControl.Content as string):
+                return true;
+            case TextBox textBox when contains(textBox.Text):
+                return true;
+        }
+
+        int count = VisualTreeHelper.GetChildrenCount(element);
+        for (int i = 0; i < count; i++)
+        {
+            if (ElementMatches(VisualTreeHelper.GetChild(element, i), term)) return true;
+        }
+        return false;
     }
 
     private void ResetSettings_Click(object sender, RoutedEventArgs e)
@@ -213,7 +274,7 @@ public partial class MainWindow
     private void OpenSettingsModal()
     {
         LoadSettingsIntoUI();
-        SettingsModalOverlay.Visibility = Visibility.Visible;
+        ShellMotion.OpenOverlay(SettingsModalOverlay);
         SoundService.PlayClickSound();
 
         // Not at startup: the modal is the only surface that shows the model list, so the
@@ -225,7 +286,7 @@ public partial class MainWindow
     private void CloseSettings_Click(object sender, RoutedEventArgs e)
     {
         StopAiModelAutoRefresh();
-        SettingsModalOverlay.Visibility = Visibility.Collapsed;
+        ShellMotion.CloseOverlay(SettingsModalOverlay);
         SoundService.PlayClickSound();
     }
 
@@ -272,7 +333,7 @@ public partial class MainWindow
         if (!AiSettingsValidator.IsValid(aiIssues))
         {
             string message = AiSettingsValidator.Describe(aiIssues);
-            SettingsAiTestStatusText.Text = "⚠ " + message;
+            SetAiTestStatus("Check settings: " + message, LogLevel.Warning);
             MessageBox.Show(message, "AI settings need attention", MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
@@ -283,6 +344,17 @@ public partial class MainWindow
             s.MinimizeToTray = SettingsTrayCheckBox.IsChecked == true;
             s.AutoCleanNotify = SettingsNotifyCheckBox.IsChecked == true;
             s.SoundEnabled = SettingsSoundCheckBox.IsChecked == true;
+            s.DiagnosticLoggingEnabled = SettingsDiagnosticLoggingCheckBox?.IsChecked == true;
+            if (SettingsAiCacheRetentionComboBox?.SelectedItem is ComboBoxItem retentionItem &&
+                Enum.TryParse<AiCacheRetentionMode>(retentionItem.Tag as string, out var retention))
+            {
+                s.AiCacheRetention = retention;
+            }
+            if (SettingsThemeModeComboBox?.SelectedItem is ComboBoxItem themeItem &&
+                Enum.TryParse<AppThemeMode>(themeItem.Tag as string, out var themeMode))
+            {
+                s.ThemeMode = themeMode;
+            }
             SoundService.IsSoundEnabled = s.SoundEnabled;
 
             s.SendToRecycleBin = SettingsRecycleBinCheckBox.IsChecked == true;
@@ -398,7 +470,7 @@ public partial class MainWindow
         }
 
         StopAiModelAutoRefresh();
-        SettingsModalOverlay.Visibility = Visibility.Collapsed;
+        ShellMotion.CloseOverlay(SettingsModalOverlay);
         SoundService.PlayClickSound();
         AddLog("Preferences & Auto-Pilot Guardian settings saved.", LogLevel.Success);
     }
@@ -431,6 +503,22 @@ public partial class MainWindow
                 : string.Empty;
         }
 
+        // The large-file "Analyse with AI" click reads SettingsService directly; it does
+        // not know this modal is open. Committing the choice here (as the picker does when its
+        // picker changes) means the click can never fall back to the previously saved
+        // provider just because the user has not pressed Save yet.
+        string incomingKey = SettingsAiApiKeyPasswordBox?.Password?.Trim() ?? string.Empty;
+        SettingsService.Update(s =>
+        {
+            s.AiProvider = _lastAiProvider;
+            s.SetAiApiKey(_lastAiProvider, incomingKey);
+            s.AiModelName = string.Empty;   // a model id belongs to the provider it came from
+            if (_lastAiProvider != "BuiltIn")
+            {
+                s.EnableOnlineAiSafety = true;
+            }
+        });
+
         // A new provider is a different account and a different model namespace: the list
         // fetched for the previous one would offer ids that cannot be called here, and the
         // model id chosen for the previous provider is not a valid id here either.
@@ -462,6 +550,20 @@ public partial class MainWindow
         }
 
         UpdateAiSettingsUiVisibility();
+
+        // Read live by the Ask-AI click path, so it must not wait for Save either.
+        // Loading settings into the UI raises this event with the flag suppressed.
+        if (!_suppressAiProviderChange)
+        {
+            SettingsService.Update(s =>
+            {
+                s.EnableOnlineAiSafety = SettingsEnableAiCheckBox?.IsChecked == true;
+                if (!s.EnableOnlineAiSafety)
+                {
+                    s.AutoQueryAiForLargeFiles = false;
+                }
+            });
+        }
     }
 
     private void SettingsAiModelSuggestionComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -473,6 +575,7 @@ public partial class MainWindow
             // The picker is the only place the model id comes from now. Remember it apart
             // from the selection so a rebuild that drops the row cannot clear the choice.
             _aiSelectedModelId = option.Id;
+            SettingsService.Update(s => s.AiModelName = _aiSelectedModelId);
             UpdateAiModelHint();
         }
     }
@@ -556,6 +659,10 @@ public partial class MainWindow
         {
             _pendingAiApiKeys[provider] = key;
         }
+
+        // Keep the store in step with the box so pressing Analyse with AI cannot send a
+        // request with the previously saved credential (or with no key at all).
+        SettingsService.Update(s => s.SetAiApiKey(provider, key));
 
         ScheduleAiModelRefresh();
     }
@@ -721,12 +828,33 @@ public partial class MainWindow
         SettingsAiModelStatusText.ToolTip = message;
     }
 
+    /// <summary>
+    /// Status line with a semantic colour instead of an emoji. Resource references keep it
+    /// in step with dark/light themes.
+    /// </summary>
+    private void SetAiTestStatus(string message, LogLevel tone)
+    {
+        if (SettingsAiTestStatusText == null) return;
+
+        SettingsAiTestStatusText.Text = message;
+        SettingsAiTestStatusText.ToolTip = message;
+        string brush = tone switch
+        {
+            LogLevel.Success => "EmeraldGreenBrush",
+            LogLevel.Warning => "AmberWarningBrush",
+            LogLevel.Error => "RoseErrorBrush",
+            _ => "TextMutedBrush"
+        };
+        SettingsAiTestStatusText.SetResourceReference(TextBlock.ForegroundProperty, brush);
+        SettingsAiStatusDot?.SetResourceReference(System.Windows.Shapes.Ellipse.FillProperty, brush);
+    }
+
     private void SettingsAiClearKey_Click(object sender, RoutedEventArgs e)
     {
         string provider = SelectedAiProviderId();
         _pendingAiApiKeys.Remove(provider);
         SettingsAiApiKeyPasswordBox?.Clear();
-        SettingsAiTestStatusText.Text = $"Saved key for {provider} removed. Save to apply.";
+        SetAiTestStatus($"Saved key for {provider} removed. Save to apply.", LogLevel.Warning);
 
         // Without a key there is no live list; fall back to the catalog and say why.
         ResetAiFetchedModels();
@@ -742,7 +870,7 @@ public partial class MainWindow
     /// <summary>
     /// Fills the provider list once from <see cref="AiModelCatalog.GetProviderOptions"/>.
     /// The labels used to be six static ComboBoxItems in XAML, which is how they drifted
-    /// from WinUI's copy and still advertised a model OpenAI had retired.
+    /// from a static copy and still advertised a model OpenAI had retired.
     /// </summary>
     private void EnsureAiProvidersPopulated()
     {
@@ -843,6 +971,16 @@ public partial class MainWindow
                     ? "http://localhost:11434" // DevSkim: ignore DS162092
                     : settings.AiOllamaEndpoint;
             }
+
+            foreach (ComboBoxItem retention in SettingsAiCacheRetentionComboBox.Items)
+            {
+                if (retention.Tag is string tag && string.Equals(
+                        tag, settings.AiCacheRetention.ToString(), StringComparison.OrdinalIgnoreCase))
+                {
+                    SettingsAiCacheRetentionComboBox.SelectedItem = retention;
+                    break;
+                }
+            }
         }
         finally
         {
@@ -851,11 +989,9 @@ public partial class MainWindow
 
         UpdateAiSettingsUiVisibility();
 
-        if (SettingsAiTestStatusText != null)
-        {
-            SettingsAiTestStatusText.Text =
-                $"Ready. Cached local AI reports: {OnlineFileIntelligenceService.GetCacheCount()} files.";
-        }
+        SetAiTestStatus(
+            $"Ready. Cached local AI reports: {OnlineFileIntelligenceService.GetCacheCount()} files.",
+            LogLevel.Info);
     }
 
     /// <summary>
@@ -882,6 +1018,18 @@ public partial class MainWindow
         SettingsAiApiKeyRow.Visibility = needsKey ? Visibility.Visible : Visibility.Collapsed;
         SettingsAiOllamaRow.Visibility = isOllama ? Visibility.Visible : Visibility.Collapsed;
         SettingsAiModelRow.Visibility = usesModel ? Visibility.Visible : Visibility.Collapsed;
+        if (SettingsAiDetailsSeparator != null)
+        {
+            SettingsAiDetailsSeparator.Visibility = usesModel ? Visibility.Visible : Visibility.Collapsed;
+        }
+        if (SettingsAiConnectionSectionLabel != null)
+        {
+            SettingsAiConnectionSectionLabel.Visibility = usesModel ? Visibility.Visible : Visibility.Collapsed;
+        }
+        if (SettingsAiModelSectionLabel != null)
+        {
+            SettingsAiModelSectionLabel.Visibility = usesModel ? Visibility.Visible : Visibility.Collapsed;
+        }
 
         // The provider list stays clickable while the master switch is off: choosing a
         // provider is how a user says "use this one", and it turns the switch on. Disabling
@@ -894,8 +1042,8 @@ public partial class MainWindow
             // never run.
             SettingsAutoQueryAiCheckBox.IsEnabled = enabled;
             SettingsAutoQueryAiCheckBox.ToolTip = enabled
-                ? "Analyze unverified large files automatically after a scan"
-                : "Enable Online file intelligence first";
+                ? "Ask the selected provider about unverified large files after a scan"
+                : "Turn on online file intelligence first";
         }
 
         if (SettingsAiApiKeyPasswordBox != null) SettingsAiApiKeyPasswordBox.IsEnabled = enabled;
@@ -913,8 +1061,8 @@ public partial class MainWindow
         {
             SettingsAiProviderDescription.Text = enabled
                 ? AiModelCatalog.DescribeProvider(provider)
-                : "OFF - large-file analysis uses the local knowledge base. " +
-                  "Turn the switch above on (or pick a provider) to use this provider.";
+                : "Off — large-file analysis uses the built-in local knowledge engine. " +
+                  "Turn on the switch, or choose a provider, to enable online intelligence.";
         }
 
         UpdateAiModelHint();
@@ -958,20 +1106,21 @@ public partial class MainWindow
         var issues = AiSettingsValidator.Validate(provider, key, endpoint, model);
         if (!AiSettingsValidator.IsValid(issues))
         {
-            SettingsAiTestStatusText.Text = "⚠ " + AiSettingsValidator.Describe(issues);
+            SetAiTestStatus("Check settings: " + AiSettingsValidator.Describe(issues), LogLevel.Warning);
             return;
         }
 
         SettingsTestAiBtn.IsEnabled = false;
-        SettingsAiTestStatusText.Text = "Connecting & verifying provider...";
+        SetAiTestStatus("Connecting and verifying provider...", LogLevel.Info);
         try
         {
             var (ok, msg) = await OnlineFileIntelligenceService.TestConnectionAsync(provider, key, endpoint, model);
-            SettingsAiTestStatusText.Text = ok ? $"✅ {msg}" : $"❌ {msg}";
+            SetAiTestStatus(ok ? $"Connected: {msg}" : $"Connection failed: {msg}",
+                ok ? LogLevel.Success : LogLevel.Error);
         }
         catch (Exception ex)
         {
-            SettingsAiTestStatusText.Text = $"❌ {ex.Message}";
+            SetAiTestStatus($"Connection failed: {ex.Message}", LogLevel.Error);
         }
         finally
         {
@@ -979,12 +1128,24 @@ public partial class MainWindow
         }
     }
 
+    private void SettingsAiCacheRetentionComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (SettingsAiCacheRetentionComboBox?.SelectedItem is not ComboBoxItem item) return;
+        if (!Enum.TryParse<AiCacheRetentionMode>(item.Tag as string, out var mode)) return;
+
+        SettingsService.Update(s => s.AiCacheRetention = mode);
+        string message = mode == AiCacheRetentionMode.Never
+            ? "AI reports will be kept until you clear them manually."
+            : $"AI reports older than {OnlineFileIntelligenceService.CacheRetentionPeriod(mode).TotalDays:N0} days will be cleared at startup.";
+        SetAiTestStatus(message, LogLevel.Info);
+    }
+
     private void SettingsClearAiCache_Click(object sender, RoutedEventArgs e)
     {
         int removed = OnlineFileIntelligenceService.ClearCache();
-        SettingsAiTestStatusText.Text = removed == 0
+        SetAiTestStatus(removed == 0
             ? "AI reports cache was already empty."
-            : $"AI reports cache cleared ({removed} {(removed == 1 ? "item" : "items")}).";
+            : $"AI reports cache cleared ({removed} {(removed == 1 ? "item" : "items")}).", LogLevel.Info);
         AddLog($"AI report cache cleared: {removed} entries removed.", LogLevel.Info);
         SoundService.PlayClickSound();
     }
@@ -1052,7 +1213,10 @@ public partial class MainWindow
 
     private async void AskAiSelectedLargeFiles_Click(object sender, RoutedEventArgs e)
     {
-        var selected = LargeFileHunterService.SelectAnalyzeTargets(_largeFiles);
+        // The manual button means ALL large files, not just the ticked or unverified ones.
+        // The post-scan auto-query still uses SelectAnalyzeTargets; this is the explicit
+        // "analyze everything" gesture.
+        var selected = _largeFiles.ToList();
 
         if (selected.Count == 0)
         {
@@ -1068,7 +1232,7 @@ public partial class MainWindow
         }
 
         // The target rule above used to be inline here and was duplicated as the
-        // Settings auto-query promise by the WinUI app only. Extracted so the
+        // Settings auto-query promise. Extracted so the
         // manual drive and the automatic drive pick the same files.
         AskAiSelectedLargeFilesBtn.IsEnabled = false;
         try
@@ -1089,7 +1253,7 @@ public partial class MainWindow
     /// </summary>
     private async Task RunLargeFileAiBatchAsync(List<LargeFileInfo> selected, CancellationToken ct)
     {
-        AddLog($"Starting online AI analysis for {selected.Count} large files...", LogLevel.Info);
+        AddLog($"Analyzing all {selected.Count} large files with {LargeFileHunterService.GetConfiguredAiLabel()}...", LogLevel.Info);
         var progress = new Progress<int>(pct =>
         {
             LargeFilesSelectedSummaryText.Text = $"AI Analyzing {selected.Count} files: {pct}%";

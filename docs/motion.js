@@ -4,7 +4,7 @@
  * - Lenis 1.3 inertial scrolling with a scroll progress rail, glass-nav state and
  *   scroll-driven background parallax (native scroll when reduced motion is on)
  * - Deep-space starfield: depth-layered stars that streak into shooting stars as
- *   the page scrolls, part and brighten around the cursor, flare on click, and
+ *   the page scrolls, lean and brighten around the cursor, flare on click, and
  *   idle meteors crossing the sky
  * - Native OS cursor everywhere: no drawn pointer, no magnetic offset
  * - Card surface reactive radial lighting & micro-tilt
@@ -557,7 +557,7 @@
   }
 
   /* ==========================================================================
-     3. Deep-space starfield: scroll streaks, pointer repulsion, idle shooting stars
+     3. Deep-space starfield: scroll streaks, a bounded pointer lean, idle shooting stars
      ========================================================================== */
   function initInteractiveBackground() {
     let canvas = document.getElementById('ambientCanvas');
@@ -758,6 +758,10 @@
       star.driftY = (Math.random() - 0.5) * 0.05 * star.z;
       star.vx = 0;
       star.vy = 0;
+      // Pointer response is a render-only lean, never a velocity: the sky reacts
+      // to the cursor without the stars being shoved out of the field.
+      star.pointerOffsetX = 0;
+      star.pointerOffsetY = 0;
       star.streak = 0;
       star.dirY = 1;
       star.hot = 0;
@@ -1489,7 +1493,7 @@
               // Squared falloff keeps the deflected patch tight, and the
               // amplitude is capped so the glyph deforms under the cursor
               // instead of breaking apart.
-              const push = near * near * 24 * gather;
+              const push = near * near * 8 * gather;
               targetX += (pdx / d) * push;
               targetY += (pdy / d) * push;
             }
@@ -1586,9 +1590,12 @@
           else if (s.y > height + edge) s.y = edge;
         }
 
-        // Pointer: part the field gently and brighten what is close. The
-        // pointer never draws a tail - streaks belong to scroll and meteors.
+        // Pointer: brighten what is close and let it lean away a few pixels.
+        // The lean is a bounded render offset, not a force on the star's
+        // position: it used to accumulate into velocity and push points right
+        // out of the cursor's wake, which read as the sky running away.
         let hotTarget = 0;
+        let leanActive = false;
         if (pointer.active && free > 0.02) {
           const dx = s.x - pointer.x;
           const dy = s.y - pointer.y;
@@ -1597,10 +1604,19 @@
             const dist = Math.sqrt(distSq) || 1;
             const near = 1 - dist / wakeRadius;
             hotTarget = near * near * 1.15 * free;
-            const push = near * near * (isReducedMotion ? 0 : 0.5) * s.z * free;
-            s.vx += (dx / dist) * push;
-            s.vy += (dy / dist) * push;
+            if (!isReducedMotion) {
+              const lean = near * near * 6 * s.z * free;
+              const ease = Math.min(1, 0.14 * dt);
+              s.pointerOffsetX += ((dx / dist) * lean - s.pointerOffsetX) * ease;
+              s.pointerOffsetY += ((dy / dist) * lean - s.pointerOffsetY) * ease;
+              leanActive = true;
+            }
           }
+        }
+        if (!leanActive) {
+          const settle = Math.pow(0.88, dt);
+          s.pointerOffsetX *= settle;
+          s.pointerOffsetY *= settle;
         }
         // A formed point answers the pointer as well: the stretch of the
         // outline under the cursor burns brighter, so the glyph feels like
@@ -1649,7 +1665,13 @@
         // A formed point is exempt from the hero's centre fade: it is the
         // content there, not sky noise behind it, and it burns brighter than
         // the sky so the outline reads as light, not as a dotted line.
-        let a = s.alpha * twinkle * (focusFade(s.x, s.y) * free + gather);
+        // Draw position = the star's true position plus its small pointer lean.
+        // Only rendering moves; the model keeps its drift, parallax and slot so
+        // the cursor can never displace a star from the field.
+        const rx = s.x + s.pointerOffsetX;
+        const ry = s.y + s.pointerOffsetY;
+
+        let a = s.alpha * twinkle * (focusFade(rx, ry) * free + gather);
         a *= 1 + s.hot * 1.4;
         if (gather > 0) a *= 1 + gather * 0.5;
         if (a <= 0.004) continue;
@@ -1671,7 +1693,7 @@
           if (gather > 0.02) {
             // Flight has a direction, so the tail rotates onto it.
             sheet.save();
-            sheet.translate(s.x, s.y);
+            sheet.translate(rx, ry);
             sheet.rotate(Math.atan2(s.fy, s.fx) - Math.PI / 2);
             sheet.drawImage(scopeTrail, -wid / 2, -len, wid, len);
             sheet.restore();
@@ -1679,12 +1701,12 @@
             // Scroll only ever moves stars straight up or down, so the tail
             // needs no rotation - just the flip that keeps it behind the head.
             sheet.save();
-            sheet.translate(s.x, s.y);
+            sheet.translate(rx, ry);
             sheet.scale(1, -1);
             sheet.drawImage(streakSprites[s.tint], -wid / 2, -len, wid, len);
             sheet.restore();
           } else {
-            sheet.drawImage(streakSprites[s.tint], s.x - wid / 2, s.y - len, wid, len);
+            sheet.drawImage(streakSprites[s.tint], rx - wid / 2, ry - len, wid, len);
           }
           sheet.globalAlpha = 1;
         }
@@ -1703,20 +1725,20 @@
           const aura = s.tint === 1 || s.tint === 2 ? sprites.auraSun : sprites.auraIce;
           const spread = size * 3.6;
           sheet.globalAlpha = Math.min(1, a * 0.42);
-          sheet.drawImage(aura, s.x - spread / 2, s.y - spread / 2, spread, spread);
+          sheet.drawImage(aura, rx - spread / 2, ry - spread / 2, spread, spread);
         }
         // A wide aura under the formed points, drawn only once they are on the
         // shape: the outline glows instead of being a thin dotted line.
         if (gather > 0.2) {
           const halo = size * 2.9;
           sheet.globalAlpha = Math.min(1, a * gather * 0.5);
-          sheet.drawImage(scopeAura, s.x - halo / 2, s.y - halo / 2, halo, halo);
+          sheet.drawImage(scopeAura, rx - halo / 2, ry - halo / 2, halo, halo);
         }
         sheet.globalAlpha = a;
-        sheet.drawImage(sprite, s.x - size / 2, s.y - size / 2, size, size);
+        sheet.drawImage(sprite, rx - size / 2, ry - size / 2, size, size);
         sheet.globalAlpha = Math.min(1, a * 1.05);
         sheet.beginPath();
-        sheet.arc(s.x, s.y, Math.max(0.45, s.r * 0.5), 0, Math.PI * 2);
+        sheet.arc(rx, ry, Math.max(0.45, s.r * 0.5), 0, Math.PI * 2);
         sheet.fillStyle = gather > 0.25 ? 'rgb(244, 255, 252)' : tintFills[s.tint];
         sheet.fill();
         sheet.globalAlpha = 1;
@@ -1729,10 +1751,10 @@
           ctx.strokeStyle = 'rgba(' + rgb + ', ' + (a * 0.3).toFixed(3) + ')';
           ctx.lineWidth = 0.6;
           ctx.beginPath();
-          ctx.moveTo(s.x - arm, s.y);
-          ctx.lineTo(s.x + arm, s.y);
-          ctx.moveTo(s.x, s.y - arm);
-          ctx.lineTo(s.x, s.y + arm);
+          ctx.moveTo(rx - arm, ry);
+          ctx.lineTo(rx + arm, ry);
+          ctx.moveTo(rx, ry - arm);
+          ctx.lineTo(rx, ry + arm);
           ctx.stroke();
         }
       }

@@ -36,13 +36,14 @@
       <img alt="Загрузки Deltempo: накопительный итог после каждого релиза GitHub" src="https://beso1227.github.io/Deltempo/downloads-chart-light.svg" width="100%">
     </picture></a>
     <br>
+    <a href="https://github.com/Beso1227/Deltempo/releases"><img alt="Total downloads (live)" src="https://img.shields.io/github/downloads/Beso1227/Deltempo/total?style=for-the-badge&amp;label=DOWNLOADS&amp;color=8B5CF6&amp;labelColor=16212B" height="28" /></a>
     <a href="https://beso1227.github.io/Deltempo/downloads/">Интерактивный график загрузок в реальном времени &rarr;</a>
   </p>
 
   <p>
     <a href="https://github.com/Beso1227/Deltempo/releases/latest"><picture><source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/github/v/release/Beso1227/Deltempo?style=for-the-badge&label=RELEASE&color=00F2B0&labelColor=16212B"><img alt="Последний релиз" src="https://img.shields.io/github/v/release/Beso1227/Deltempo?style=for-the-badge&label=RELEASE&color=00F2B0" height="28" /></picture></a>
     <a href="https://github.com/Beso1227/Deltempo/actions/workflows/ci.yml"><picture><source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/github/actions/workflow/status/Beso1227/Deltempo/ci.yml?style=for-the-badge&label=CI&logo=github&labelColor=16212B"><img alt="Статус сборки CI" src="https://img.shields.io/github/actions/workflow/status/Beso1227/Deltempo/ci.yml?style=for-the-badge&label=CI&logo=github" height="28" /></picture></a>
-    <a href="docs/TESTING.md"><picture><source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/badge/tests-1747_passed-00F2B0?style=for-the-badge&label=QUALITY&labelColor=16212B"><img alt="Тесты: 1747 успешных, 0 ошибок" src="https://img.shields.io/badge/tests-1747_passed-00F2B0?style=for-the-badge&label=QUALITY" height="28" /></picture></a>
+    <a href="docs/TESTING.md"><picture><source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/badge/tests-1637_passed-00F2B0?style=for-the-badge&label=QUALITY&labelColor=16212B"><img alt="Тесты: 1637 успешных, 0 ошибок" src="https://img.shields.io/badge/tests-1637_passed-00F2B0?style=for-the-badge&label=QUALITY" height="28" /></picture></a>
     <a href="LICENSE"><picture><source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/github/license/Beso1227/Deltempo?style=for-the-badge&label=LICENSE&color=00F2B0&logo=github&labelColor=16212B"><img alt="Лицензия: MIT" src="https://img.shields.io/github/license/Beso1227/Deltempo?style=for-the-badge&label=LICENSE&color=00F2B0&logo=github" height="28" /></picture></a>
   </p>
 
@@ -94,11 +95,11 @@
 | :--- | :--- |
 | **Официальный сайт** | [beso1227.github.io/Deltempo](https://beso1227.github.io/Deltempo/) |
 | **Платформа** | Windows 10 и 11 (64-битная / x64) |
-| **Версия** | v3.3.0 (стабильный релиз) |
+| **Версия** | v4.0.0 (стабильный релиз) |
 | **Лицензия** | Открытый исходный код ([MIT](LICENSE)) |
 | **Интерфейсы** | Современный настольный GUI (WPF Fluent) и консольный CLI без интерфейса |
 | **Распространение** | Переносимый однофайловый исполняемый файл (самодостаточный, установщик не требуется) |
-| **Покрытие тестами** | 1747 автоматических тестов (100% успешных, 0 ошибок, 0 пропущено), состязательный фаззинг файловой системы |
+| **Покрытие тестами** | 1637 автоматических тестов (100% успешных, 0 ошибок, 0 пропущено), состязательный фаззинг файловой системы |
 | **Доступность CLI** | Команда `deltempo` устанавливается автоматически при первом запуске GUI — ручная настройка не требуется |
 | **Телеметрия** | Нулевая телеметрия. Операции сканирования, очистки, работы с памятью и деинсталляции выполняются полностью офлайн |
 | **Движок безопасности** | Двухфазное планирование (`SCAN → PLAN → PROTECT → REVALIDATE → CLEAN`) с 5 уровнями риска и транзакционным журналированием |
@@ -472,11 +473,11 @@ cd Deltempo
 dotnet build deltempo.sln -c Release
 
 # Проверить стиль кода так же, как это делает CI. Запускайте для deltempo.sln, а не для
-# одного проекта: решение содержит WPF-приложение, Core, CLI, оболочку WinUI и
+# одного проекта: решение содержит WPF-приложение, Core, CLI и
 # проект тестов, поэтому проверка по одному проекту покрывает лишь часть решения.
 dotnet format deltempo.sln --verify-no-changes --no-restore
 
-# Запустить набор автоматических тестов (1747 пройденных модульных и интеграционных тестов)
+# Запустить набор автоматических тестов (1637 пройденных модульных и интеграционных тестов)
 # xunit.v3 работает поверх Microsoft.Testing.Platform, который `dotnet test` из
 # пакета SDK .NET 10 не может запустить ("Testing with VSTest target is no longer
 # supported"). Соберите проект один раз, а затем вызовите исполняемый файл тестов напрямую.

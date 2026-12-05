@@ -13,6 +13,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using WinTempCleaner.Models;
 using WinTempCleaner.Services;
+using WinTempCleaner.ViewModels;
 
 namespace WinTempCleaner;
 
@@ -21,6 +22,7 @@ public partial class MainWindow
 {
 
     private bool _isLargeFileScanRunning;
+    private bool _suppressLargeFileFilterChange;
     private bool _isLargeFileAiBatchRunning;
     private string _largeFileCurrentViewMode = "LIST";
 
@@ -246,11 +248,10 @@ public partial class MainWindow
 
     private async Task RunLargeFileScanAsync()
     {
-        if (_isLargeFileScanRunning)
-        {
-            _largeFileScanCts?.Cancel();
-            return;
-        }
+        // Re-entering the tab while a scan is live must not cancel it: the combo-box
+        // initialisation used to fire this method, then the explicit tab-entry call
+        // cancelled that first scan and left the tab permanently empty.
+        if (_isLargeFileScanRunning) return;
 
         _isLargeFileScanRunning = true;
         _largeFileScanCts = new CancellationTokenSource();
@@ -372,6 +373,7 @@ public partial class MainWindow
 
     private async void LargeFileFilter_Changed(object sender, SelectionChangedEventArgs e)
     {
+        if (_suppressLargeFileFilterChange) return;
         if (!_isLoaded || LargeFilesModalOverlay == null) return;
         if (LargeFilesModalOverlay.Visibility == Visibility.Visible && !_isLargeFileScanRunning)
         {
@@ -431,14 +433,10 @@ public partial class MainWindow
     {
         if (obj is not LargeFileInfo item) return false;
 
-        if (LargeFileCategoryComboBox?.SelectedItem is ComboBoxItem cItem && cItem.Tag is string tag && tag != "ALL")
-        {
-            if (tag == "SAFE") return item.IsAiSafe;
-            if (tag == "RISK") return !item.IsAiSafe;
-            if (!string.Equals(tag, item.Category, StringComparison.OrdinalIgnoreCase)) return false;
-        }
-
-        return true;
+        string? tag = LargeFileCategoryComboBox?.SelectedItem is ComboBoxItem cItem && cItem.Tag is string t
+            ? t
+            : null;
+        return WorkspacePresentation.MatchesLargeFileFilter(item, tag);
     }
 
     private void UpdateLargeFileSelectionSummary()
@@ -446,12 +444,11 @@ public partial class MainWindow
         if (!_isLoaded || LargeFilesSelectedSummaryText == null || RecycleSelectedLargeFilesBtn == null || _largeFiles == null)
             return;
 
-        int selectedCount = _largeFiles.Count(f => f.IsSelected);
-        long selectedBytes = _largeFiles.Where(f => f.IsSelected).Sum(f => f.SizeBytes);
+        var summary = WorkspacePresentation.ComputeLargeFileSelectionSummary(_largeFiles);
 
-        LargeFilesSelectedSummaryText.Text = $"Selected: {selectedCount} files ({TargetFolderInfo.FormatBytes(selectedBytes)})";
-        RecycleSelectedLargeFilesBtn.Content = $"Recycle Selected ({TargetFolderInfo.FormatBytes(selectedBytes)})";
-        RecycleSelectedLargeFilesBtn.IsEnabled = selectedCount > 0;
+        LargeFilesSelectedSummaryText.Text = summary.SummaryText;
+        RecycleSelectedLargeFilesBtn.Content = summary.ButtonText;
+        RecycleSelectedLargeFilesBtn.IsEnabled = summary.CanRecycle;
     }
 
     private void LargeFileItem_CheckChanged(object sender, RoutedEventArgs e)

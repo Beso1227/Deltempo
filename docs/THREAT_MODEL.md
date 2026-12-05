@@ -156,9 +156,8 @@ Items only the maintainer can close:
 - [ ] **Approve or reject the promotion of CA1062/CA2016/CA1816 into the blocking analyzer
       set** (ci.yml, Advisory step, landed 2026-10-28). Their counts went 89/2/38 -> 0;
       re-promotion was done in commit `acd92ff` and a rollback is a one-line change there.
-- [ ] **Re-verify the coverage floors** next time domain code lands: Core floor 0.76
-      (measured 76.52%), WinUI floor 0.23 (measured 23.76%). The old 0.25 WinUI floor sat
-      above reality; keep floors below measured rates.
+- [ ] **Re-verify the coverage floor** next time domain code lands: Core floor 0.76
+      (measured 76.52%). Keep the floor below the measured rate.
 - [ ] **Keep the checksum-manifest self-verification alive.** release.yml's "prove the
       manifest describes the bytes being uploaded" block (entry-count + per-line SHA check,
       ~lines 280–320) is the only thing that prevents a signed-but-stale manifest. Do not
@@ -171,33 +170,15 @@ Items only the maintainer can close:
       but a PAT with repo write scope that was ever pasted into an issue/chat/support ticket
       must be rotated on principle; this checklist records that reminder.
 
-### 2.9 Single-Instance Mutexes Across Two Distribution Channels
+### 2.9 Single-Instance Mutex
 
-* **Threat**: Deltempo ships through two independent channels - the WPF head via
-  GitHub Releases and the WinUI head via Microsoft Store - and any user may keep
-  both installed on one machine. Two processes that silently assume exclusive
-  ownership of shared state (log file roll chain, cleanup runs, diagnostics) must
-  not be allowed to race; conversely, a version-in-a-mutex-name that lies ("Preview"
-  in a shipping Store artifact) is a correctness bug waiting to activate the moment
-  the Store flavor goes live.
-* **Choice (deliberate, documented here)**: the two heads use **distinct single-instance
-  mutexes** - `Global\Deltempo_App_SingleInstance_Mutex_v2` (WPF, unchanged, it
-  ships from a different artifact set) and
-  `Global\Deltempo_WinUI_SingleInstance_Mutex_v1` (WinUI Store flavor, renamed
-  2026-10-30 from `Deltempo_WinUI_Preview_SingleInstance_Mutex_v1` per the Store plan,
-  docs/PUBLISHING_MICROSOFT_STORE.md gate 4). Consequences:
-  * Each head single-instances **against itself only**: a second launch of the same
-    head defers to the running copy (`SingleInstanceManager.TryAcquire` +
-    `NotifyExistingInstance` foreground handoff).
-  * The two heads CAN run at the same time. This is accepted, not an accident:
-    they are separate products with separate install and uninstall lifecycles
-    (GitHub/MSIX), separate log files (`deltempo.log`, `deltempo-winui.log`),
-    and separate diagnostics state - explicitly so neither channel's release
-    cadence is coupled to the other's.
-  * Shared destruction risk is handled at a different layer: temp/registry
-    cleanup uses the shared Core engines whose safety rules (sections 2.1-2.4)
-    apply regardless of which head drives them, and destructive cleanup remains
-    journal-based and per-run, not cross-process co-operative.
-* **Verification**: `ShellPolishParityTests` pins the WinUI mutex name AND asserts
-  the "Preview" spelling is gone; `StoreElevationParityTests` pins the elevation
-  flavor split both manifest flavours arrive through.
+* **Threat**: a second launch of the app could assume exclusive ownership of shared
+  state (log roll chain, cleanup runs, diagnostics) and race with the first process.
+* **Choice (deliberate, documented here)**: Deltempo single-instances against itself
+  with `Global\Deltempo_App_SingleInstance_Mutex_v2`. A second launch defers to the
+  running copy through `SingleInstanceManager.TryAcquire` plus the
+  `NotifyExistingInstance` foreground handoff.
+* **Verification**: the WPF startup path calls `TryAcquire` before creating the main
+  window; the CLI uses its own process-exit coordination and never shares the GUI
+  mutex. Destructive cleanup stays journal-based and per-run in Core, whose safety
+  rules (sections 2.1-2.4) apply regardless of which front end drives it.

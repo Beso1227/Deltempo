@@ -4,15 +4,15 @@ Read this before grepping. It is the shortest path from "where does X live" to t
 file that owns X, plus the rules that must not be broken while you are there.
 
 Verified against the tracked source at commit `d2d9d13` (2026-11-28), app version
-**3.3.0** (release prep; tag pending). This checkout contains only tracked files:
+**4.0.0**. This checkout contains only tracked files:
 every path and count below is checkable with `git ls-files` and the source itself.
 
 ## What this is
 
 Deltempo is a Windows 10/11 cleaner and memory optimizer. It scans registered cache
 scopes, classifies every file with a deterministic safety engine, and deletes only
-what clears it. One `Core` engine, three front ends: the shipped WPF GUI, a WinUI 3
-shell kept in parity with it, and a headless CLI.
+what clears it. One `Core` engine, two front ends: the shipped WPF GUI and a headless
+CLI.
 
 ## Projects (`deltempo.sln`)
 
@@ -20,20 +20,17 @@ shell kept in parity with it, and a headless CLI.
 | --- | --- | --- | --- |
 | `Deltempo.Core` | `src/Deltempo.Core` | library | Engine: cleaning, scanning, safety, discovery, update, services |
 | `WinTempCleaner` (WPF) | `src/Deltempo.App.Wpf` | `WinExe` | **Shipped GUI** — published as `Deltempo.exe` |
-| `Deltempo.App.WinUI` | `src/Deltempo.App.WinUI` | `WinExe` | WinUI 3 shell in parity preview |
-| `Deltempo.App.WinUI.ViewModels` | `src/Deltempo.App.WinUI.ViewModels` | library | MVVM view models for the WinUI shell |
 | `Deltempo.Cli` | `src/Deltempo.Cli` | `Exe` | Headless host — published as `deltempo_cli.exe` |
-| `Deltempo.Tests` | `tests/Deltempo.Tests` | test | xunit.v3 suite; references Core + ViewModels |
+| `Deltempo.Tests` | `tests/Deltempo.Tests` | test | xunit.v3 suite; references Core |
 
-Dependencies are flat and one-directional: every front end references `Core`, and
-only the WinUI shell references `ViewModels`.
+Dependencies are flat and one-directional: both front ends and the tests reference
+`Core`.
 
-## Layers (8)
+## Layers (7)
 
 | Layer | Nodes | What belongs there |
 | --- | --- | --- |
 | `core-library` | 125 | `src/Deltempo.Core` — platform-agnostic engine |
-| `winui-shell` | 63 | `src/Deltempo.App.WinUI` — XAML views, view models, bootstrap |
 | `wpf-shell` | 31 | `src/Deltempo.App.Wpf` — shipped GUI, modal views, converters |
 | `cli` | 3 | `src/Deltempo.Cli` — command host |
 | `ci-automation` | 37 | `.github/`, `scripts/` — workflows, build/test/release tooling |
@@ -48,7 +45,6 @@ only the WinUI shell references `ViewModels`.
 | `deltempo.cmd`, `deltempo.ps1` | Shims that forward every argument to `deltempo_cli.exe` and preserve its exit code |
 | `src/Deltempo.Cli/Program.cs` | The CLI behind both shims |
 | `src/Deltempo.App.Wpf/App.xaml.cs` | Shipped GUI startup → `MainWindow.xaml.cs` |
-| `src/Deltempo.App.WinUI/App.xaml.cs` | Preview shell startup; `--self-test` runs the CI smoke gate (`ShellDiagnostics.cs`) |
 | `.github/workflows/ci.yml` | Required status check **Build, Test & Quality Gate** |
 
 ## Invariants
@@ -66,7 +62,7 @@ only the WinUI shell references `ViewModels`.
    *current* card. `DocumentationConsistencyTests` fails the build when any of them
    drift. Bump all current claims together.
 4. **Format the solution, not a project.** `dotnet format deltempo.sln
-   --verify-no-changes --no-restore` — a per-project run covers a third of the code.
+   --verify-no-changes --no-restore` — a per-project run covers only part of the code.
 5. **The suite runs as an executable.** xunit.v3 on Microsoft.Testing.Platform cannot
    be driven by `dotnet test` on the .NET 10 SDK: build the test project, then run
    `Deltempo.Tests.exe`.
@@ -80,7 +76,7 @@ only the WinUI shell references `ViewModels`.
 dotnet build deltempo.sln -c Release
 dotnet format deltempo.sln --verify-no-changes --no-restore
 dotnet build tests\Deltempo.Tests\Deltempo.Tests.csproj -c Release
-tests\Deltempo.Tests\bin\Release\net10.0-windows\Deltempo.Tests.exe --filter "Category!=Benchmark"
+tests\Deltempo.Tests\bin\Release\net10.0-windows\Deltempo.Tests.exe --filter "Category!=Benchmark&Category!=FuzzDeep"
 pwsh -ExecutionPolicy Bypass -File scripts\build_release_exe.ps1   # publish\Deltempo.exe + deltempo_cli.exe
 ```
 

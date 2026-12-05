@@ -45,7 +45,7 @@ public partial class MemoryOptimizerModal : UserControl
             MemoryAreaItemsControl.ItemsSource = snapshots;
 
             int available = snapshots.Count(s => s.IsAvailableOnThisOs);
-            MemoryModalStatusText.Text = $"{snapshots.Count} memory zones · {available} available for privileged NT flush";
+            MemoryModalStatusText.Text = $"{snapshots.Count} memory areas · {available} available to clean";
         }
         catch (Exception ex)
         {
@@ -94,17 +94,45 @@ public partial class MemoryOptimizerModal : UserControl
     private async void QuickTrimWorkingSets_Click(object sender, RoutedEventArgs e)
     {
         SoundService.PlayClickSound();
-        LogRequested?.Invoke("[Process Optimizer] Trimming non-whitelisted process working sets...", LogLevel.Info);
+        LogRequested?.Invoke("[Memory] Trimming cached memory from background apps...", LogLevel.Info);
         var res = await MemoryOptimizerService.OptimizeAreaAsync(MemoryTargetType.WorkingSet);
         if (res.Success)
         {
-            LogRequested?.Invoke($"✓ Process Working Sets Trimmed across {res.ProcessesOptimized ?? 0} tasks. Trimmed pages are re-faulted from disk on next access.", LogLevel.Success);
+            LogRequested?.Invoke($"Trimmed cached memory across {res.ProcessesOptimized ?? 0} background apps. Nothing was closed; pages are re-read when needed.", LogLevel.Success);
             RefreshData();
             TelemetryRefreshRequested?.Invoke();
         }
         else
         {
             LogRequested?.Invoke($"Working sets trim failed: {res.ErrorMessage}", LogLevel.Error);
+        }
+    }
+
+    private async void MemorySmartClean_Click(object sender, RoutedEventArgs e)
+    {
+        MemorySmartCleanBtn.IsEnabled = false;
+        MemoryModalStatusText.Text = "Smart Clean running...";
+        SoundService.PlayClickSound();
+
+        try
+        {
+            var result = await MemoryOptimizerService.OptimizeRamAsync(
+                MemoryOptimizerService.SafeSmartTargetTypes());
+            LogRequested?.Invoke(
+                $"[Smart Clean] Cleared {result.SucceededTargetCount}/{result.RequestedTargetCount} cached-memory areas in {result.ExecutionTimeMs}ms. " +
+                $"Available RAM moved {result.FormattedMeasuredDelta}. Nothing was closed.",
+                LogLevel.Success);
+            RefreshData();
+            TelemetryRefreshRequested?.Invoke();
+        }
+        catch (Exception ex)
+        {
+            LogRequested?.Invoke($"Smart Clean error: {ex.Message}", LogLevel.Error);
+        }
+        finally
+        {
+            MemorySmartCleanBtn.IsEnabled = true;
+            MemoryModalStatusText.Text = "Ready";
         }
     }
 
@@ -116,29 +144,29 @@ public partial class MemoryOptimizerModal : UserControl
         var selected = list.Where(s => s.IsSelected && s.IsAvailableOnThisOs).Select(s => s.Target).ToArray();
         if (selected.Length == 0)
         {
-            LogRequested?.Invoke("No memory zones selected for purge.", LogLevel.Warning);
+            LogRequested?.Invoke("Select at least one memory area to clean.", LogLevel.Warning);
             return;
         }
 
         PurgeSelectedZonesBtn.IsEnabled = false;
-        PurgeSelectedZonesBtn.Content = "Purging NT Cache...";
+        PurgeSelectedZonesBtn.Content = "Cleaning...";
         SoundService.PlayClickSound();
 
         try
         {
             var result = await MemoryOptimizerService.OptimizeRamAsync(selected);
-            LogRequested?.Invoke($"[NT Kernel] Memory Clean Complete: {result.SucceededTargetCount}/{result.RequestedTargetCount} zones confirmed by the kernel in {result.ExecutionTimeMs}ms. Available RAM moved {result.FormattedMeasuredDelta}; purged cache is re-read from disk on demand.", LogLevel.Success);
+            LogRequested?.Invoke($"[Memory] Cleaned {result.SucceededTargetCount}/{result.RequestedTargetCount} selected areas in {result.ExecutionTimeMs}ms. Available RAM moved {result.FormattedMeasuredDelta}; cleared pages are re-read from disk on demand.", LogLevel.Success);
             RefreshData();
             TelemetryRefreshRequested?.Invoke();
         }
         catch (Exception ex)
         {
-            LogRequested?.Invoke($"Memory purge error: {ex.Message}", LogLevel.Error);
+            LogRequested?.Invoke($"Memory clean error: {ex.Message}", LogLevel.Error);
         }
         finally
         {
             PurgeSelectedZonesBtn.IsEnabled = true;
-            PurgeSelectedZonesBtn.Content = "Purge Selected Zones";
+            PurgeSelectedZonesBtn.Content = "Clean Selected";
         }
     }
 
@@ -148,7 +176,9 @@ public partial class MemoryOptimizerModal : UserControl
             return;
 
         btn.IsEnabled = false;
-        btn.Content = "⋯";
+        string areaName = (MemoryAreaItemsControl.ItemsSource as IEnumerable<MemoryAreaSnapshot>)?
+            .FirstOrDefault(s => s.Target == target)?.DisplayName ?? target.ToString();
+        MemoryModalStatusText.Text = $"Cleaning {areaName}...";
         SoundService.PlayClickSound();
 
         try
@@ -156,23 +186,23 @@ public partial class MemoryOptimizerModal : UserControl
             var result = await MemoryOptimizerService.OptimizeAreaAsync(target);
             if (result.Success)
             {
-                LogRequested?.Invoke($"Flushed {target}: kernel confirmed the operation. Purged pages are re-read from disk on next access.", LogLevel.Success);
+                LogRequested?.Invoke($"Cleaned {areaName}. Cleared pages are re-read from disk when needed.", LogLevel.Success);
                 RefreshData();
                 TelemetryRefreshRequested?.Invoke();
             }
             else
             {
-                LogRequested?.Invoke($"Failed to flush {target}: {result.ErrorMessage}", LogLevel.Error);
+                LogRequested?.Invoke($"Could not clean {areaName}: {result.ErrorMessage}", LogLevel.Error);
             }
         }
         catch (Exception ex)
         {
-            LogRequested?.Invoke($"Error flushing {target}: {ex.Message}", LogLevel.Error);
+            LogRequested?.Invoke($"Could not clean {areaName}: {ex.Message}", LogLevel.Error);
         }
         finally
         {
             btn.IsEnabled = true;
-            btn.Content = "Flush";
+            MemoryModalStatusText.Text = "Ready";
         }
     }
 }

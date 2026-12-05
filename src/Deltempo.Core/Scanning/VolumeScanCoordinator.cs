@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using WinTempCleaner.Models;
@@ -136,19 +137,31 @@ public static class VolumeScanCoordinator
         Func<T, string> pathSelector,
         Func<T, CancellationToken, Task> itemAction,
         int maxParallelismPerVolume = DefaultMaxParallelismPerVolume,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        Action<string, TimeSpan>? diagnostics = null)
     {
         if (items == null) return;
         if (maxParallelismPerVolume <= 0) maxParallelismPerVolume = DefaultMaxParallelismPerVolume;
 
-        // 1. Group items by resolved volume partition
-        var volumeGroups = items
-            .GroupBy(item => ResolveVolumeKey(pathSelector(item)))
-            .ToList();
+        // 1. Group items by resolved volume partition. The selector can be surprisingly
+        // expensive (directory resolution + DriveInfo), so time it per item when a caller
+        // supplies a diagnostics sink. Timestamp timing is allocation-free otherwise.
+        var volumeGroups = new Dictionary<string, List<T>>();
+        foreach (var item in items)
+        {
+            // Timestamp-based timing is allocation-free even when no sink is supplied.
+            long start = Stopwatch.GetTimestamp();
+            string key = ResolveVolumeKey(pathSelector(item));
+            diagnostics?.Invoke(key, Stopwatch.GetElapsedTime(start));
+
+            if (!volumeGroups.TryGetValue(key, out var group))
+                volumeGroups[key] = group = new List<T>();
+            group.Add(item);
+        }
 
         // 2. Launch each volume partition concurrently, each with its own bounded parallel loop
-        var partitionTasks = volumeGroups.Select(group => Parallel.ForEachAsync(
-            group,
+        var partitionTasks = volumeGroups.Select(kv => Parallel.ForEachAsync(
+            kv.Value,
             new ParallelOptions
             {
                 MaxDegreeOfParallelism = maxParallelismPerVolume,

@@ -5,6 +5,7 @@ using System.Text.Json;
 using WinTempCleaner.Core.Cleaning;
 using WinTempCleaner.Core.Safety;
 using WinTempCleaner.Models;
+using WinTempCleaner.Services.Providers.CacheResolvers;
 
 namespace WinTempCleaner.Services;
 
@@ -20,6 +21,7 @@ public static partial class CliRunner
         bool silent = HasFlag(args, "--silent", "-s");
         bool yesPrompt = HasFlag(args, "--yes", "-y");
         bool purgeAllVss = HasFlag(args, "--purge-all-restore-points");
+        bool dryRun = HasFlag(args, "--dry-run", "-d");
 
         if (!silent && !isJson)
         {
@@ -28,10 +30,16 @@ public static partial class CliRunner
             Console.ForegroundColor = ConsoleColor.Gray;
             Console.WriteLine($"  Autonomous full-system optimization: RAM flush, {CleanerService.GetDefaultTargets().Count} disk scopes, DISM & VSS.");
             Console.ResetColor();
+            if (dryRun)
+            {
+                Console.ForegroundColor = ConsoleColor.Yellow;
+                Console.WriteLine("  [DRY RUN — SIMULATION ONLY. No files, memory or system state will be changed.]");
+                Console.ResetColor();
+            }
             Console.WriteLine();
         }
 
-        if (!yesPrompt && !silent && !isJson)
+        if (!yesPrompt && !silent && !isJson && !dryRun)
         {
             Console.ForegroundColor = ConsoleColor.Yellow;
             Console.Write("  Execute autonomous deep clean now? [Y/n]: ");
@@ -62,19 +70,22 @@ public static partial class CliRunner
             logAction: (msg, lvl) => { },
             progress: progress,
             purgeAllRestorePoints: purgeAllVss,
+            dryRun: dryRun,
             ct: cts.Token).ConfigureAwait(false);
 
         if (!silent && !isJson)
         {
             Console.WriteLine("\n");
-            Console.ForegroundColor = ConsoleColor.Green;
+            Console.ForegroundColor = result.DryRun ? ConsoleColor.Yellow : ConsoleColor.Green;
             Console.WriteLine("  ╔══════════════════════════════════════════════════════════════════╗");
-            Console.WriteLine("  ║              ✓ 1-CLICK DEEP CLEAN COMPLETED                     ║");
+            Console.WriteLine(result.DryRun
+                ? "  ║        1-CLICK DEEP CLEAN — DRY RUN (NOTHING DELETED)          ║"
+                : "  ║              ✓ 1-CLICK DEEP CLEAN COMPLETED                     ║");
             Console.WriteLine("  ╚══════════════════════════════════════════════════════════════════╝");
             Console.ResetColor();
             Console.WriteLine();
-            Console.WriteLine($"  💾 Total Disk Junk Purged : {result.FormattedDiskFreed} ({result.FilesDeleted:N0} files)");
-            Console.WriteLine($"  🧠 RAM Memory Recovered   : {result.FormattedRamFreed}");
+            Console.WriteLine($"  💾 {(result.DryRun ? "Projected Disk Junk" : "Total Disk Junk Purged")} : {result.FormattedDiskFreed} ({result.FilesDeleted:N0} files)");
+            Console.WriteLine($"  🧠 {(result.DryRun ? "RAM Projection" : "RAM Memory Recovered")}   : {result.FormattedRamFreed}");
             Console.WriteLine($"  📁 Categories Processed   : {result.CategoriesProcessed} scopes");
             Console.WriteLine($"  ⏱️  Execution Duration    : {result.Duration.TotalSeconds:0.1}s");
             Console.WriteLine();
@@ -96,6 +107,7 @@ public static partial class CliRunner
             Console.WriteLine(JsonSerializer.Serialize(new
             {
                 timestamp = DateTime.UtcNow,
+                dryRun = result.DryRun,
                 diskFreedBytes = result.DiskFreedBytes,
                 formattedDiskFreed = result.FormattedDiskFreed,
                 ramFreedBytes = result.RamFreedBytes,
@@ -249,10 +261,23 @@ public static partial class CliRunner
             Console.ResetColor();
         }
 
+        // Zero detected orphans is only meaningful when the AppModel evidence was readable.
+        // Resolve the status CONCURRENTLY with the target scans: a skipped orphan scan must
+        // be reported, but its repository walk must not add to the wall-clock scan time.
+        var orphanStatusTask = Task.Run(() =>
+        {
+            _ = StoreAppOrphanResolver.Resolve(out var orphanDetectionStatus);
+            return orphanDetectionStatus;
+        });
+
         using var cts = new CancellationTokenSource();
         var cleanerService = new CleanerService();
-        var tasks = targets.Select(t => cleanerService.ScanFolderAsync(t, (msg, level) => { }, cts.Token, safeMode24Hours: safeMode)).ToList();
+        var tasks = targets.Select(t => cleanerService.ScanFolderAsync(
+            t, (msg, level) => { }, cts.Token,
+            safeMode24Hours: safeMode,
+            forceSystemAnalysis: true)).ToList();
         await Task.WhenAll(tasks);
+        var orphanDetectionStatus = await orphanStatusTask;
 
         // Sort by reclaimable size descending so largest appear at the top
         var sortedTargets = targets.OrderByDescending(t => t.SizeBytes).ToList();
@@ -268,6 +293,7 @@ public static partial class CliRunner
                 formattedTotal = TargetFolderInfo.FormatBytes(totalBytes),
                 totalFiles = totalFiles,
                 filterApplied = filter,
+                storeAppOrphanDetection = orphanDetectionStatus.ToString(),
                 categories = sortedTargets.Select(t => new
                 {
                     id = t.Id,
@@ -320,6 +346,13 @@ public static partial class CliRunner
             {
                 Console.ForegroundColor = ConsoleColor.Yellow;
                 Console.WriteLine("  🛡️ Safety Shield: OFF (All files included regardless of modification age)");
+                Console.ResetColor();
+            }
+
+            if (orphanDetectionStatus == StoreAppOrphanDetectionStatus.EvidenceUnavailable)
+            {
+                Console.ForegroundColor = ConsoleColor.Yellow;
+                Console.WriteLine("  ⚠️ " + StoreAppOrphanResolver.EvidenceUnavailableMessage);
                 Console.ResetColor();
             }
 

@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading.Tasks;
+using WinTempCleaner.Core.Diagnostics;
 using WinTempCleaner.Models;
 
 namespace WinTempCleaner.Services;
@@ -117,7 +118,11 @@ public static class ProcessOptimizerService
         "securityhealthservice", "securityhealthsystray", "mpdefendercoreprocess", "mpdefendercoreservice",
         "sense", "secure system", "vmmem", "vmmemwsl", "dasHost", "lsiso", "ngcsvc",
         "compattelrunner", "deviceassociationframeworkproviderhost", "tiworker", "trustedinstaller",
-        "wlanext", "wudfhost", "sedsvc", "mpsvc"
+        "wlanext", "wudfhost", "sedsvc", "mpsvc",
+
+        // Windhawk's tray app and injection service. Trimming or terminating either one
+        // makes its mods stop applying until the user re-enables them in Windhawk.
+        "windhawk", "windhawksvc"
     };
 
     // Known Friendly Names and Categories
@@ -406,6 +411,7 @@ public static class ProcessOptimizerService
                     if (IsProtectedProcess(p.ProcessName))
                     {
                         Trace.WriteLine($"[Deltempo] Refusing to terminate protected process: {p.ProcessName} (PID {pid})");
+                        LiveDiagnostics.Event("process", "refuse", new { name = p.ProcessName, pid, reason = "protected" });
                         continue;
                     }
 
@@ -414,6 +420,7 @@ public static class ProcessOptimizerService
                     if (exited)
                     {
                         anySuccess = true;
+                        LiveDiagnostics.Event("process", "terminated", new { name = p.ProcessName, pid });
                     }
                     else
                     {

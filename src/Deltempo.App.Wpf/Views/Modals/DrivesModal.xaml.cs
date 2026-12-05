@@ -219,7 +219,7 @@ public partial class DrivesModal : UserControl
         {
             var results = await DriveHealthService.RunBenchmarkForAllDrivesAsync(
                 options: null,
-                onDriveCompleted: result => Dispatcher.Invoke(() =>
+                onDriveCompleted: result => Dispatcher.BeginInvoke(() =>
                 {
                     _speedRows.Add(BuildSpeedRow(result));
                     StatusText.Text = $"Measured {_speedRows.Count} storage device{(_speedRows.Count == 1 ? string.Empty : "s")}...";
@@ -282,15 +282,20 @@ public partial class DrivesModal : UserControl
 
         detail += " " + drive.HealthScoreBasis;
 
+        string score = drive.HealthScore.HasValue
+            ? $"Health score {drive.HealthScore.Value}% (derived)"
+            : "Health score unavailable";
+        subtitle = string.IsNullOrWhiteSpace(subtitle) ? score : $"{subtitle}  ·  {score}";
+
         return new DriveRow(
             drive.DisplayName,
             subtitle,
             detail,
-            drive.HealthScore.HasValue ? $"{drive.HealthScore.Value}%" : "Unknown",
+            drive.HealthStatus,
             ResolveBrush(drive.HealthColor),
-            $"Temp {drive.FormattedTemperature}",
-            $"Wear {drive.FormattedWear}",
-            drive.FormattedFreeSpace);
+            $"Temperature: {drive.FormattedTemperature}",
+            $"Wear: {drive.FormattedWear}",
+            $"Free space: {drive.FormattedFreeSpace}");
     }
 
     private static DriveSpeedRow BuildSpeedRow(DriveBenchmarkResult result)
@@ -300,7 +305,7 @@ public partial class DrivesModal : UserControl
             : result.MediaType;
 
         string detail = result.Success
-            ? $"Write-through, flushed to disk; read unbuffered (cache bypassed), best of {result.ReadPasses} pass{(result.ReadPasses == 1 ? string.Empty : "es")}; the file is deleted afterwards."
+            ? $"Measured with a temporary {result.FormattedTestSize} file ({result.ReadPasses} read pass{(result.ReadPasses == 1 ? string.Empty : "es")}). The file is deleted afterwards."
             : result.ErrorMessage ?? "This device could not be tested.";
 
         return new DriveSpeedRow(

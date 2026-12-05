@@ -50,7 +50,8 @@ public static class RootLeftoverPurgeService
     public static async Task<PurgeResult> PurgeLeftoversAsync(
         IEnumerable<LeftoverItem> items,
         InstalledAppItem? app = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        Action<string>? onProgress = null)
     {
         var sw = Stopwatch.StartNew();
         var result = new PurgeResult();
@@ -63,6 +64,7 @@ public static class RootLeftoverPurgeService
             {
                 if (ct.IsCancellationRequested) break;
 
+                onProgress?.Invoke($"{item.TypeBadge}: {item.PathOrKey}");
                 try
                 {
                     if (IsOutsideAppOwnership(item, app))
@@ -178,6 +180,40 @@ public static class RootLeftoverPurgeService
         return item.Type == LeftoverType.Directory
             ? !InstallLocationOwnership.IsDirectoryOwnedByApp(app, target)
             : !InstallLocationOwnership.IsFileOwnedByApp(app, target, install);
+    }
+
+    /// <summary>
+    /// Preflight version of the safety gates used during the actual purge. Returns the reason
+    /// an item must be skipped, or null when it can be removed. Adding a refusal here is safe;
+    /// removing one is not - the purge path keeps its own checks.
+    /// </summary>
+    public static string? GetBlockReason(LeftoverItem item, InstalledAppItem? app)
+    {
+        if (item == null || string.IsNullOrWhiteSpace(item.PathOrKey))
+            return "The item has no path or registry key.";
+
+        if (IsOutsideAppOwnership(item, app))
+            return "It sits in a shared install location and is not provably owned by this app.";
+
+        if (item.Type == LeftoverType.Directory)
+        {
+            if (!InstalledAppService.IsSafeToDeleteResidual(item.PathOrKey))
+                return "Windows marks this folder as protected application state.";
+            if (ProtectionPolicy.TryGetProtectedDescendant(item.PathOrKey, out string protectedSubtree))
+                return $"It contains protected application data ('{protectedSubtree}').";
+            if (Directory.Exists(item.PathOrKey) && FindNestedReparsePoints(item.PathOrKey).Count > 0)
+                return "It contains a junction or symlink, so a recursive delete would leave its own tree.";
+        }
+
+        if (item.Type is LeftoverType.File or LeftoverType.Shortcut)
+        {
+            if (ProtectionPolicy.IsProtected(item.PathOrKey, out string policyReason))
+                return policyReason;
+            if (!InstalledAppService.IsSafeToDeleteResidual(item.PathOrKey))
+                return "Windows marks this item as protected application state.";
+        }
+
+        return null;
     }
 
     /// <summary>
@@ -669,7 +705,7 @@ public static class RootLeftoverPurgeService
         catch { }
     }
 
-    private static (RegistryKey, string) ParseRegistryHive(string fullPath)
+    internal static (RegistryKey, string) ParseRegistryHive(string fullPath)
     {
         if (string.IsNullOrWhiteSpace(fullPath)) return (null!, string.Empty);
 

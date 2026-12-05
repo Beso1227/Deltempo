@@ -17,6 +17,8 @@ public enum AiFailureKind
     ModelUnavailable,
     /// <summary>Provider rate limit. Retry later; not the user's fault.</summary>
     RateLimited,
+    /// <summary>A free-tier daily/monthly quota is exhausted. Retrying will not help.</summary>
+    FreeTierLimit,
     /// <summary>The account has no credit, or its plan does not cover the request.</summary>
     PaymentRequired,
     /// <summary>Local provider (Ollama) not running or unreachable.</summary>
@@ -46,6 +48,9 @@ public sealed class AiProviderException : Exception
     /// <summary>True when retrying the identical request could plausibly succeed.</summary>
     public bool IsTransient => Kind is AiFailureKind.RateLimited or AiFailureKind.Timeout or AiFailureKind.ProviderUnreachable;
 
+    /// <summary>True when the key is valid but the account cannot currently pay for a call.</summary>
+    public bool IsAccountQuota => Kind is AiFailureKind.PaymentRequired or AiFailureKind.FreeTierLimit;
+
     /// <summary>Actionable, user-facing explanation.</summary>
     public string UserMessage => Kind switch
     {
@@ -54,7 +59,9 @@ public sealed class AiProviderException : Exception
         AiFailureKind.ModelUnavailable =>
             "The provider does not recognise that model name. Pick a current model in Settings - this one has most likely been retired upstream.",
         AiFailureKind.RateLimited =>
-            "The provider is rate limiting this key. Wait a moment and try again.",
+            $"The provider is rate limiting this key. {Message} Wait a moment and try again.",
+        AiFailureKind.FreeTierLimit =>
+            $"This key has used its free-model allowance. {Message} Add credit, choose a paid model, or wait for the daily reset. Retrying the same free model today will keep failing.",
         AiFailureKind.PaymentRequired =>
             "The provider says this account has no credit, or its plan does not cover that model. " +
             "Pick a model marked FREE in the model list, top up the account, or choose another provider.",
@@ -382,6 +389,75 @@ public static class AiProviderClient
         "anthropic" => "https://api.anthropic.com/v1/models?limit=1000",
         _ => "https://api.openai.com/v1/models",
     };
+
+    /// <summary>
+    /// Verifies an OpenRouter key through the account endpoint instead of spending a chat
+    /// completion. A new key can be perfectly valid yet out of free-model quota; a 429 from
+    /// a completion would say only "rate limited" and point the user at the wrong fix.
+    /// </summary>
+    public static async Task<(bool Success, string Message, long? Limit, long? Usage)> VerifyOpenRouterKeyAsync(
+        string apiKey,
+        CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(apiKey))
+            return (false, "An API key is required for OpenRouter.", null, null);
+
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct, timeout.Token);
+
+        try
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, "https://openrouter.ai/api/v1/key");
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiKey);
+            request.Headers.Add("HTTP-Referer", "https://github.com/Beso1227/Deltempo");
+            request.Headers.Add("X-Title", "Deltempo");
+
+            using var response = await HttpClient.SendAsync(request, linked.Token);
+            string body = await response.Content.ReadAsStringAsync(linked.Token);
+            if (!response.IsSuccessStatusCode)
+            {
+                var ex = ClassifyFailure(response.StatusCode, body, "OpenRouter");
+                return (false, ex.UserMessage, null, null);
+            }
+
+            string label = string.Empty;
+            long? limit = null;
+            long? usage = null;
+            try
+            {
+                using var doc = JsonDocument.Parse(body);
+                if (doc.RootElement.TryGetProperty("data", out var data) && data.ValueKind == JsonValueKind.Object)
+                {
+                    if (data.TryGetProperty("label", out var labelNode)) label = labelNode.GetString() ?? string.Empty;
+                    if (data.TryGetProperty("limit", out var limitNode) && limitNode.ValueKind == JsonValueKind.Number)
+                        limit = limitNode.GetInt64();
+                    if (data.TryGetProperty("usage", out var usageNode) && usageNode.ValueKind == JsonValueKind.Number)
+                        usage = usageNode.GetInt64();
+                }
+            }
+            catch (JsonException)
+            {
+                // A 200 with an unfamiliar shape still proves the key was accepted.
+            }
+
+            string detail = string.IsNullOrEmpty(label) ? "Key accepted." : $"Key '{label}' accepted.";
+            if (limit.HasValue)
+            {
+                detail += usage.HasValue
+                    ? $" Credit usage {usage.Value} of {limit.Value}."
+                    : $" Credit limit {limit.Value}.";
+            }
+            return (true, detail, limit, usage);
+        }
+        catch (OperationCanceledException)
+        {
+            return (false, "OpenRouter did not answer the key check in time.", null, null);
+        }
+        catch (HttpRequestException ex)
+        {
+            return (false, $"Could not reach OpenRouter: {ex.Message}", null, null);
+        }
+    }
 
     /// <summary>
     /// Lists the models the supplied key can actually use, straight from the provider.
@@ -904,19 +980,37 @@ public static class AiProviderClient
         }
     }
 
-    private static AiProviderException ClassifyFailure(HttpStatusCode status, string body, string provider)
+    internal static AiProviderException ClassifyFailure(HttpStatusCode status, string body, string provider)
     {
         // 404 and 400-with-model-references are the "your model is retired" case, which is
         // the single most likely real-world failure now that defaults move out from under us.
         bool mentionsModel =
             body.Contains("model", StringComparison.OrdinalIgnoreCase) ||
             body.Contains("not found", StringComparison.OrdinalIgnoreCase);
+        bool mentionsCredit =
+            body.Contains("credit", StringComparison.OrdinalIgnoreCase) ||
+            body.Contains("quota", StringComparison.OrdinalIgnoreCase) ||
+            body.Contains("balance", StringComparison.OrdinalIgnoreCase);
+        bool mentionsFreeLimit =
+            body.Contains("free", StringComparison.OrdinalIgnoreCase) &&
+            (body.Contains("limit", StringComparison.OrdinalIgnoreCase) ||
+             body.Contains("per day", StringComparison.OrdinalIgnoreCase) ||
+             body.Contains("per month", StringComparison.OrdinalIgnoreCase) ||
+             body.Contains("exceeded", StringComparison.OrdinalIgnoreCase));
 
         AiFailureKind kind = status switch
         {
             HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden => AiFailureKind.Authentication,
             HttpStatusCode.PaymentRequired => AiFailureKind.PaymentRequired,
             HttpStatusCode.NotFound => AiFailureKind.ModelUnavailable,
+            // A 429 is not always "wait a moment": OpenRouter uses it for exhausted free
+            // allowances and for model restrictions, neither of which a retry can fix.
+            HttpStatusCode.TooManyRequests when mentionsCredit && !mentionsFreeLimit => AiFailureKind.PaymentRequired,
+            HttpStatusCode.TooManyRequests when mentionsFreeLimit => AiFailureKind.FreeTierLimit,
+            HttpStatusCode.TooManyRequests when mentionsModel &&
+                (body.Contains("not allowed", StringComparison.OrdinalIgnoreCase) ||
+                 body.Contains("not available", StringComparison.OrdinalIgnoreCase) ||
+                 body.Contains("restricted", StringComparison.OrdinalIgnoreCase)) => AiFailureKind.ModelUnavailable,
             HttpStatusCode.TooManyRequests => AiFailureKind.RateLimited,
             HttpStatusCode.BadRequest when mentionsModel => AiFailureKind.ModelUnavailable,
             HttpStatusCode.RequestTimeout => AiFailureKind.Timeout,

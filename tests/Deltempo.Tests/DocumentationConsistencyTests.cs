@@ -311,7 +311,7 @@ public class DocumentationConsistencyTests
     /// undercount rather than fail loudly.
     ///
     /// Benchmarks are excluded because the published number describes the
-    /// --filter "Category!=Benchmark" run, which is what CI executes.
+    /// --filter "Category!=Benchmark&Category!=FuzzDeep" run, which is what CI executes.
     /// </summary>
     [Fact]
     public void PublishedTestCount_MatchesTheRealSuiteSize()

@@ -11,6 +11,7 @@ using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using WinTempCleaner.Core.Diagnostics;
 using WinTempCleaner.Models;
 using WinTempCleaner.Services;
 using WinTempCleaner.ViewModels;
@@ -43,6 +44,8 @@ public partial class MainWindow
 
     private void AddLog(string message, LogLevel level = LogLevel.Info)
     {
+        LiveDiagnostics.Event("log", level.ToString().ToLowerInvariant(), new { message });
+
         var entry = new LogEntry
         {
             Timestamp = DateTime.Now,
@@ -77,6 +80,7 @@ public partial class MainWindow
     private void ThemeToggleBtn_Click(object sender, RoutedEventArgs e)
     {
         ThemeService.SetTheme(!ThemeService.IsDarkMode);
+        SettingsService.Update(s => s.ThemeMode = ThemeService.Mode);
         ThemeToggleIcon.Text = ThemeService.IsDarkMode ? "\uE708" : "\uE706";
         SoundService.PlayClickSound();
         AddLog($"Theme switched to {(ThemeService.IsDarkMode ? "Dark Obsidian" : "Nordic Frost Light")}", LogLevel.Info);
@@ -137,7 +141,6 @@ public partial class MainWindow
         ToolMemoryText.Text = LocalizationService.Get("NavMemory");
         ToolSystemRepairText.Text = LocalizationService.Get("NavRepair");
         ToolAppUninstallText.Text = LocalizationService.Get("NavApps");
-        AboutButtonText.Text = LocalizationService.Get("NavAbout");
 
         // 2. Hero Actions & Telemetry
         HeroHeaderLabel.Text = LocalizationService.Get("ReclaimableSpace");

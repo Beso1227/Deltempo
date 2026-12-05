@@ -63,7 +63,7 @@
                                                    Foreground="#10B981"/>
                                     </Border>
                                 </StackPanel>
-                                <TextBlock Text="Autonomous and surgical OS diagnostics: SFC, DISM Component Store, Filesystem, and Servicing Stacks"
+                                <TextBlock Text="Find and fix Windows problems — system files, components, disk, updates and network"
                                            FontSize="11.5"
                                            Foreground="{DynamicResource TextMediumBrush}"
                                            Margin="0,2,0,0"/>
@@ -185,7 +185,7 @@
                                                                Foreground="{DynamicResource ElectricCyanBrush}"/>
                                                 </Border>
                                             </StackPanel>
-                                            <TextBlock Text="Performs DISM ScanHealth verification, automatic RestoreHealth servicing if corrupted, SFC Scannow system file repairs, and online CHKDSK filesystem verification sequentially. • Est: 15-25 min total • Zero downtime"
+                                            <TextBlock Text="Checks and repairs Windows components, system files and the disk in one pass. Takes 15-25 minutes; your apps keep running."
                                                        FontSize="11"
                                                        Foreground="{DynamicResource TextMediumBrush}"
                                                        TextWrapping="Wrap"
@@ -426,8 +426,62 @@
                                 </Grid>
                             </Border>
 
+                            <!-- Smart Repair: only the repairs the assessment actually flagged. -->
+                            <Border x:Name="SmartRepairPreviewCard"
+                                    Visibility="Collapsed"
+                                    Background="{DynamicResource SurfaceSubCardBrush}"
+                                    BorderBrush="{DynamicResource ElectricCyanBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="10"
+                                    Padding="12,10"
+                                    Margin="0,0,0,12">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0">
+                                        <TextBlock Text="SMART REPAIR"
+                                                   FontSize="10"
+                                                   FontWeight="Bold"
+                                                   Foreground="{DynamicResource ElectricCyanBrush}"/>
+                                        <TextBlock x:Name="SmartRepairPreviewText"
+                                                   FontSize="10.5"
+                                                   Foreground="{DynamicResource TextHighBrush}"
+                                                   TextWrapping="Wrap"
+                                                   Margin="0,4,0,0"/>
+                                    </StackPanel>
+                                    <Button x:Name="RunSmartRepairPlanBtn"
+                                            Grid.Column="1"
+                                            Content="Run selected repairs"
+                                            Style="{DynamicResource PillButton}"
+                                            FocusVisualStyle="{DynamicResource AccessibleFocusVisualStyle}"
+                                            Padding="12,5"
+                                            FontSize="10.5"
+                                            Margin="8,0,0,0"
+                                            VerticalAlignment="Center"
+                                            ToolTip="Runs only the repairs listed above. Network and update resets are never included."
+                                            AutomationProperties.Name="Run the selected smart repairs"
+                                            Click="RunSmartRepairPlan_Click"/>
+                                </Grid>
+                            </Border>
+
+                            <Border x:Name="RebootPendingBanner"
+                                    Visibility="Collapsed"
+                                    Background="{DynamicResource WarningSurfaceBrush}"
+                                    BorderBrush="{DynamicResource AmberWarningBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="8"
+                                    Padding="10,7"
+                                    Margin="0,0,0,12">
+                                <TextBlock Text="A restart is needed to finish the repair. Save your work and restart when convenient."
+                                           FontSize="10.5"
+                                           Foreground="{DynamicResource AmberWarningBrush}"
+                                           TextWrapping="Wrap"/>
+                            </Border>
+
                             <!-- Section Header: Surgical Tools -->
-                            <TextBlock Text="SURGICAL INTEGRITY &amp; SERVICING TOOLS"
+                            <TextBlock Text="REPAIRS &amp; TOOLS"
                                        FontSize="10"
                                        FontWeight="Bold"
                                        Foreground="{DynamicResource TextMutedBrush}"
@@ -474,7 +528,7 @@
                                                     Padding="5,1"
                                                     Margin="8,0,0,0"
                                                     VerticalAlignment="Center">
-                                                <TextBlock Text="OPEN SOURCE"
+                                                <TextBlock Text="ADVANCED"
                                                            FontSize="10"
                                                            FontWeight="Bold"
                                                            Foreground="{DynamicResource ElectricCyanBrush}"/>
@@ -531,11 +585,11 @@
                                                        VerticalAlignment="Center"/>
                                         </Border>
                                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,8,0">
-                                            <TextBlock Text="System File Checker"
+                                            <TextBlock Text="Check system files"
                                                        FontSize="12"
                                                        FontWeight="SemiBold"
                                                        Foreground="{DynamicResource TextHighBrush}"/>
-                                            <TextBlock Text="Scans and replaces corrupt protected Windows binaries (sfc /scannow)."
+                                            <TextBlock Text="Finds and replaces damaged Windows files. Your files and apps are untouched."
                                                        FontSize="10"
                                                        Foreground="{DynamicResource TextMediumBrush}"
                                                        TextWrapping="Wrap"
@@ -547,7 +601,8 @@
                                         </StackPanel>
                                         <Button Grid.Column="2"
                                                 x:Name="ToolSfcBtn"
-                                                Content="Run SFC"
+                                                Content="Check files"
+                                                ToolTip="Scans protected Windows files and replaces damaged ones. No restart needed."
                                                 Style="{DynamicResource PillButton}"
                                                 FocusVisualStyle="{DynamicResource AccessibleFocusVisualStyle}"
                                                 Padding="12,5"
@@ -587,11 +642,11 @@
                                                        VerticalAlignment="Center"/>
                                         </Border>
                                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,8,0">
-                                            <TextBlock Text="DISM Component Repair"
+                                            <TextBlock Text="Repair Windows components"
                                                        FontSize="12"
                                                        FontWeight="SemiBold"
                                                        Foreground="{DynamicResource TextHighBrush}"/>
-                                            <TextBlock Text="Repairs corrupted component store against online servicing manifests."
+                                            <TextBlock Text="Fixes corrupted Windows update components using Microsoft's repair data."
                                                        FontSize="10"
                                                        Foreground="{DynamicResource TextMediumBrush}"
                                                        TextWrapping="Wrap"
@@ -603,7 +658,8 @@
                                         </StackPanel>
                                         <Button Grid.Column="2"
                                                 x:Name="ToolDismRestoreBtn"
-                                                Content="Run DISM"
+                                                Content="Repair"
+                                                ToolTip="Repairs Windows component store corruption. Takes 10-15 minutes."
                                                 Style="{DynamicResource PillButton}"
                                                 FocusVisualStyle="{DynamicResource AccessibleFocusVisualStyle}"
                                                 Padding="12,5"
@@ -643,11 +699,11 @@
                                                        VerticalAlignment="Center"/>
                                         </Border>
                                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,8,0">
-                                            <TextBlock Text="Component Store Scavenger"
+                                            <TextBlock Text="Clean old update files"
                                                        FontSize="12"
                                                        FontWeight="SemiBold"
                                                        Foreground="{DynamicResource TextHighBrush}"/>
-                                            <TextBlock Text="Purges superseded package baselines in WinSxS to recover gigabytes."
+                                            <TextBlock Text="Removes superseded Windows update copies to free several GB."
                                                        FontSize="10"
                                                        Foreground="{DynamicResource TextMediumBrush}"
                                                        TextWrapping="Wrap"
@@ -659,7 +715,8 @@
                                         </StackPanel>
                                         <Button Grid.Column="2"
                                                 x:Name="ToolWinSxSBtn"
-                                                Content="Clean WinSxS"
+                                                Content="Clean files"
+                                                ToolTip="Removes superseded Windows update copies. Frees space; cannot be undone."
                                                 Style="{DynamicResource PillButton}"
                                                 FocusVisualStyle="{DynamicResource AccessibleFocusVisualStyle}"
                                                 Padding="12,5"
@@ -699,11 +756,11 @@
                                                        VerticalAlignment="Center"/>
                                         </Border>
                                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,8,0">
-                                            <TextBlock Text="Filesystem Integrity"
+                                            <TextBlock Text="Check disk for errors"
                                                        FontSize="12"
                                                        FontWeight="SemiBold"
                                                        Foreground="{DynamicResource TextHighBrush}"/>
-                                            <TextBlock Text="Online verification of NTFS/ReFS master file table and descriptors on C:."
+                                            <TextBlock Text="Checks drive C: for filesystem errors without restarting."
                                                        FontSize="10"
                                                        Foreground="{DynamicResource TextMediumBrush}"
                                                        TextWrapping="Wrap"
@@ -715,7 +772,8 @@
                                         </StackPanel>
                                         <Button Grid.Column="2"
                                                 x:Name="ToolChkdskBtn"
-                                                Content="Scan Drive C:"
+                                                Content="Check disk"
+                                                ToolTip="Checks drive C: for filesystem errors. Runs without restarting."
                                                 Style="{DynamicResource PillButton}"
                                                 FocusVisualStyle="{DynamicResource AccessibleFocusVisualStyle}"
                                                 Padding="12,5"
@@ -755,11 +813,11 @@
                                                        VerticalAlignment="Center"/>
                                         </Border>
                                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,8,0">
-                                            <TextBlock Text="Windows Update Servicing"
+                                            <TextBlock Text="Fix Windows Update"
                                                        FontSize="12"
                                                        FontWeight="SemiBold"
                                                        Foreground="{DynamicResource TextHighBrush}"/>
-                                            <TextBlock Text="Stops wuauserv/bits, purges SoftwareDistribution cache, and restarts."
+                                            <TextBlock Text="Clears stuck update downloads and restarts the update service."
                                                        FontSize="10"
                                                        Foreground="{DynamicResource TextMediumBrush}"
                                                        TextWrapping="Wrap"
@@ -771,7 +829,8 @@
                                         </StackPanel>
                                         <Button Grid.Column="2"
                                                 x:Name="ToolUpdateResetBtn"
-                                                Content="Reset Updates"
+                                                Content="Fix updates"
+                                                ToolTip="Clears stuck Windows Update downloads and restarts the update service."
                                                 Style="{DynamicResource PillButton}"
                                                 FocusVisualStyle="{DynamicResource AccessibleFocusVisualStyle}"
                                                 Padding="12,5"
@@ -811,11 +870,11 @@
                                                        VerticalAlignment="Center"/>
                                         </Border>
                                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,8,0">
-                                            <TextBlock Text="Network &amp; Winsock Stack"
+                                            <TextBlock Text="Reset network"
                                                        FontSize="12"
                                                        FontWeight="SemiBold"
                                                        Foreground="{DynamicResource TextHighBrush}"/>
-                                            <TextBlock Text="Flushes DNS resolver cache, resets Winsock catalog, and resets IP stack."
+                                            <TextBlock Text="Clears saved network settings and DNS cache. Wi-Fi or VPN may need reconnecting."
                                                        FontSize="10"
                                                        Foreground="{DynamicResource TextMediumBrush}"
                                                        TextWrapping="Wrap"
@@ -827,7 +886,8 @@
                                         </StackPanel>
                                         <Button Grid.Column="2"
                                                 x:Name="ToolNetworkResetBtn"
-                                                Content="Reset Network"
+                                                Content="Reset network"
+                                                ToolTip="Clears network settings and DNS cache. You may need to reconnect to Wi-Fi or VPN."
                                                 Style="{DynamicResource PillButton}"
                                                 FocusVisualStyle="{DynamicResource AccessibleFocusVisualStyle}"
                                                 Padding="12,5"
@@ -1027,16 +1087,25 @@
 
                     <!-- 3: Footer Actions -->
                     <Grid Grid.Row="3">
-                        <Button x:Name="CancelSystemRepairBtn"
-                                Content="Cancel Operation"
-                                Style="{DynamicResource PillButton}"
-                                FocusVisualStyle="{DynamicResource AccessibleFocusVisualStyle}"
-                                HorizontalAlignment="Left"
-                                VerticalAlignment="Center"
-                                Padding="14,6"
-                                FontSize="11"
-                                IsEnabled="False"
-                                Click="CancelSystemRepair_Click"/>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center">
+                            <Button x:Name="CancelSystemRepairBtn"
+                                    Content="Cancel Operation"
+                                    Style="{DynamicResource PillButton}"
+                                    FocusVisualStyle="{DynamicResource AccessibleFocusVisualStyle}"
+                                    Padding="14,6"
+                                    FontSize="11"
+                                    IsEnabled="False"
+                                    Click="CancelSystemRepair_Click"/>
+                            <CheckBox x:Name="CreateRestorePointBeforeRepairCheckBox"
+                                      Content="Create a restore point first"
+                                      IsChecked="True"
+                                      FontSize="10.5"
+                                      Foreground="{DynamicResource TextMediumBrush}"
+                                      VerticalAlignment="Center"
+                                      Margin="14,0,0,0"
+                                      ToolTip="Recommended before repairs that cannot be undone. If creation fails, the repair is skipped."
+                                      AutomationProperties.Name="Create a restore point before risky repairs"/>
+                        </StackPanel>
 
                         <Button Content="Close"
                                 Style="{DynamicResource PillButton}"

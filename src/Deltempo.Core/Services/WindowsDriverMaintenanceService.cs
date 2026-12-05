@@ -7,6 +7,7 @@ using System.Security.Cryptography;
 using System.Threading;
 using System.Threading.Tasks;
 using WinTempCleaner.Core.Abstractions;
+using WinTempCleaner.Core.Safety;
 using WinTempCleaner.Models;
 
 namespace WinTempCleaner.Services;
@@ -526,43 +527,45 @@ public static class WindowsDriverMaintenanceService
                 // Measure exact DriverStore disk space reclaimed
                 long finalRepoBytes = GetDriverStoreFileRepositorySize();
                 long actualRepoFreedBytes = Math.Max(0, initialRepoBytes - finalRepoBytes);
-                long effectiveFreedBytes = actualRepoFreedBytes + stagingFreed;
-                if (effectiveFreedBytes == 0 && purgedCount > 0)
-                {
-                    // The deletion succeeded but Windows kept the payload referenced by a
-                    // pending reboot; report the package's measured size rather than 0.
-                    effectiveFreedBytes = estimatedPurgedBytes;
-                }
+                long measuredFreedBytes = actualRepoFreedBytes + stagingFreed;
+                bool pendingReboot = measuredFreedBytes == 0 && purgedCount > 0;
+                // A package removed by pnputil whose payload Windows still holds for a
+                // pending reboot is NOT reclaimed yet. Reporting its estimated size as
+                // freed made the cleaner look stronger than it actually was.
+                long reportedFreedBytes = pendingReboot ? 0 : measuredFreedBytes;
 
                 var remaining = ScanInternal(ct);
                 int remainingCount = remaining.SupersededPackages.Count;
 
                 if (purgedCount > 0)
                 {
+                    string detail = pendingReboot
+                        ? $"{purgedCount} packages removed; about {TargetFolderInfo.FormatBytes(estimatedPurgedBytes)} is released after the next reboot"
+                        : $"{purgedCount} obsolete driver packages purged";
                     logAction?.Invoke(
-                        $"Deltempo Driver Maintenance completed: {TargetFolderInfo.FormatBytes(effectiveFreedBytes)} reclaimed " +
-                        $"({purgedCount} obsolete driver packages purged, {remainingCount} still pending).",
+                        $"Deltempo Driver Maintenance completed: {TargetFolderInfo.FormatBytes(reportedFreedBytes)} reclaimed " +
+                        $"({detail}, {remainingCount} still pending).",
                         LogLevel.Success);
                     return new DriverMaintenanceResult(
                         true,
-                        effectiveFreedBytes,
+                        reportedFreedBytes,
                         purgedCount,
-                        $"Purged {purgedCount} obsolete driver packages ({TargetFolderInfo.FormatBytes(effectiveFreedBytes)} reclaimed)." +
+                        $"Purged {purgedCount} obsolete driver packages ({TargetFolderInfo.FormatBytes(reportedFreedBytes)} reclaimed)." +
                         (remainingCount > 0 ? $" {remainingCount} package(s) need a reboot or are still in use." : string.Empty));
                 }
 
                 logAction?.Invoke(
-                    effectiveFreedBytes > 0
-                        ? $"Deltempo Driver Maintenance completed: {TargetFolderInfo.FormatBytes(effectiveFreedBytes)} of staging cache reclaimed. No obsolete driver packages to remove."
+                    reportedFreedBytes > 0
+                        ? $"Deltempo Driver Maintenance completed: {TargetFolderInfo.FormatBytes(reportedFreedBytes)} of staging cache reclaimed. No obsolete driver packages to remove."
                         : "Deltempo Driver Maintenance completed: All installed drivers are active or still required by a device.",
                     LogLevel.Info);
 
                 return new DriverMaintenanceResult(
                     true,
-                    effectiveFreedBytes,
+                    reportedFreedBytes,
                     0,
-                    effectiveFreedBytes > 0
-                        ? $"Reclaimed {TargetFolderInfo.FormatBytes(effectiveFreedBytes)} of driver staging cache."
+                    reportedFreedBytes > 0
+                        ? $"Reclaimed {TargetFolderInfo.FormatBytes(reportedFreedBytes)} of driver staging cache."
                         : "Driver store is already clean. All packages are active or required.");
             }
             catch (OperationCanceledException)
@@ -600,10 +603,35 @@ public static class WindowsDriverMaintenanceService
             if (ct.IsCancellationRequested) break;
             if (!Directory.Exists(dir)) continue;
 
+            // The same invariant that guards root-leftover purges applies here: a recursive
+            // delete removes a whole subtree in one syscall, so the per-file policy check
+            // never runs for its descendants. Fail closed instead of sweeping them away.
+            if (PathSecurity.IsReparsePointOrLink(dir))
+            {
+                logAction?.Invoke($"Safety shield kept '{dir}': it is a junction or symbolic link.", LogLevel.Warning);
+                continue;
+            }
+
+            if (ProtectionPolicy.TryGetProtectedDescendant(dir, out string protectedSubtree))
+            {
+                logAction?.Invoke($"Safety shield kept '{dir}': it contains protected application data ('{protectedSubtree}').", LogLevel.Warning);
+                continue;
+            }
+
             try
             {
                 var dirInfo = new DirectoryInfo(dir);
-                foreach (var file in dirInfo.EnumerateFiles("*", SearchOption.AllDirectories))
+
+                // Never descend through links: a junction planted in a driver staging folder
+                // would otherwise make this sweep delete the target tree.
+                var options = new EnumerationOptions
+                {
+                    IgnoreInaccessible = true,
+                    RecurseSubdirectories = true,
+                    AttributesToSkip = FileAttributes.ReparsePoint
+                };
+
+                foreach (var file in dirInfo.EnumerateFiles("*", options))
                 {
                     if (ct.IsCancellationRequested) break;
                     try
@@ -613,17 +641,29 @@ public static class WindowsDriverMaintenanceService
                         file.Delete();
                         freedBytes += len;
                     }
-                    catch { }
+                    catch (Exception ex)
+                    {
+                        Trace.WriteLine($"[Deltempo] Driver staging file skipped '{file.FullName}': {ex.Message}");
+                    }
                 }
 
                 foreach (var subDir in dirInfo.EnumerateDirectories("*", SearchOption.TopDirectoryOnly))
                 {
                     if (ct.IsCancellationRequested) break;
+                    if (PathSecurity.IsReparsePointOrLink(subDir.FullName))
+                    {
+                        logAction?.Invoke($"Safety shield kept '{subDir.FullName}': junction or symbolic link.", LogLevel.Warning);
+                        continue;
+                    }
+
                     try
                     {
                         subDir.Delete(true);
                     }
-                    catch { }
+                    catch (Exception ex)
+                    {
+                        Trace.WriteLine($"[Deltempo] Driver staging directory skipped '{subDir.FullName}': {ex.Message}");
+                    }
                 }
             }
             catch (Exception ex)

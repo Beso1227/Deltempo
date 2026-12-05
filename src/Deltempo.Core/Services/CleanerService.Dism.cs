@@ -24,12 +24,26 @@ public partial class CleanerService
     /// goes through SystemProcessRunner, which drains both streams concurrently and
     /// enforces the timeout for real.
     /// </remarks>
-    public static async Task<(bool Success, long ReclaimedBytes, string Message)> RunDismComponentCleanupAsync(
+    public static Task<(bool Success, long ReclaimedBytes, string Message)> RunDismComponentCleanupAsync(
         Action<string, LogLevel>? logAction = null,
         CancellationToken ct = default,
         bool resetBase = false)
+        => RunDismComponentCleanupCoreAsync(logAction, ct, resetBase, null, null, null);
+
+    /// <summary>
+    /// The seams exist so the number of servicing invocations can be pinned by tests:
+    /// /AnalyzeComponentStore and /StartComponentCleanup are both long-running, and the
+    /// cleanup path used to pay for three of them in a row.
+    /// </summary>
+    internal static async Task<(bool Success, long ReclaimedBytes, string Message)> RunDismComponentCleanupCoreAsync(
+        Action<string, LogLevel>? logAction,
+        CancellationToken ct,
+        bool resetBase,
+        Func<CancellationToken, Task<ComponentStoreAnalysis?>>? analyzer,
+        Func<string, string, TimeSpan, CancellationToken, Task<ProcessExecutionResult>>? runner,
+        Func<bool>? isAdmin)
     {
-        if (!ElevationService.IsRunAsAdmin())
+        if (!(isAdmin?.Invoke() ?? ElevationService.IsRunAsAdmin()))
         {
             return (false, 0, "Administrator privileges required to run Component Store cleanup.");
         }
@@ -47,7 +61,7 @@ public partial class CleanerService
 
             // Analysis is advisory: if DISM cannot report the store size the cleanup still
             // proceeds, and the reclaimed figure is reported as zero rather than invented.
-            var before = await DismComponentStoreAnalyzer.AnalyzeAsync(ct).ConfigureAwait(false);
+            var before = await (analyzer ?? (c => DismComponentStoreAnalyzer.AnalyzeAsync(c)))(ct).ConfigureAwait(false);
 
             string arguments = resetBase
                 ? "/English /Online /Cleanup-Image /StartComponentCleanup /ResetBase /NoRestart"
@@ -55,11 +69,9 @@ public partial class CleanerService
 
             // Servicing a large component store legitimately takes tens of minutes; the
             // bound exists so a wedged servicing stack cannot hang the app forever.
-            var result = await SystemProcessRunner.Instance.RunAsync(
-                dismPath,
-                arguments,
-                TimeSpan.FromMinutes(60),
-                ct).ConfigureAwait(false);
+            var run = runner ?? ((file, args, timeout, token) =>
+                SystemProcessRunner.Instance.RunAsync(file, args, timeout, token));
+            var result = await run(dismPath, arguments, TimeSpan.FromMinutes(60), ct).ConfigureAwait(false);
 
             // 3010 is ERROR_SUCCESS_REBOOT_REQUIRED: cleanup completed, reboot to finish.
             if (result.TimedOut || (result.ExitCode != 0 && result.ExitCode != 3010))
@@ -72,19 +84,12 @@ public partial class CleanerService
                 return (false, 0, result.TimedOut ? "DISM timed out." : $"DISM exit code: {result.ExitCode}");
             }
 
-            var after = await DismComponentStoreAnalyzer.AnalyzeAsync(ct).ConfigureAwait(false);
-
-            long reclaimed = 0;
-            if (before != null && after != null)
-            {
-                reclaimed = Math.Max(0, before.ActualSizeBytes - after.ActualSizeBytes);
-            }
-            else if (before != null)
-            {
-                // Analysis after the run is unavailable; report the pre-run estimate
-                // instead of claiming the cleanup freed nothing.
-                reclaimed = before.EstimatedReclaimableBytes;
-            }
+            // A second /AnalyzeComponentStore is another multi-minute servicing run, and
+            // after /ResetBase the real measurement is only valid after a reboot anyway.
+            // Report the pre-clean estimate (the figure Disk Cleanup shows) and drop the
+            // cached snapshot so the next scan measures the new store.
+            long reclaimed = before?.EstimatedReclaimableBytes ?? 0;
+            DismComponentStoreAnalyzer.InvalidateCache();
 
             if (result.ExitCode == 3010)
             {

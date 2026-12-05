@@ -9,7 +9,7 @@ Pinned build governance — single source of truth, do not override per-project:
 | .NET SDK | `10.0.401` (`rollForward: latestFeature`, `allowPrerelease: false`) | `global.json` |
 | Central Package Management | `ManagePackageVersionsCentrally=true` | `Directory.Packages.props` |
 | Nullable / Warnings-as-errors / Deterministic | `true` / `true` / `true` | `Directory.Build.props` |
-| Version | `3.3.0` | `Directory.Build.props` |
+| Version | `4.0.0` | `Directory.Build.props` |
 
 ### Recorded baseline (before Phase 1 hot-path work)
 
@@ -18,13 +18,13 @@ Captured on SDK `10.0.401`, Windows, `-c Release`:
 ```powershell
 dotnet build deltempo.sln -c Release          # 0 Warning(s), 0 Error(s)
 # MTP: the .NET 10 SDK cannot drive xunit.v3 via `dotnet test`; invoke the test exe.
-./tests/Deltempo.Tests/bin/Release/net10.0-windows/Deltempo.Tests.exe --filter "Category!=Benchmark"
+./tests/Deltempo.Tests/bin/Release/net10.0-windows/Deltempo.Tests.exe --filter "Category!=Benchmark&Category!=FuzzDeep"
 ```
 
 | Metric | Baseline |
 | --- | --- |
 | Build warnings / errors | **0 / 0** |
-| Test suite (`Category!=Benchmark`) | **894 passed, 0 failed, 0 skipped** |
+| Test suite (`Category!=Benchmark&Category!=FuzzDeep`) | **894 passed, 0 failed, 0 skipped** |
 | Test duration | ~25 s |
 | Scan throughput (GB/s) | see §2 — re-measure with `scripts/benchmark.ps1` |
 | Clean throughput (items/s) | ~4,000 - 8,500 files/s (NVMe) — §2.1 |
@@ -32,7 +32,7 @@ dotnet build deltempo.sln -c Release          # 0 Warning(s), 0 Error(s)
 | Single-file publish size | re-measure via `scripts/build_release_exe.ps1` |
 
 **Regression discipline:** any Phase 1+ change that moves these numbers >10% in the wrong
-direction is a regression. Benchmarks are excluded from CI (`Category!=Benchmark`) and must be
+direction is a regression. Benchmarks are excluded from CI (`Category!=Benchmark&Category!=FuzzDeep`) and must be
 run explicitly:
 
 ```powershell

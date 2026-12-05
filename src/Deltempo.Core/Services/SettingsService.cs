@@ -3,8 +3,24 @@ using System.IO;
 using System.Linq;
 using System.Text.Json;
 using System.Threading;
+using WinTempCleaner.Core.Diagnostics;
 
 namespace WinTempCleaner.Services;
+
+public enum AppThemeMode
+{
+    Dark,
+    Light,
+    System
+}
+
+public enum AiCacheRetentionMode
+{
+    Never,
+    Days7,
+    Days30,
+    Days90
+}
 
 public class AppSettings
 {
@@ -13,9 +29,19 @@ public class AppSettings
     public int AutoCleanIntervalHours { get; set; } = 12;
     public bool AutoCleanNotify { get; set; } = true;
     public bool IsDarkMode { get; set; } = true;
+
+    /// <summary>Dark, Light, or follow the Windows app-mode setting.</summary>
+    public AppThemeMode ThemeMode { get; set; } = AppThemeMode.Dark;
     public bool SoundEnabled { get; set; } = true;
     public bool CheckUpdatesOnStartup { get; set; } = true;
     public string Language { get; set; } = "en";
+
+    /// <summary>
+    /// Local-only diagnostic log. On by default so a bug can be diagnosed without a
+    /// reproduction dance; turning it off stops new events, it does not erase old ones.
+    /// Nothing is ever uploaded.
+    /// </summary>
+    public bool DiagnosticLoggingEnabled { get; set; } = true;
     public bool SendToRecycleBin { get; set; } = false;
     public bool LowDiskAlertEnabled { get; set; } = true;
     public int LowDiskAlertThresholdGb { get; set; } = 10;
@@ -42,6 +68,13 @@ public class AppSettings
 
     // ─── AI & Online File Intelligence ──────────────────────────────────
     public bool EnableOnlineAiSafety { get; set; } = false;
+
+    /// <summary>
+    /// Automatically drop stored AI file reports older than this. 30 days is the default:
+    /// older verdicts describe a file that has usually changed, while shorter windows waste
+    /// paid/restricted API calls and longer windows keep stale safety answers.
+    /// </summary>
+    public AiCacheRetentionMode AiCacheRetention { get; set; } = AiCacheRetentionMode.Days30;
     public string AiProvider { get; set; } = "BuiltIn"; // Provider ids come from AiModelCatalog.GetProviderOptions().
 
     /// <summary>
@@ -152,6 +185,11 @@ public static class SettingsService
             {
                 Normalize(loaded);
 
+                // Upgrade the old IsDarkMode boolean: a false value meant Light.
+                // A missing ThemeMode deserializes as Dark (the enum default).
+                if (loaded.ThemeMode == AppThemeMode.Dark && !loaded.IsDarkMode)
+                    loaded.ThemeMode = AppThemeMode.Light;
+
                 // Secrets are DPAPI-protected on disk and plaintext only in memory.
                 string rawKey = loaded.AiApiKey;
                 bool legacyPlaintextKey = !string.IsNullOrEmpty(rawKey) &&
@@ -182,6 +220,10 @@ public static class SettingsService
         {
             Normalize(_current);
 
+            // Keep the legacy boolean in step with the three-way theme choice so older
+            // builds and the CLI still see the effective value.
+            _current.IsDarkMode = ThemeService.IsDarkForMode(_current.ThemeMode);
+
             // Keep the legacy single field pointing at the selected provider's key so an
             // older build opening this file still finds a usable credential, and so the
             // field can never hold one provider's secret while another is selected.
@@ -198,6 +240,15 @@ public static class SettingsService
 
             string json = JsonSerializer.Serialize(persisted, new JsonSerializerOptions { WriteIndented = true });
             SettingsFileStore.SaveAtomic(SettingsFile, json);
+
+            // Non-secret settings identity only: never write a key into diagnostics.
+            LiveDiagnostics.Event("settings", "saved", new
+            {
+                provider = _current.AiProvider,
+                model = _current.AiModelName,
+                onlineAi = _current.EnableOnlineAiSafety,
+                diagnostics = _current.DiagnosticLoggingEnabled
+            });
         }
         catch (Exception ex)
         {

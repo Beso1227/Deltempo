@@ -1,4 +1,5 @@
 using System.IO;
+using WinTempCleaner.Core.Diagnostics;
 using WinTempCleaner.Core.Safety;
 using WinTempCleaner.Core.Scanning;
 
@@ -20,6 +21,8 @@ public static class CleanupPlanner
         CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(directories);
+
+        using var operation = LiveDiagnostics.BeginOperation("plan");
 
         // Actions are accumulated into a local List and handed to the plan at the end. Writing
         // them one at a time through the public Actions list is the same cost, but doing it
@@ -84,12 +87,14 @@ public static class CleanupPlanner
                     catch (Exception ex)
                     {
                         System.Diagnostics.Trace.WriteLine($"[Deltempo Planner] File skipped: {ex.Message}");
+                        LiveDiagnostics.Event("planner", "skip", new { scope = scopeId, dir = canonicalDir, reason = ex.Message });
                     }
                 }, ct, recurse: true);
             }
             catch (Exception ex)
             {
                 System.Diagnostics.Trace.WriteLine($"[Deltempo Planner] Dir skipped: {ex.Message}");
+                LiveDiagnostics.Event("planner", "skip", new { scope = scopeId, dir = canonicalDir, reason = ex.Message });
             }
         }
 

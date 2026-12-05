@@ -78,15 +78,12 @@
                                 CornerRadius="9"
                                 Margin="0,0,10,0"
                                 ClipToBounds="True"
-                                Background="{DynamicResource SurfaceCardBrush}"
-                                BorderBrush="{DynamicResource HairlineBorderBrush}"
-                                BorderThickness="1">
-                            <Border.Effect>
-                                <DropShadowEffect BlurRadius="14" ShadowDepth="0" Color="#00F2B0" Opacity="0.45"/>
-                            </Border.Effect>
-                            <Image Source="app.ico"
+                                Background="Transparent"
+                                BorderThickness="0">
+                            <Image Source="Assets/app_logo_512.png"
+                                   Stretch="Uniform"
                                    RenderOptions.BitmapScalingMode="HighQuality"
-                                   Margin="2.5"
+                                   Margin="1"
                                    AutomationProperties.Name="Deltempo Logo"/>
                         </Border>
                         <StackPanel VerticalAlignment="Center">
@@ -95,43 +92,6 @@
                                            FontSize="15.5"
                                            FontWeight="Bold"
                                            Foreground="{DynamicResource TextHighBrush}"/>
-                                <Border BorderBrush="{DynamicResource AccentHairlineBrush}"
-                                        BorderThickness="1"
-                                        CornerRadius="5"
-                                        Padding="6,1.5"
-                                        Margin="8,0,0,0"
-                                        VerticalAlignment="Center">
-                                    <Border.Background>
-                                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                                            <GradientStop Color="#2200F2B0" Offset="0"/>
-                                            <GradientStop Color="#158B5CF6" Offset="1"/>
-                                        </LinearGradientBrush>
-                                    </Border.Background>
-                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                        <!-- Design-time placeholder; runtime value is assigned from BuildInfo in MainWindow_Loaded -->
-                                        <TextBlock x:Name="AppVersionHeaderBadge"
-                                                   Visibility="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource WidthToCompactVisibilityConverter}, ConverterParameter=1440}"
-                                                   Text="v3.3.0"
-                                                   FontSize="10"
-                                                   FontWeight="Bold"
-                                                   Foreground="{DynamicResource ElectricCyanBrush}"
-                                                   RenderOptions.ClearTypeHint="Enabled"/>
-                                        <Border x:Name="LicenseBadgeBorder"
-                                                Visibility="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource WidthToCompactVisibilityConverter}, ConverterParameter=1440}"
-                                                BorderBrush="{DynamicResource GlassBorderBrush}"
-                                                BorderThickness="1"
-                                                CornerRadius="4"
-                                                Padding="4,1"
-                                                Margin="6,0,0,0"
-                                                VerticalAlignment="Center">
-                                            <TextBlock Text="MIT"
-                                                       FontSize="10"
-                                                       FontWeight="Bold"
-                                                       Foreground="{DynamicResource TextMediumBrush}"
-                                                       RenderOptions.ClearTypeHint="Enabled"/>
-                                        </Border>
-                                    </StackPanel>
-                                 </Border>
                             </StackPanel>
                             <TextBlock x:Name="BrandSubtitleText"
                             Visibility="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource WidthToCompactVisibilityConverter}, ConverterParameter=1500}"
@@ -189,13 +149,14 @@
                                     Tag="Active"
                                     Click="NavCleaner_Click">
                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                    <TextBlock Text="&#xE856;"
+                                    <TextBlock Text="🧹"
                                                Style="{DynamicResource NavIconStyle}"
-                                               FontFamily="{DynamicResource IconFont}"
+                                               FontFamily="Segoe UI Emoji"
+                                               FontSize="13"
                                                VerticalAlignment="Center"/>
                                     <TextBlock x:Name="ToolCleanerText"
-                                               Visibility="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource WidthToCompactVisibilityConverter}, ConverterParameter=1280}"
-                                               Text="Cleaner"
+                                               Visibility="Visible"
+                                               Text="Clean"
                                                Style="{DynamicResource NavPillLabelStyle}"/>
                                 </StackPanel>
                             </Button>
@@ -209,13 +170,13 @@
                                     AutomationProperties.Name="Large Files Tool"
                                     Click="OpenLargeFilesModal_Click">
                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                    <TextBlock Text="&#xE8B7;"
+                                    <TextBlock Text="&#xE838;"
                                                Style="{DynamicResource NavIconStyle}"
                                                FontFamily="{DynamicResource IconFont}"
                                                VerticalAlignment="Center"/>
                                     <TextBlock x:Name="ToolLargeFilesText"
-                                               Visibility="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource WidthToCompactVisibilityConverter}, ConverterParameter=1280}"
-                                               Text="Large Files"
+                                               Visibility="Visible"
+                                               Text="Files"
                                                Style="{DynamicResource NavPillLabelStyle}"/>
                                 </StackPanel>
                             </Button>
@@ -227,12 +188,12 @@
                                     AutomationProperties.Name="Startup Applications Tool"
                                     Click="OpenStartupModal_Click">
                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                    <TextBlock Text="&#xE7B5;"
+                                    <TextBlock Text="&#xE7E8;"
                                                Style="{DynamicResource NavIconStyle}"
                                                FontFamily="{DynamicResource IconFont}"
                                                VerticalAlignment="Center"/>
                                     <TextBlock x:Name="ToolStartupText"
-                                               Visibility="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource WidthToCompactVisibilityConverter}, ConverterParameter=1280}"
+                                               Visibility="Visible"
                                                Text="Startup"
                                                Style="{DynamicResource NavPillLabelStyle}"/>
                                 </StackPanel>
@@ -249,12 +210,12 @@
                                     AutomationProperties.Name="Process Manager Tool"
                                     Click="OpenProcessModal_Click">
                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                    <TextBlock Text="&#xE9F5;"
+                                    <TextBlock Text="&#xE71D;"
                                                Style="{DynamicResource NavIconStyle}"
                                                FontFamily="{DynamicResource IconFont}"
                                                VerticalAlignment="Center"/>
                                     <TextBlock x:Name="ToolProcessesText"
-                                               Visibility="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource WidthToCompactVisibilityConverter}, ConverterParameter=1280}"
+                                               Visibility="Visible"
                                                Text="Processes"
                                                Style="{DynamicResource NavPillLabelStyle}"/>
                                 </StackPanel>
@@ -272,7 +233,7 @@
                                                FontFamily="{DynamicResource IconFont}"
                                                VerticalAlignment="Center"/>
                                     <TextBlock x:Name="ToolMemoryText"
-                                               Visibility="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource WidthToCompactVisibilityConverter}, ConverterParameter=1280}"
+                                               Visibility="Visible"
                                                Text="Memory"
                                                Style="{DynamicResource NavPillLabelStyle}"/>
                                 </StackPanel>
@@ -289,12 +250,12 @@
                                     AutomationProperties.Name="System Repair Tool"
                                     Click="OpenSystemRepairModal_Click">
                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                    <TextBlock Text="&#xE74C;"
+                                    <TextBlock Text="&#xE90F;"
                                                Style="{DynamicResource NavIconStyle}"
                                                FontFamily="{DynamicResource IconFont}"
                                                VerticalAlignment="Center"/>
                                     <TextBlock x:Name="ToolSystemRepairText"
-                                               Visibility="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource WidthToCompactVisibilityConverter}, ConverterParameter=1280}"
+                                               Visibility="Visible"
                                                Text="Repair"
                                                Style="{DynamicResource NavPillLabelStyle}"/>
                                 </StackPanel>
@@ -309,12 +270,12 @@
                                     AutomationProperties.Name="App Uninstaller Tool"
                                     Click="OpenAppUninstallModal_Click">
                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                    <TextBlock Text="&#xE71D;"
+                                    <TextBlock Text="&#xE74C;"
                                                Style="{DynamicResource NavIconStyle}"
                                                FontFamily="{DynamicResource IconFont}"
                                                VerticalAlignment="Center"/>
                                     <TextBlock x:Name="ToolAppUninstallText"
-                                               Visibility="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource WidthToCompactVisibilityConverter}, ConverterParameter=1280}"
+                                               Visibility="Visible"
                                                Text="Apps"
                                                Style="{DynamicResource NavPillLabelStyle}"/>
                                 </StackPanel>
@@ -336,8 +297,8 @@
                                                FontFamily="{DynamicResource IconFont}"
                                                VerticalAlignment="Center"/>
                                     <TextBlock x:Name="ToolForceDeleteText"
-                                               Visibility="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource WidthToCompactVisibilityConverter}, ConverterParameter=1280}"
-                                               Text="Force Delete"
+                                               Visibility="Visible"
+                                               Text="Force"
                                                Style="{DynamicResource NavPillLabelStyle}"/>
                                 </StackPanel>
                             </Button>
@@ -405,25 +366,6 @@
                             </Border>
                         </Button>
 
-                        <!-- About / Trust Button -->
-                        <Button x:Name="AboutButton"
-                                Style="{DynamicResource HeaderToolButton}"
-                                ToolTip="About Deltempo — Open Source, MIT Licensed, Zero Telemetry"
-                                AutomationProperties.Name="About Deltempo"
-                                Margin="0,0,8,0"
-                                Click="AboutButton_Click">
-                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                <TextBlock Text="&#xE946;"
-                                           Style="{DynamicResource NavIconStyle}"
-                                           FontFamily="{DynamicResource IconFont}"
-                                           VerticalAlignment="Center"/>
-                                <TextBlock x:Name="AboutButtonText"
-                                Visibility="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource WidthToCompactVisibilityConverter}, ConverterParameter=900}"
-                                           Text="About"
-                                           Style="{DynamicResource NavPillLabelStyle}"/>
-                            </StackPanel>
-                        </Button>
-
                         <!-- Quick Preferences Pod -->
                         <Border Background="{DynamicResource SurfaceSubCardBrush}"
                                 BorderBrush="{DynamicResource HairlineBorderBrush}"
@@ -433,6 +375,13 @@
                                 Margin="0,0,8,0">
                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                 <!-- Language Selector Pill -->
+                                <TextBlock Text="&#xE909;"
+                                           FontFamily="{DynamicResource IconFont}"
+                                           FontSize="{DynamicResource NavIconSize}"
+                                           Foreground="{DynamicResource TextMediumBrush}"
+                                           VerticalAlignment="Center"
+                                           Margin="0,0,4,0"
+                                           ToolTip="Application language"/>
                                 <ComboBox x:Name="LanguageComboBox"
                                           Style="{DynamicResource ModernComboBox}"
                                           Width="68" Height="24"
@@ -729,7 +678,7 @@
                                 Margin="0,2,22,2"/>
 
                         <!-- Right: Dual Drive C: & RAM Telemetry Cards -->
-                        <StackPanel Grid.Column="1" VerticalAlignment="Center" MinWidth="285">
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center" MinWidth="390">
                             <!-- Drive C: Card -->
                             <Border Background="{DynamicResource SurfaceSubCardBrush}"
                                     BorderBrush="{DynamicResource HairlineBorderBrush}"
@@ -2915,6 +2864,42 @@
 
                                 <!-- PANEL 2: GENERAL & TRAY BEHAVIOR -->
                                 <StackPanel x:Name="SettingsGeneralPanel" Visibility="Collapsed">
+                                    <!-- Appearance -->
+                                    <Border Background="{DynamicResource SurfaceSubCardBrush}"
+                                            BorderBrush="{DynamicResource HairlineBorderBrush}"
+                                            BorderThickness="1"
+                                            CornerRadius="12"
+                                            Padding="16,12"
+                                            Margin="0,0,0,10">
+                                        <StackPanel>
+                                            <Grid Margin="0,0,0,4">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel Grid.Column="0">
+                                                    <TextBlock Text="Appearance"
+                                                               FontSize="12.5"
+                                                               FontWeight="SemiBold"
+                                                               Foreground="{DynamicResource TextHighBrush}"/>
+                                                    <TextBlock Text="Dark, light, or match the Windows app mode automatically"
+                                                               FontSize="10.5"
+                                                               Foreground="{DynamicResource TextMutedBrush}"/>
+                                                </StackPanel>
+                                                <ComboBox Grid.Column="1"
+                                                          x:Name="SettingsThemeModeComboBox"
+                                                          Style="{DynamicResource ModernComboBox}"
+                                                          Width="150" Height="26"
+                                                          AutomationProperties.Name="Theme mode"
+                                                          SelectionChanged="SettingsThemeModeComboBox_SelectionChanged">
+                                                    <ComboBoxItem Content="Dark" Tag="Dark"/>
+                                                    <ComboBoxItem Content="Light" Tag="Light"/>
+                                                    <ComboBoxItem Content="Follow system" Tag="System"/>
+                                                </ComboBox>
+                                            </Grid>
+                                        </StackPanel>
+                                    </Border>
+
                                     <!-- Auto-Pilot Guardian -->
                                     <Border Background="{DynamicResource SurfaceSubCardBrush}"
                                             BorderBrush="{DynamicResource HairlineBorderBrush}"
@@ -3084,6 +3069,31 @@
                                                           VerticalAlignment="Center"/>
                                             </Grid>
 
+                                            <!-- Local-only diagnostic log: no network, no upload -->
+                                            <Grid Margin="0,4,0,0">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel Grid.Column="0">
+                                                    <TextBlock Text="Diagnostic Log (Local Only)"
+                                                               FontSize="12.5"
+                                                               FontWeight="SemiBold"
+                                                               Foreground="{DynamicResource TextHighBrush}"/>
+                                                    <TextBlock Text="Writes a size-capped local log of app activity for debugging. Nothing is uploaded."
+                                                               FontSize="10.5"
+                                                               Foreground="{DynamicResource TextMutedBrush}"/>
+                                                </StackPanel>
+                                                <CheckBox Grid.Column="1"
+                                                          x:Name="SettingsDiagnosticLoggingCheckBox"
+                                                          Style="{DynamicResource ModernSwitchCheckBox}"
+                                                          FocusVisualStyle="{DynamicResource AccessibleFocusVisualStyle}"
+                                                          IsChecked="True"
+                                                          Checked="SettingsDiagnosticLoggingCheckBox_Changed"
+                                                          Unchecked="SettingsDiagnosticLoggingCheckBox_Changed"
+                                                          VerticalAlignment="Center"/>
+                                            </Grid>
+
                                             <!-- Windows Explorer Context Menu -->
                                             <Grid Margin="0,4,0,0">
                                                 <Grid.ColumnDefinitions>
@@ -3128,6 +3138,43 @@
                                                           VerticalAlignment="Center"/>
                                             </Grid>
                                         </StackPanel>
+                                    </Border>
+
+                                    <!-- About (moved here from the top bar) -->
+                                    <Border Background="{DynamicResource SurfaceSubCardBrush}"
+                                            BorderBrush="{DynamicResource HairlineBorderBrush}"
+                                            BorderThickness="1"
+                                            CornerRadius="12"
+                                            Padding="16,12"
+                                            Margin="0,0,0,10">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel Grid.Column="0">
+                                                <TextBlock Text="About Deltempo"
+                                                           FontSize="12.5"
+                                                           FontWeight="SemiBold"
+                                                           Foreground="{DynamicResource TextHighBrush}"/>
+                                                <TextBlock Text="Open source, MIT licensed, zero telemetry"
+                                                           FontSize="10.5"
+                                                           Foreground="{DynamicResource TextMutedBrush}"/>
+                                                <TextBlock x:Name="SettingsAboutVersion"
+                                                           Text="v4.0.0"
+                                                           FontSize="10"
+                                                           Foreground="{DynamicResource ElectricCyanBrush}"
+                                                           Margin="0,3,0,0"/>
+                                            </StackPanel>
+                                            <Button Grid.Column="1"
+                                                    Content="Open About"
+                                                    Style="{DynamicResource PillButton}"
+                                                    Padding="12,5"
+                                                    FontSize="10.5"
+                                                    ToolTip="Version, license, and where to find the source"
+                                                    AutomationProperties.Name="Open About Deltempo"
+                                                    Click="AboutButton_Click"/>
+                                        </Grid>
                                     </Border>
                                 </StackPanel>
 
@@ -3566,10 +3613,18 @@
                                             BorderBrush="{DynamicResource HairlineBorderBrush}"
                                             BorderThickness="1"
                                             CornerRadius="12"
-                                            Padding="16,12"
+                                            Padding="0"
                                             Margin="0,0,0,10">
                                         <StackPanel>
-                                            <Grid Margin="0,0,0,8">
+                                            <!-- Header band: title and master switch on their own
+                                                 surface, the way grouped settings headers read in
+                                                 desktop suites. -->
+                                            <Border Background="{DynamicResource SurfaceCardBrush}"
+                                                    BorderBrush="{DynamicResource HairlineBorderBrush}"
+                                                    BorderThickness="0,0,0,1"
+                                                    CornerRadius="11,11,0,0"
+                                                    Padding="16,12">
+                                            <Grid Margin="0">
                                                 <Grid.ColumnDefinitions>
                                                     <ColumnDefinition Width="*"/>
                                                     <ColumnDefinition Width="Auto"/>
@@ -3579,7 +3634,7 @@
                                                                FontSize="12.5"
                                                                FontWeight="SemiBold"
                                                                Foreground="{DynamicResource TextHighBrush}"/>
-                                                    <TextBlock Text="Connect to internet / AI to fetch real-world info on large &amp; unknown files"
+                                                    <TextBlock Text="Get verified context for large and unknown files from an online provider"
                                                                FontSize="10.5"
                                                                Foreground="{DynamicResource TextMutedBrush}"/>
                                                 </StackPanel>
@@ -3593,12 +3648,19 @@
                                                           Unchecked="SettingsEnableAiCheckBox_Changed"
                                                           VerticalAlignment="Center"/>
                                             </Grid>
+                                            </Border>
 
+                                            <StackPanel Margin="16,12,16,14">
+
+                                            <TextBlock Text="PROVIDER"
+                                                       FontSize="10"
+                                                       FontWeight="Bold"
+                                                       Foreground="{DynamicResource ElectricCyanBrush}"
+                                                       Margin="0,2,0,8"/>
                                             <!-- Provider Selection. The items are filled from
                                                  AiModelCatalog.GetProviderOptions() so this list
-                                                 cannot drift from the one WinUI and the request
-                                                 path use. -->
-                                            <Grid Margin="0,6,0,2">
+                                                 cannot drift from the one the request path uses. -->
+                                            <Grid Margin="0,0,0,4">
                                                 <Grid.ColumnDefinitions>
                                                     <ColumnDefinition Width="*"/>
                                                     <ColumnDefinition Width="Auto"/>
@@ -3611,23 +3673,31 @@
                                                 <ComboBox Grid.Column="1"
                                                           x:Name="SettingsAiProviderComboBox"
                                                           Style="{DynamicResource ModernComboBox}"
-                                                          Width="240" Height="26"
+                                                          Width="290" Height="26"
                                                           AutomationProperties.Name="AI intelligence provider"
                                                           SelectionChanged="SettingsAiProviderComboBox_SelectionChanged"/>
                                             </Grid>
                                             <TextBlock x:Name="SettingsAiProviderDescription"
-                                                       FontSize="10"
+                                                       FontSize="10.5"
                                                        Foreground="{DynamicResource TextMutedBrush}"
                                                        TextWrapping="Wrap"
-                                                       Margin="0,0,0,6"/>
+                                                       Margin="0,0,0,10"/>
+                                            <Border Height="1"
+                                                    Background="{DynamicResource HairlineBorderBrush}"
+                                                    Margin="0,10,0,10"/>
+
+                                            <TextBlock Text="AUTOMATION"
+                                                       FontSize="10"
+                                                       FontWeight="Bold"
+                                                       Foreground="{DynamicResource ElectricCyanBrush}"
+                                                       Margin="0,0,0,8"/>
 
                                             <!-- Auto-query switch. AppSettings had this toggle but no
-                                                 code acted on it, so the setting was a dead switch: the
-                                                 WinUI settings card promised it and neither app honored
-                                                 it; here it is made real alongside the WinUI one. It is
-                                                 disabled while AI is off because the batch is gated on
-                                                 EnableOnlineAiSafety and would silently never run. -->
-                                            <Grid Margin="0,4,0,6">
+                                                 code acted on it, so the setting was a dead switch.
+                                                 Here it is made real: it is disabled while AI is off
+                                                 because the batch is gated on EnableOnlineAiSafety
+                                                 and would silently never run. -->
+                                            <Grid Margin="0,0,0,10">
                                                 <Grid.ColumnDefinitions>
                                                     <ColumnDefinition Width="*"/>
                                                     <ColumnDefinition Width="Auto"/>
@@ -3647,8 +3717,16 @@
                                                            VerticalAlignment="Center"/>
                                             </Grid>
 
+                                            <TextBlock x:Name="SettingsAiConnectionSectionLabel"
+                                                       Text="CONNECTION"
+                                                       FontSize="10"
+                                                       FontWeight="Bold"
+                                                       Foreground="{DynamicResource ElectricCyanBrush}"
+                                                       Margin="0,6,0,8"
+                                                       Visibility="Collapsed"/>
+
                                             <!-- API Key Row (for every provider whose descriptor requires a key) -->
-                                            <Grid x:Name="SettingsAiApiKeyRow" Margin="0,4,0,6" Visibility="Collapsed">
+                                            <Grid x:Name="SettingsAiApiKeyRow" Margin="0,0,0,8" Visibility="Collapsed">
                                                 <Grid.ColumnDefinitions>
                                                     <ColumnDefinition Width="*"/>
                                                     <ColumnDefinition Width="Auto"/>
@@ -3658,14 +3736,14 @@
                                                     <TextBlock Text="API Key"
                                                                FontSize="11.5"
                                                                Foreground="{DynamicResource TextMediumBrush}"/>
-                                                    <TextBlock Text="Stored with Windows DPAPI on this PC. Use Remove to forget it."
+                                                    <TextBlock Text="Encrypted with Windows DPAPI on this PC. Each provider keeps its own key."
                                                                FontSize="10"
                                                                Foreground="{DynamicResource TextMutedBrush}"
                                                                TextWrapping="Wrap"/>
                                                 </StackPanel>
                                                 <PasswordBox Grid.Column="1"
                                                              x:Name="SettingsAiApiKeyPasswordBox"
-                                                             Width="220" Height="26"
+                                                             Width="214" Height="26"
                                                              Background="{DynamicResource SurfaceCardBrush}"
                                                              Foreground="{DynamicResource TextHighBrush}"
                                                              BorderBrush="{DynamicResource HairlineBorderBrush}"
@@ -3678,6 +3756,7 @@
                                                         Style="{DynamicResource PillButton}"
                                                         Padding="9,3"
                                                         FontSize="10"
+                                                        MinWidth="70"
                                                         Margin="6,0,0,0"
                                                         AutomationProperties.Name="Remove saved API key"
                                                         ToolTip="Forget the saved key for this provider"
@@ -3685,7 +3764,7 @@
                                             </Grid>
 
                                             <!-- Ollama Endpoint Row -->
-                                            <Grid x:Name="SettingsAiOllamaRow" Margin="0,4,0,6" Visibility="Collapsed">
+                                            <Grid x:Name="SettingsAiOllamaRow" Margin="0,0,0,8" Visibility="Collapsed">
                                                 <Grid.ColumnDefinitions>
                                                     <ColumnDefinition Width="*"/>
                                                     <ColumnDefinition Width="Auto"/>
@@ -3702,7 +3781,7 @@
                                                 <TextBox Grid.Column="1"
                                                          x:Name="SettingsAiOllamaEndpointBox"
                                                          Text="http://localhost:11434"
-                                                         Width="220" Height="26"
+                                                         Width="290" Height="26"
                                                          Background="{DynamicResource SurfaceCardBrush}"
                                                          Foreground="{DynamicResource TextHighBrush}"
                                                          BorderBrush="{DynamicResource HairlineBorderBrush}"
@@ -3711,11 +3790,19 @@
                                                          AutomationProperties.Name="Ollama endpoint"/>
                                             </Grid>
 
+                                            <TextBlock x:Name="SettingsAiModelSectionLabel"
+                                                       Text="MODEL"
+                                                       FontSize="10"
+                                                       FontWeight="Bold"
+                                                       Foreground="{DynamicResource ElectricCyanBrush}"
+                                                       Margin="0,6,0,8"
+                                                       Visibility="Collapsed"/>
+
                                             <!-- Model picker row. The list is what the provider
                                                  reports for this key, narrowed to the free
                                                  models when the provider publishes pricing;
                                                  a free model carries a green FREE pill. -->
-                                            <Grid x:Name="SettingsAiModelRow" Margin="0,4,0,8" Visibility="Collapsed">
+                                            <Grid x:Name="SettingsAiModelRow" Margin="0,0,0,8" Visibility="Collapsed">
                                                 <Grid.ColumnDefinitions>
                                                     <ColumnDefinition Width="*"/>
                                                     <ColumnDefinition Width="Auto"/>
@@ -3794,39 +3881,81 @@
                                                 </StackPanel>
                                             </Grid>
 
-                                            <!-- Test & Cache Actions -->
-                                            <Grid Margin="0,4,0,0">
+                                            <Grid Margin="0,6,0,0">
                                                 <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,10,0">
+                                                    <TextBlock Text="Clear AI reports automatically"
+                                                               FontSize="11"
+                                                               Foreground="{DynamicResource TextMediumBrush}"/>
+                                                    <TextBlock Text="Drop old reports so verdicts do not go stale"
+                                                               FontSize="10"
+                                                               Foreground="{DynamicResource TextMutedBrush}"
+                                                               TextWrapping="Wrap"/>
+                                                </StackPanel>
+                                                <ComboBox Grid.Column="1"
+                                                          x:Name="SettingsAiCacheRetentionComboBox"
+                                                          Style="{DynamicResource ModernComboBox}"
+                                                          Width="150" Height="26"
+                                                          AutomationProperties.Name="AI cache retention"
+                                                          SelectionChanged="SettingsAiCacheRetentionComboBox_SelectionChanged">
+                                                    <ComboBoxItem Content="Never" Tag="Never"/>
+                                                    <ComboBoxItem Content="After 7 days" Tag="Days7"/>
+                                                    <ComboBoxItem Content="After 30 days (recommended)" Tag="Days30" IsSelected="True"/>
+                                                    <ComboBoxItem Content="After 90 days" Tag="Days90"/>
+                                                </ComboBox>
+                                            </Grid>
+
+                                            <!-- Test & Cache Actions -->
+                                            <Border x:Name="SettingsAiDetailsSeparator"
+                                                    Height="1"
+                                                    Background="{DynamicResource HairlineBorderBrush}"
+                                                    Margin="0,2,0,10"
+                                                    Visibility="Collapsed"/>
+                                            <Grid Margin="0">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto"/>
                                                     <ColumnDefinition Width="*"/>
                                                     <ColumnDefinition Width="Auto"/>
                                                     <ColumnDefinition Width="Auto"/>
                                                 </Grid.ColumnDefinitions>
+                                                <Ellipse x:Name="SettingsAiStatusDot"
+                                                         Grid.Column="0"
+                                                         Width="7" Height="7"
+                                                         Fill="{DynamicResource TextMutedBrush}"
+                                                         Margin="0,0,7,0"
+                                                         VerticalAlignment="Center"/>
                                                 <TextBlock x:Name="SettingsAiTestStatusText"
-                                                           Grid.Column="0"
+                                                           Grid.Column="1"
                                                            Text="Built-in Knowledge Engine active."
                                                            FontSize="10.5"
                                                            Foreground="{DynamicResource TextMutedBrush}"
                                                            VerticalAlignment="Center"
                                                            TextTrimming="CharacterEllipsis"
                                                            ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
-                                                <Button Grid.Column="1"
+                                                <Button Grid.Column="2"
                                                         x:Name="SettingsTestAiBtn"
-                                                        Content="Test Connection"
+                                                        Content="Test connection"
                                                         Style="{DynamicResource PillButton}"
                                                         Padding="10,4"
                                                         FontSize="10.5"
                                                         Margin="0,0,6,0"
+                                                        BorderBrush="{DynamicResource ElectricCyanBrush}"
+                                                        Foreground="{DynamicResource ElectricCyanBrush}"
                                                         AutomationProperties.Name="Test AI connection"
                                                         Click="SettingsTestAi_Click"/>
-                                                <Button Grid.Column="2"
+                                                <Button Grid.Column="3"
                                                         x:Name="SettingsClearAiCacheBtn"
-                                                        Content="Clear Cache"
+                                                        Content="Clear AI cache"
                                                         Style="{DynamicResource PillButton}"
                                                         Padding="10,4"
                                                         FontSize="10.5"
                                                         AutomationProperties.Name="Clear AI report cache"
                                                         Click="SettingsClearAiCache_Click"/>
                                             </Grid>
+                                            </StackPanel>
                                         </StackPanel>
                                     </Border>
                                 </StackPanel>
@@ -5026,7 +5155,7 @@
 
                                                                      <!-- Unverified fallback notice: shown only when the report
                                                                           came from the local engine after a provider failure. -->
-                                                                     <TextBlock Text="⚠ Local fallback - not a verified AI answer. Analyze again to retry."
+                                                                     <TextBlock Text="⚠ The AI provider refused the request. The reason is shown below - fix it in Settings, then analyze again."
                                                                                 FontSize="10"
                                                                                 Foreground="{DynamicResource AmberWarningBrush}"
                                                                                 TextWrapping="Wrap"
@@ -5451,17 +5580,21 @@
 
                                                     <!-- Actions -->
                                                     <Button Grid.Column="3"
-                                                            Content="Trim RAM"
+                                                            Content="Trim"
                                                             Style="{DynamicResource PillButton}"
-                                                            Padding="8,4"
+                                                            Padding="10,4"
                                                             FontSize="10"
                                                             Margin="0,0,6,0"
+                                                            ToolTip="Trim this app's cached memory. Pages are re-read from disk when needed."
+                                                            AutomationProperties.Name="Trim working set of this app"
                                                             Click="TrimProcessMemory_Click"/>
                                                     <Button Grid.Column="4"
-                                                            Content="End Task"
+                                                            Content="Stop"
                                                             Style="{DynamicResource PillButton}"
-                                                            Padding="8,4"
+                                                            Padding="10,4"
                                                             FontSize="10"
+                                                            ToolTip="Close this app immediately. Unsaved work will be lost."
+                                                            AutomationProperties.Name="Stop this app"
                                                             Click="TerminateProcess_Click"/>
                                                 </Grid>
                                             </Border>
@@ -5473,12 +5606,22 @@
 
                         <!-- Footer Actions -->
                         <Grid Grid.Row="3">
-                            <Button Content="Trim All Background Memory"
-                                    Style="{DynamicResource PillButton}"
-                                    HorizontalAlignment="Left"
-                                    Padding="14,6"
-                                    FontSize="11"
-                                    Click="TrimAllProcesses_Click"/>
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Left">
+                                <Button x:Name="ProcessSmartCleanBtn"
+                                        Content="Smart Clean"
+                                        Style="{DynamicResource PillButton}"
+                                        Padding="14,6"
+                                        FontSize="11"
+                                        Margin="0,0,8,0"
+                                        ToolTip="Trims eligible background apps and stops only known idle updater helpers. Your apps are never stopped."
+                                        AutomationProperties.Name="Smart Clean background processes"
+                                        Click="ProcessSmartClean_Click"/>
+                                <Button Content="Trim All Background Memory"
+                                        Style="{DynamicResource PillButton}"
+                                        Padding="14,6"
+                                        FontSize="11"
+                                        Click="TrimAllProcesses_Click"/>
+                            </StackPanel>
                             <TextBlock x:Name="ProcessStatusSummaryText"
                                        Text=""
                                        FontSize="10.5"

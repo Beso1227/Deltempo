@@ -4,15 +4,14 @@
 
 Deltempo is a modular Windows maintenance suite: cache cleanup, NT kernel memory
 optimization, startup intelligence, uninstall and leftover removal, and servicing-stack
-repair. One engine, three front ends — and the safety and deletion logic is separated
-from every one of them.
+repair. One engine, two front ends — and the safety and deletion logic is separated
+from both of them.
 
 Paths here are repository-relative. For the project list, the layer counts and the
 commands that gate a change, see [`PROJECT_MAP.md`](../PROJECT_MAP.md).
 
 ```text
   WPF shell        src/Deltempo.App.Wpf      ships as Deltempo.exe
-  WinUI 3 shell    src/Deltempo.App.WinUI    parity preview, not the shipped executable
   CLI              src/Deltempo.Cli          deltempo_cli.exe: JSON output, exit codes
                                 |
                                 v
@@ -45,19 +44,17 @@ commands that gate a change, see [`PROJECT_MAP.md`](../PROJECT_MAP.md).
 * **System Repair**: Automates servicing stack recovery (`SFC /scannow`, `DISM /Online /Cleanup-Image /RestoreHealth`, `WinSxS /StartComponentCleanup`, volume `CHKDSK /scan`).
 * **Update Verification**: Enforces cryptographic integrity on self-updates via HTTPS + host/path allowlisting and SHA-256 payload verification (plus size, PE-header and version checks) before anything is executed. An ECDSA P-256 manifest-signature verifier and an Authenticode verifier are both wired into the live update path and both fail closed; signed updates remain blocked until an operator provisions a trusted key - see `docs/THREAT_MODEL.md` §2.5.
 
-### 2.3 Presentation Layer (two desktop shells, one headless host)
+### 2.3 Presentation Layer (one desktop shell, one headless host)
 
-Three front ends sit on Core; only the WPF one is the shipped executable.
+Two front ends sit on Core; the WPF one is the shipped executable.
 
 | Shell | Path | Status |
 | :--- | :--- | :--- |
 | WPF Fluent | `src/Deltempo.App.Wpf` | **Shipped** — `scripts/build_release_exe.ps1` publishes it as `Deltempo.exe`, and `scripts/build_msix.ps1` stages that same published binary into the MSIX |
-| WinUI 3 | `src/Deltempo.App.WinUI` | **Parity preview** — kept behaviourally in step with the WPF shell, not published as the product executable |
 | CLI | `src/Deltempo.Cli` | Headless host; `Program.cs` dispatches into the `CliRunner*` partials in `src/Deltempo.Core/Services/` |
 
 * **MVVM Architecture**: ViewModels expose `ICommand` bindings, thread-safe observable collections, and immutable progress snapshots.
 * **Toolkit Base (Phase 2)**: `ViewModelBase` in `src/Deltempo.Core/ViewModels/ViewModelBase.cs` derives from CommunityToolkit.Mvvm's `ObservableObject`, which supplies `INotifyPropertyChanged` and the raise-only-on-change `SetProperty<T>` helper. `RelayCommand` / `AsyncRelayCommand` deliberately remain the hand-rolled types in that same file: the toolkit's equivalents are `sealed`, expose no `Action<object?>` execute constructor, and name the refresh method `NotifyCanExecuteChanged()` rather than `RaiseCanExecuteChanged()` — all three are asserted by `ViewModelCommandTests`.
-* **WinUI view models are their own assembly**: `src/Deltempo.App.WinUI.ViewModels` compiles `src/Deltempo.App.WinUI/ViewModels/*.cs` through a linked `<Compile Include>`, so the shell and `Deltempo.Tests` reference exactly one compilation — the code that ships is the code coverage measures. It is a plain `net10.0-windows` library: no Windows App SDK, no XAML compiler, no `Microsoft.UI` types.
 * **Converters (Phase 2)**: `src/Deltempo.App.Wpf/Converters/` is down to three files — `WidthConverters.cs` (the three title-bar compact-mode converters plus their shared `CompactThreshold` parser), `SubtractConverter.cs`, and `PercentWidthConverter.cs` (an `IMultiValueConverter`). The unreferenced `BoolToBrushConverter` and `BoolToThicknessConverter` were removed together with their `App.xaml` resources.
 * **Deferred — code-behind shrink**: the eight `MainWindow.*.cs` partials in `src/Deltempo.App.Wpf` (~2,530 LOC) still own event wiring and direct control assignment. Moving that to bindings is staged as its own pass because binding failures surface only at runtime, where the headless unit-test suite cannot see them.
 * **Non-Blocking Execution**: All I/O operations (scanning, cleaning, memory flushing, repair execution) run strictly asynchronously (`Task.Run` with bounded parallelism and `CancellationToken` support).

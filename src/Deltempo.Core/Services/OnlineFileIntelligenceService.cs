@@ -11,6 +11,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Threading;
 using System.Threading.Tasks;
+using WinTempCleaner.Core.Diagnostics;
 using WinTempCleaner.Models;
 
 namespace WinTempCleaner.Services;
@@ -150,6 +151,51 @@ public static class OnlineFileIntelligenceService
         return removed;
     }
 
+    public static TimeSpan CacheRetentionPeriod(AiCacheRetentionMode mode) => mode switch
+    {
+        AiCacheRetentionMode.Days7 => TimeSpan.FromDays(7),
+        AiCacheRetentionMode.Days30 => TimeSpan.FromDays(30),
+        AiCacheRetentionMode.Days90 => TimeSpan.FromDays(90),
+        _ => TimeSpan.Zero
+    };
+
+    /// <summary>
+    /// Clears the persisted report cache when its last write is older than the configured
+    /// retention. Called once at startup so stale verdicts cannot survive indefinitely.
+    /// </summary>
+    public static int ApplyRetention(AiCacheRetentionMode mode) =>
+        ApplyRetention(CacheFile, mode, DateTime.UtcNow);
+
+    internal static bool ShouldClear(string cacheFile, AiCacheRetentionMode mode, DateTime nowUtc)
+    {
+        TimeSpan period = CacheRetentionPeriod(mode);
+        if (period <= TimeSpan.Zero) return false;
+
+        try
+        {
+            return File.Exists(cacheFile) &&
+                   nowUtc - File.GetLastWriteTimeUtc(cacheFile) >= period;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    internal static int ApplyRetention(string cacheFile, AiCacheRetentionMode mode, DateTime nowUtc)
+    {
+        if (!ShouldClear(cacheFile, mode, nowUtc)) return 0;
+        try
+        {
+            return ClearCache();
+        }
+        catch
+        {
+            // A cache hygiene pass must never break startup.
+            return 0;
+        }
+    }
+
     /// <summary>
     /// Cache identity: the file's identity PLUS the provenance of the answer.
     /// </summary>
@@ -199,6 +245,11 @@ public static class OnlineFileIntelligenceService
         }
         else if (MemoryCache.TryGetValue(cacheKey, out var cached) && cached.IsVerified)
         {
+            LiveDiagnostics.Event("ai", "cache", new
+            {
+                provider = settings.AiProvider,
+                model = AiModelCatalog.ResolveModelId(settings.AiProvider, settings.AiModelName)
+            });
             return cached;
         }
         else
@@ -238,29 +289,29 @@ public static class OnlineFileIntelligenceService
                 System.Diagnostics.Trace.WriteLine(
                     $"[Deltempo AI] Provider failure ({settings.AiProvider}/{ex.Kind}): {ex.Message}");
 
-                report = GenerateBuiltInKnowledgeReport(profile);
-                report.ProviderUsed = $"Web Knowledge (Fallback - {ex.Kind})";
-                // A provider that refuses at ACCOUNT level (rate limit, no credit,
-                // unreachable, bad key) will refuse every remaining file the same way.
-                // Say so on the report so a batch can stop instead of paying the
-                // provider's timeout once per file - measured at 11-19s per file
-                // against a rate-limited endpoint.
-                report.ProviderRefused = IsAccountLevelRefusal(ex.Kind);
-                report.ProviderFailureKind = ex.Kind;
-                // A fallback is a heuristic answer, not the provider's answer. It must
-                // stay unverified so the row is retried and the cache never treats it
-                // as genuine.
-                report.IsVerified = false;
-                report.Confidence = Math.Min(report.Confidence, 55);
+                // The user asked for the provider they chose in Settings. Answering that
+                // click with the deterministic knowledge engine - even labelled a
+                // "fallback" - reads as "the setting was ignored". Report the failure
+                // instead, with the provider's own actionable explanation.
+                LiveDiagnostics.Event("ai", "error", new
+                {
+                    provider = settings.AiProvider,
+                    kind = ex.Kind.ToString(),
+                    accountLevel = IsAccountLevelRefusal(ex.Kind)
+                });
+                report = CreateProviderFailureReport(
+                    profile, settings, $"{settings.AiProvider} unavailable ({ex.Kind})",
+                    ex.Kind, ex.UserMessage, IsAccountLevelRefusal(ex.Kind));
             }
             catch (Exception ex)
             {
                 LastProviderError = null;
-                System.Diagnostics.Trace.WriteLine($"[Deltempo AI] Online query failed ({settings.AiProvider}): {ex.Message}. Falling back to Built-In Knowledge.");
-                report = GenerateBuiltInKnowledgeReport(profile);
-                report.ProviderUsed = "Web Knowledge (Fallback)";
-                report.IsVerified = false;
-                report.Confidence = Math.Min(report.Confidence, 55);
+                System.Diagnostics.Trace.WriteLine($"[Deltempo AI] Online query failed ({settings.AiProvider}): {ex.Message}.");
+                report = CreateProviderFailureReport(
+                    profile, settings, $"{settings.AiProvider} unavailable",
+                    AiFailureKind.Unknown,
+                    $"The configured AI provider could not be reached: {ex.Message}",
+                    providerRefused: false);
             }
         }
 
@@ -277,6 +328,46 @@ public static class OnlineFileIntelligenceService
     /// which cannot distinguish an expired key, a retired model and a dead socket.
     /// </summary>
     public static AiProviderException? LastProviderError { get; private set; }
+
+    /// <summary>
+    /// The report left behind when the provider the user chose did not answer. It is a
+    /// failure notice, not an analysis: no built-in knowledge prose is copied into it,
+    /// because presenting the deterministic engine's answer under an AI click is what
+    /// made the row look as though the Settings choice had been ignored.
+    /// </summary>
+    /// <remarks>
+    /// The deterministic engine is still consulted for the safety SCORE alone, so an
+    /// outage can never turn a system file into a "safe to delete" suggestion. Its
+    /// narrative, evidence and recommendation are deliberately not reused.
+    /// </remarks>
+    private static OnlineSafetyReport CreateProviderFailureReport(
+        FileForensicProfile profile,
+        AppSettings settings,
+        string label,
+        AiFailureKind kind,
+        string reason,
+        bool providerRefused)
+    {
+        int safetyFloor = GenerateBuiltInKnowledgeReport(profile).SafetyScore;
+
+        return new OnlineSafetyReport
+        {
+            FilePath = profile.FilePath,
+            FileName = profile.FileName,
+            ProviderUsed = label,
+            Verdict = OnlineSafetyVerdict.ReviewRequired,
+            SafetyScore = Math.Min(safetyFloor, 50),
+            Confidence = 0,
+            Origin = settings.AiProvider,
+            WhatIsIt = $"The configured AI provider ({settings.AiProvider}) did not answer. No AI verdict is available for this file.",
+            Evidence = new List<string> { reason },
+            ImpactIfDeleted = "Not assessed: the AI provider did not answer.",
+            Recommendation = reason,
+            IsVerified = false,
+            ProviderRefused = providerRefused,
+            ProviderFailureKind = kind,
+        };
+    }
 
     private static async Task<OnlineSafetyReport> QueryProviderAsync(
         FileForensicProfile profile,
@@ -333,6 +424,7 @@ public static class OnlineFileIntelligenceService
         var report = ParseAiStructuredJson(rawText, profile);
         report.ProviderUsed = $"{settings.AiProvider} ({model})";
         report.IsVerified = true;
+        LiveDiagnostics.Event("ai", "answered", new { provider = settings.AiProvider, model });
         return report;
     }
 
@@ -1007,6 +1099,20 @@ VERDICT RULES:
             return (false, $"No model resolved for {provider}. Set a model name in Settings.");
         }
 
+        // OpenRouter's account endpoint proves the key without consuming a completion.
+        // A 429 from a test chat was being reported as "wait a moment" even when the real
+        // cause was an exhausted free allowance or an empty credit balance.
+        if (provider.Equals("OpenRouter", StringComparison.OrdinalIgnoreCase))
+        {
+            using var keyCts = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+            var probe = await AiProviderClient.VerifyOpenRouterKeyAsync(apiKey, keyCts.Token);
+            if (!probe.Success)
+                return (false, $"{probe.Message} ({model})");
+            if (probe.Limit > 0 && probe.Usage >= probe.Limit)
+                return (false, $"The OpenRouter key has no credit left ({probe.Usage} of {probe.Limit} used). Add credit or pick a FREE model. ({model})");
+            return (true, $"Connected to OpenRouter ({model}). {probe.Message} No completion was spent on this test.");
+        }
+
         try
         {
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(45));
@@ -1119,6 +1225,9 @@ VERDICT RULES:
     internal static bool IsAccountLevelRefusal(AiFailureKind kind) => kind is
         AiFailureKind.RateLimited or
         AiFailureKind.PaymentRequired or
+        // An exhausted free-tier allowance is account-wide: every remaining file would
+        // fail the same way, so the batch must stop instead of paying the timeout per file.
+        AiFailureKind.FreeTierLimit or
         AiFailureKind.ProviderUnreachable or
         AiFailureKind.Authentication or
         AiFailureKind.ModelUnavailable;

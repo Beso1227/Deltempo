@@ -158,6 +158,9 @@ public class LockClassificationTests : IDisposable
     public void IsProtectedSystemProcess_ProtectsTheShell()
     {
         Assert.True(RestartManagerService.IsProtectedSystemProcess("explorer"));
+        // A clean must never kill Windhawk as a "file locker": that switches its mods off.
+        Assert.True(RestartManagerService.IsProtectedSystemProcess("Windhawk"));
+        Assert.True(RestartManagerService.IsProtectedSystemProcess("WindhawkSvc"));
         Assert.False(RestartManagerService.IsProtectedSystemProcess("some_unrelated_app"));
         Assert.False(RestartManagerService.IsProtectedSystemProcess(""));
     }

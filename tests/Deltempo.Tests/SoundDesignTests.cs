@@ -378,16 +378,14 @@ public class SoundDesignTests
     }
 
     [Fact]
-    public void BothShellsApplyTheSavedSoundPreference_AtStartup()
+    public void WpfAppliesTheSavedSoundPreference_AtStartup()
     {
         // WPF used to leave SoundService.IsSoundEnabled at its default true and only
-        // write it from the header toggle, so a muted app came back unmuted. Both shells
+        // write it from the header toggle, so a muted app came back unmuted. The shell
         // must push the persisted value on launch.
         string wpf = File.ReadAllText(Path.Combine(RepoRoot(), "src", "Deltempo.App.Wpf", "MainWindow.xaml.cs"));
-        string winui = File.ReadAllText(Path.Combine(RepoRoot(), "src", "Deltempo.App.WinUI", "App.xaml.cs"));
 
         Assert.Contains("SoundService.IsSoundEnabled = SettingsService.Current.SoundEnabled", wpf);
-        Assert.Contains("SoundService.IsSoundEnabled = WinTempCleaner.Services.SettingsService.Current.SoundEnabled", winui);
     }
 
     // ------------------------------------------------------------------

@@ -20,6 +20,17 @@ public class ForceDeleteTargetItem : INotifyPropertyChanged
     public int LockingProcessId { get; set; }
     public ForceDeleteTier GateTier { get; set; } = ForceDeleteTier.Allowed;
 
+    /// <summary>
+    /// Plain string used by WPF triggers. Keeping the enum out of XAML avoids a design-time
+    /// cross-assembly x:Static resolution failure (MC3050) while preserving the same tiers.
+    /// </summary>
+    public string GateTierLabel => GateTier switch
+    {
+        ForceDeleteTier.AbsoluteBlock => "AbsoluteBlock",
+        ForceDeleteTier.OverrideRequired => "OverrideRequired",
+        _ => "Allowed"
+    };
+
     public string FormattedSize => TargetFolderInfo.FormatBytes(SizeBytes);
 
     public string KindLabel => IsDirectory ? "Directory" : "File";

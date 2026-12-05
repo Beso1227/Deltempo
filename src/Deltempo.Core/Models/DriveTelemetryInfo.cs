@@ -6,6 +6,9 @@ public class DriveTelemetryInfo
     public string VolumeLabel { get; set; } = "OS";
     public long TotalBytes { get; set; }
     public long FreeBytes { get; set; }
+
+    /// <summary>False when Windows refused the query; callers must not show guessed sizes.</summary>
+    public bool MeasurementSucceeded { get; set; } = true;
     public long UsedBytes => Math.Max(0, TotalBytes - FreeBytes);
 
     public double FreePercentage => TotalBytes > 0 ? (double)FreeBytes / TotalBytes * 100 : 0;

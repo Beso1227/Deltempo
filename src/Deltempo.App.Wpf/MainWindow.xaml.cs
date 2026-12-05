@@ -11,9 +11,12 @@ using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using Microsoft.Win32;
 using WinTempCleaner.Core.Abstractions;
+using WinTempCleaner.Core.Diagnostics;
 using WinTempCleaner.Models;
 using WinTempCleaner.Services;
+using WinTempCleaner.Services.Providers.CacheResolvers;
 
 namespace WinTempCleaner;
 
@@ -43,6 +46,25 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+
+        ShellMotion.AttachMicroInteractions(
+            HeroScanBtn, HeroOneClickDeepCleanBtn, HeroAppDataReportBtn, HeroGameBoostBtn,
+            HeroWinUtilBtn, FooterOneClickBtn, CleanButton, AskAiSelectedLargeFilesBtn,
+            ToolCleanerBtn, ToolLargeFilesBtn, ToolStartupBtn, ToolProcessesBtn,
+            ToolMemoryBtn, ToolSystemRepairBtn, ToolAppUninstallBtn, ToolForceDeleteBtn);
+
+        // Read-only UI breadcrumbs: which control the user touched and which key they
+        // pressed. Values are never logged, only names and key identities.
+        AddHandler(PreviewMouseDownEvent, new MouseButtonEventHandler((_, e) =>
+        {
+            if (e.OriginalSource is FrameworkElement element)
+                LiveDiagnostics.Event("ui", "mouse", new { name = element.Name, type = element.GetType().Name });
+        }), handledEventsToo: true);
+        AddHandler(PreviewKeyDownEvent, new KeyEventHandler((_, e) =>
+        {
+            if (e.OriginalSource is FrameworkElement element)
+                LiveDiagnostics.Event("ui", "key", new { name = element.Name, key = e.Key.ToString() });
+        }), handledEventsToo: true);
 
         // MemoryCloseToTray was previously a checkbox that did nothing: there was no
         // Closing handler at all, so closing the window always quit. WPF honours
@@ -355,6 +377,22 @@ public partial class MainWindow : Window
     private async void MainWindow_Loaded(object sender, RoutedEventArgs e)
     {
         _isLoaded = true;
+
+        ThemeService.SetMode(SettingsService.Current.ThemeMode);
+        ThemeToggleIcon.Text = ThemeService.IsDarkMode ? "\uE708" : "\uE706";
+        OnlineFileIntelligenceService.ApplyRetention(SettingsService.Current.AiCacheRetention);
+        SystemEvents.UserPreferenceChanged += (_, args) =>
+        {
+            if (ThemeService.Mode != AppThemeMode.System) return;
+            if (args.Category != UserPreferenceCategory.General &&
+                args.Category != UserPreferenceCategory.VisualStyle) return;
+            Dispatcher.Invoke(() =>
+            {
+                ThemeService.RefreshSystemTheme();
+                ThemeToggleIcon.Text = ThemeService.IsDarkMode ? "\uE708" : "\uE706";
+            });
+        };
+
         try
         {
             var workArea = SystemParameters.WorkArea;
@@ -433,8 +471,8 @@ public partial class MainWindow : Window
         }
 
         AutoCleanService.Start();
-        AppVersionHeaderBadge.Text = BuildInfo.VersionWithPatchDisplay;
-        AppVersionHeaderBadge.ToolTip = $"Commit: {BuildInfo.CommitSha}\nBuilt: {BuildInfo.BuildDateUtc:yyyy-MM-dd HH:mm} UTC";
+        SettingsAboutVersion.Text = BuildInfo.VersionWithPatchDisplay;
+        SettingsAboutVersion.ToolTip = $"Commit: {BuildInfo.CommitSha}\nBuilt: {BuildInfo.BuildDateUtc:yyyy-MM-dd HH:mm} UTC";
         LoadSettingsIntoUI();
 
         if (SettingsService.Current.CheckUpdatesOnStartup)
@@ -476,6 +514,12 @@ public partial class MainWindow : Window
                 }
             }
 
+            // Zero orphans means nothing when the AppModel repository could not be read.
+            if (CleanerService.StoreOrphanDetectionStatus == StoreAppOrphanDetectionStatus.EvidenceUnavailable)
+            {
+                AddLog(StoreAppOrphanResolver.EvidenceUnavailableMessage, LogLevel.Warning);
+            }
+
             var dynamicRules = await CleanerService.LoadDynamicRulepackTargetsAsync(_cts?.Token ?? default);
             foreach (var r in dynamicRules)
             {
@@ -495,137 +539,156 @@ public partial class MainWindow : Window
 
     private void LoadSettingsIntoUI()
     {
-        // General & Audio
-        SettingsAutoPilotCheckBox.IsChecked = SettingsService.Current.EnableAutoPilot;
-        SettingsTrayCheckBox.IsChecked = SettingsService.Current.MinimizeToTray;
-        SettingsNotifyCheckBox.IsChecked = SettingsService.Current.AutoCleanNotify;
-        SettingsSoundCheckBox.IsChecked = SettingsService.Current.SoundEnabled;
+        SuppressSettingsLoad = true;
+        try
+        {
+            // General & Audio
+            SettingsAutoPilotCheckBox.IsChecked = SettingsService.Current.EnableAutoPilot;
+            SettingsTrayCheckBox.IsChecked = SettingsService.Current.MinimizeToTray;
+            SettingsNotifyCheckBox.IsChecked = SettingsService.Current.AutoCleanNotify;
+            SettingsSoundCheckBox.IsChecked = SettingsService.Current.SoundEnabled;
+            SettingsDiagnosticLoggingCheckBox.IsChecked = SettingsService.Current.DiagnosticLoggingEnabled;
 
-        // The runtime switch the cues actually read. It used to be written only by the
-        // header toggle, at its default true otherwise, so a muted app came back loud and
-        // the checkbox agreed with the setting while the audio did not.
-        SoundService.IsSoundEnabled = SettingsService.Current.SoundEnabled;
-        if (SettingsShellContextMenuCheckBox != null)
-        {
-            SettingsShellContextMenuCheckBox.IsChecked = SettingsService.Current.EnableShellContextMenu || ShellExtensionService.IsRegistered();
-        }
-        if (SettingsWeeklyTaskCheckBox != null)
-        {
-            SettingsWeeklyTaskCheckBox.IsChecked = SettingsService.Current.EnableWeeklyScheduledTask || TaskSchedulerService.IsTaskScheduled();
-        }
-
-        // Safety & Disk
-        SettingsRecycleBinCheckBox.IsChecked = SettingsService.Current.SendToRecycleBin;
-        SettingsLowDiskAlertCheckBox.IsChecked = SettingsService.Current.LowDiskAlertEnabled;
-        if (SettingsAggressivePruneCheckBox != null)
-        {
-            SettingsAggressivePruneCheckBox.IsChecked = SettingsService.Current.AggressiveEmptyFolderPrune;
-        }
-
-        if (SettingsExcludedPathsListBox != null)
-        {
-            SettingsExcludedPathsListBox.ItemsSource = new ObservableCollection<string>(SettingsService.Current.CustomPathExclusions);
-        }
-        if (SettingsExcludedExtensionsListBox != null)
-        {
-            SettingsExcludedExtensionsListBox.ItemsSource = new ObservableCollection<string>(SettingsService.Current.CustomExtensionExclusions);
-        }
-
-        foreach (ComboBoxItem candidate in SettingsDiskThresholdComboBox.Items)
-        {
-            if (candidate.Tag is string dtag && int.TryParse(dtag, out int dval) && dval == SettingsService.Current.LowDiskAlertThresholdGb)
+            // The runtime switch the cues actually read. It used to be written only by the
+            // header toggle, at its default true otherwise, so a muted app came back loud and
+            // the checkbox agreed with the setting while the audio did not.
+            SoundService.IsSoundEnabled = SettingsService.Current.SoundEnabled;
+            if (SettingsShellContextMenuCheckBox != null)
             {
-                SettingsDiskThresholdComboBox.SelectedItem = candidate;
-                break;
+                SettingsShellContextMenuCheckBox.IsChecked = SettingsService.Current.EnableShellContextMenu || ShellExtensionService.IsRegistered();
             }
-        }
-
-        // AutoPilot Idle Cleaning
-        if (SettingsIdleCleanCheckBox != null)
-        {
-            SettingsIdleCleanCheckBox.IsChecked = SettingsService.Current.AutoCleanOnIdle;
-        }
-        if (SettingsIdleMinutesComboBox != null)
-        {
-            foreach (ComboBoxItem candidate in SettingsIdleMinutesComboBox.Items)
+            if (SettingsWeeklyTaskCheckBox != null)
             {
-                if (candidate.Tag is string itag && int.TryParse(itag, out int ival) && ival == SettingsService.Current.AutoCleanIdleMinutes)
+                SettingsWeeklyTaskCheckBox.IsChecked = SettingsService.Current.EnableWeeklyScheduledTask || TaskSchedulerService.IsTaskScheduled();
+            }
+
+            // Safety & Disk
+            SettingsRecycleBinCheckBox.IsChecked = SettingsService.Current.SendToRecycleBin;
+            SettingsLowDiskAlertCheckBox.IsChecked = SettingsService.Current.LowDiskAlertEnabled;
+            if (SettingsAggressivePruneCheckBox != null)
+            {
+                SettingsAggressivePruneCheckBox.IsChecked = SettingsService.Current.AggressiveEmptyFolderPrune;
+            }
+
+            if (SettingsExcludedPathsListBox != null)
+            {
+                SettingsExcludedPathsListBox.ItemsSource = new ObservableCollection<string>(SettingsService.Current.CustomPathExclusions);
+            }
+            if (SettingsExcludedExtensionsListBox != null)
+            {
+                SettingsExcludedExtensionsListBox.ItemsSource = new ObservableCollection<string>(SettingsService.Current.CustomExtensionExclusions);
+            }
+
+            foreach (ComboBoxItem candidate in SettingsDiskThresholdComboBox.Items)
+            {
+                if (candidate.Tag is string dtag && int.TryParse(dtag, out int dval) && dval == SettingsService.Current.LowDiskAlertThresholdGb)
                 {
-                    SettingsIdleMinutesComboBox.SelectedItem = candidate;
+                    SettingsDiskThresholdComboBox.SelectedItem = candidate;
                     break;
                 }
             }
-        }
 
-        // Updates & Release Engine
-        SettingsCheckUpdatesCheckBox.IsChecked = SettingsService.Current.CheckUpdatesOnStartup;
-        SettingsAutoDownloadCheckBox.IsChecked = SettingsService.Current.AutoDownloadUpdates;
-        SettingsVersionText.Text = BuildInfo.VersionWithPatchDisplay;
-        ManualCheckStatusText.Text = $"Official Release: {BuildInfo.VersionWithPatchDisplay}";
-        SettingsLastCheckedText.Text = string.IsNullOrEmpty(SettingsService.Current.LastUpdateCheckTimestamp)
-            ? "Last checked: Never"
-            : $"Last checked: {SettingsService.Current.LastUpdateCheckTimestamp}";
-
-        foreach (ComboBoxItem uc in SettingsUpdateChannelComboBox.Items)
-        {
-            if (uc.Tag is string uct && string.Equals(uct, SettingsService.Current.UpdateChannel, StringComparison.OrdinalIgnoreCase))
+            // AutoPilot Idle Cleaning
+            if (SettingsIdleCleanCheckBox != null)
             {
-                SettingsUpdateChannelComboBox.SelectedItem = uc;
-                break;
+                SettingsIdleCleanCheckBox.IsChecked = SettingsService.Current.AutoCleanOnIdle;
             }
-        }
-
-        foreach (ComboBoxItem uf in SettingsUpdateFrequencyComboBox.Items)
-        {
-            if (uf.Tag is string uft && int.TryParse(uft, out int ufval) && ufval == SettingsService.Current.UpdateCheckFrequencyDays)
+            if (SettingsIdleMinutesComboBox != null)
             {
-                SettingsUpdateFrequencyComboBox.SelectedItem = uf;
-                break;
+                foreach (ComboBoxItem candidate in SettingsIdleMinutesComboBox.Items)
+                {
+                    if (candidate.Tag is string itag && int.TryParse(itag, out int ival) && ival == SettingsService.Current.AutoCleanIdleMinutes)
+                    {
+                        SettingsIdleMinutesComboBox.SelectedItem = candidate;
+                        break;
+                    }
+                }
             }
-        }
 
-        // Find matching interval combo box item (no loop needed — just pick by tag)
-        ComboBoxItem? foundInterval = null;
-        foreach (ComboBoxItem candidate in SettingsIntervalComboBox.Items)
-        {
-            if (candidate.Tag is string itag && int.TryParse(itag, out int ival) && ival == SettingsService.Current.AutoCleanIntervalHours)
+            // Updates & Release Engine
+            SettingsCheckUpdatesCheckBox.IsChecked = SettingsService.Current.CheckUpdatesOnStartup;
+            SettingsAutoDownloadCheckBox.IsChecked = SettingsService.Current.AutoDownloadUpdates;
+            SettingsVersionText.Text = BuildInfo.VersionWithPatchDisplay;
+            ManualCheckStatusText.Text = $"Official Release: {BuildInfo.VersionWithPatchDisplay}";
+            SettingsLastCheckedText.Text = string.IsNullOrEmpty(SettingsService.Current.LastUpdateCheckTimestamp)
+                ? "Last checked: Never"
+                : $"Last checked: {SettingsService.Current.LastUpdateCheckTimestamp}";
+
+            foreach (ComboBoxItem uc in SettingsUpdateChannelComboBox.Items)
             {
-                foundInterval = candidate;
-                break;
+                if (uc.Tag is string uct && string.Equals(uct, SettingsService.Current.UpdateChannel, StringComparison.OrdinalIgnoreCase))
+                {
+                    SettingsUpdateChannelComboBox.SelectedItem = uc;
+                    break;
+                }
             }
-        }
-        SettingsIntervalComboBox.SelectedItem = foundInterval;
 
-        // Memory Optimizer settings
-        MemoryAutoOptCheckBox.IsChecked = SettingsService.Current.MemoryAutoOptimizeEnabled;
-        MemoryShowInTrayCheckBox.IsChecked = SettingsService.Current.MemoryShowInTray;
-        MemoryAlwaysOnTopCheckBox.IsChecked = SettingsService.Current.MemoryAlwaysOnTop;
-        MemoryCompactModeCheckBox.IsChecked = SettingsService.Current.MemoryCompactMode;
-        MemoryCloseToTrayCheckBox.IsChecked = SettingsService.Current.MemoryCloseToTray;
-        MemoryShowNotifyCheckBox.IsChecked = SettingsService.Current.MemoryShowNotifications;
-
-        foreach (ComboBoxItem mi in MemoryAutoOptIntervalComboBox.Items)
-        {
-            if (mi.Tag is string mt && int.TryParse(mt, out int mh) && mh == SettingsService.Current.MemoryAutoOptimizeIntervalHours)
+            foreach (ComboBoxItem uf in SettingsUpdateFrequencyComboBox.Items)
             {
-                MemoryAutoOptIntervalComboBox.SelectedItem = mi;
-                break;
+                if (uf.Tag is string uft && int.TryParse(uft, out int ufval) && ufval == SettingsService.Current.UpdateCheckFrequencyDays)
+                {
+                    SettingsUpdateFrequencyComboBox.SelectedItem = uf;
+                    break;
+                }
             }
-        }
 
-        foreach (ComboBoxItem mt in MemoryThresholdComboBox.Items)
-        {
-            if (mt.Tag is string ttt && int.TryParse(ttt, out int tv) && tv == SettingsService.Current.MemoryAutoOptimizeFreeRamThresholdPercent)
+            // Find matching interval combo box item (no loop needed — just pick by tag)
+            ComboBoxItem? foundInterval = null;
+            foreach (ComboBoxItem candidate in SettingsIntervalComboBox.Items)
             {
-                MemoryThresholdComboBox.SelectedItem = mt;
-                break;
+                if (candidate.Tag is string itag && int.TryParse(itag, out int ival) && ival == SettingsService.Current.AutoCleanIntervalHours)
+                {
+                    foundInterval = candidate;
+                    break;
+                }
             }
+            SettingsIntervalComboBox.SelectedItem = foundInterval;
+
+            foreach (ComboBoxItem theme in SettingsThemeModeComboBox.Items)
+            {
+                if (theme.Tag is string themeTag && string.Equals(
+                        themeTag, SettingsService.Current.ThemeMode.ToString(), StringComparison.OrdinalIgnoreCase))
+                {
+                    SettingsThemeModeComboBox.SelectedItem = theme;
+                    break;
+                }
+            }
+
+            // Memory Optimizer settings
+            MemoryAutoOptCheckBox.IsChecked = SettingsService.Current.MemoryAutoOptimizeEnabled;
+            MemoryShowInTrayCheckBox.IsChecked = SettingsService.Current.MemoryShowInTray;
+            MemoryAlwaysOnTopCheckBox.IsChecked = SettingsService.Current.MemoryAlwaysOnTop;
+            MemoryCompactModeCheckBox.IsChecked = SettingsService.Current.MemoryCompactMode;
+            MemoryCloseToTrayCheckBox.IsChecked = SettingsService.Current.MemoryCloseToTray;
+            MemoryShowNotifyCheckBox.IsChecked = SettingsService.Current.MemoryShowNotifications;
+
+            foreach (ComboBoxItem mi in MemoryAutoOptIntervalComboBox.Items)
+            {
+                if (mi.Tag is string mt && int.TryParse(mt, out int mh) && mh == SettingsService.Current.MemoryAutoOptimizeIntervalHours)
+                {
+                    MemoryAutoOptIntervalComboBox.SelectedItem = mi;
+                    break;
+                }
+            }
+
+            foreach (ComboBoxItem mt in MemoryThresholdComboBox.Items)
+            {
+                if (mt.Tag is string ttt && int.TryParse(ttt, out int tv) && tv == SettingsService.Current.MemoryAutoOptimizeFreeRamThresholdPercent)
+                {
+                    MemoryThresholdComboBox.SelectedItem = mt;
+                    break;
+                }
+            }
+
+            // AI & Online Intelligence
+            LoadAiSettingsIntoUi();
+
+            ApplyMemorySettingsToWindow();
         }
-
-        // AI & Online Intelligence
-        LoadAiSettingsIntoUi();
-
-        ApplyMemorySettingsToWindow();
+        finally
+        {
+            SuppressSettingsLoad = false;
+        }
     }
 
 
@@ -673,49 +736,79 @@ public partial class MainWindow : Window
         }
     }
 
-    private void UpdateDriveTelemetry(long additionalFreedBytes = 0)
+    private int _driveTelemetrySequence;
+
+    private async void UpdateDriveTelemetry(long additionalFreedBytes = 0)
     {
-        var telemetry = DriveTelemetryService.GetSystemDriveTelemetry();
-        string osLabel = LocalizationService.Get("DriveOsLabel");
-        DriveTelemetryLabel.Text = osLabel.Contains("C:")
-            ? osLabel.Replace("C:", telemetry.DriveLetter.TrimEnd('\\'))
-            : $"{osLabel} ({telemetry.DriveLetter})";
-        DriveTelemetryPercentage.Text = $"{telemetry.FreePercentage:F1}% {LocalizationService.Get("DriveFree")}";
-        DriveTelemetryDetails.Text = $"{telemetry.FormattedFree} {LocalizationService.Get("DriveOf")} {telemetry.FormattedTotal}";
-        DriveUsageBar.Value = telemetry.UsedPercentage;
+        int sequence = Interlocked.Increment(ref _driveTelemetrySequence);
 
-        // The health pill is gone: this button opens a report for every drive, so its
-        // colour reflects the worst verdict Windows reports across all of them. The
-        // enumeration runs on the UI thread only when it is cheap - it reads WMI, so
-        // it stays inside the existing try/catch and falls back to the last paint.
-        try
+        // WMI/SMART queries are tens to hundreds of milliseconds each. Running them on
+        // the UI handler made first paint and every post-clean refresh stutter.
+        var snapshot = await Task.Run(() =>
         {
-            var drives = DriveHealthService.GetAllDriveHealth();
-            var worst = DriveHealthInfo.Worst(drives);
-            DrivesHealthBtnText.Text = LocalizationService.Get("DrivesHealth");
-            DrivesHealthBtn.ToolTip = drives.Count switch
+            var telemetry = DriveTelemetryService.GetSystemDriveTelemetry();
+            string tooltip;
+            string color = "#94A3B8";
+            try
             {
-                0 => "No storage devices were found.",
-                1 => $"{drives[0].DisplayName}: {drives[0].HealthStatus}",
-                _ => worst is null
-                    ? $"{drives.Count} storage devices connected. Windows reported no health verdict."
-                    : $"{drives.Count} storage devices connected. Worst: {worst.DisplayName} - {worst.HealthStatus}"
-            };
-
-            if (new BrushConverter().ConvertFromString(worst?.HealthColor ?? "#94A3B8") is Brush healthBrush)
-            {
-                DrivesHealthBtnIcon.Foreground = healthBrush;
+                var drives = DriveHealthService.GetAllDriveHealth();
+                var worst = DriveHealthInfo.Worst(drives);
+                tooltip = drives.Count switch
+                {
+                    0 => "No storage devices were found.",
+                    1 => $"{drives[0].DisplayName}: {drives[0].HealthStatus}",
+                    _ => worst is null
+                        ? $"{drives.Count} storage devices connected. Windows reported no health verdict."
+                        : $"{drives.Count} storage devices connected. Worst: {worst.DisplayName} - {worst.HealthStatus}"
+                };
+                color = worst?.HealthColor ?? "#94A3B8";
             }
-        }
-        catch { }
+            catch
+            {
+                tooltip = "Drive health information is unavailable.";
+            }
+            return (telemetry, tooltip, color);
+        });
 
-        if (additionalFreedBytes > 0)
+        if (sequence != _driveTelemetrySequence) return;
+
+        _ = Dispatcher.BeginInvoke(() =>
         {
-            _sessionTotalFreed += additionalFreedBytes;
-            HeroSubtext.Text = $"Reclaimed {TargetFolderInfo.FormatBytes(_sessionTotalFreed)} this session • {telemetry.FormattedFree} currently free";
-        }
+            var (telemetry, tooltip, color) = snapshot;
+            string osLabel = LocalizationService.Get("DriveOsLabel");
+            DriveTelemetryLabel.Text = osLabel.Contains("C:")
+                ? osLabel.Replace("C:", telemetry.DriveLetter.TrimEnd('\\'))
+                : $"{osLabel} ({telemetry.DriveLetter})";
 
-        TrayService.CheckLowDiskSpaceAndNotify(telemetry);
+            if (!telemetry.MeasurementSucceeded)
+            {
+                DriveTelemetryPercentage.Text = "Unavailable";
+                DriveTelemetryDetails.Text = "Windows did not report drive space";
+                DriveUsageBar.Value = 0;
+            }
+            else
+            {
+                DriveTelemetryPercentage.Text = $"{telemetry.FreePercentage:F1}% {LocalizationService.Get("DriveFree")}";
+                DriveTelemetryDetails.Text = $"{telemetry.FormattedFree} {LocalizationService.Get("DriveOf")} {telemetry.FormattedTotal}";
+                DriveUsageBar.Value = telemetry.UsedPercentage;
+            }
+
+            DrivesHealthBtnText.Text = LocalizationService.Get("DrivesHealth");
+            DrivesHealthBtn.ToolTip = tooltip;
+            if (new BrushConverter().ConvertFromString(color) is Brush healthBrush)
+                DrivesHealthBtnIcon.Foreground = healthBrush;
+
+            if (additionalFreedBytes > 0)
+            {
+                _sessionTotalFreed += additionalFreedBytes;
+                string freeText = telemetry.MeasurementSucceeded
+                    ? $"{telemetry.FormattedFree} currently free"
+                    : "drive space unavailable";
+                HeroSubtext.Text = $"Reclaimed {TargetFolderInfo.FormatBytes(_sessionTotalFreed)} this session • {freeText}";
+            }
+
+            TrayService.CheckLowDiskSpaceAndNotify(telemetry);
+        });
     }
 
     /// <summary>
@@ -1261,6 +1354,12 @@ public partial class MainWindow : Window
         if (ForceDeleteModalOverlay != null)
             ForceDeleteModalOverlay.Visibility = (view == WorkspaceView.ForceDelete) ? Visibility.Visible : Visibility.Collapsed;
 
+        // The one authored moment in the shipped shell: the surface that just appeared
+        // lifts into place. Only the incoming surface animates - outgoing ones collapse
+        // immediately, so a fast tab change never queues eight storyboards at once.
+        FrameworkElement? incoming = ResolveWorkspaceSurface(view);
+        if (incoming != null) ShellMotion.Enter(incoming);
+
         UpdateWorkspaceNavButtons(view);
 
         switch (view)
@@ -1269,7 +1368,17 @@ public partial class MainWindow : Window
                 UpdateMemoryTelemetry();
                 break;
             case WorkspaceView.LargeFiles:
-                PopulateLargeFileDrives();
+                // Populating the scope/size combos changes their selection; suppress that
+                // event so the single explicit scan below is the only one that starts.
+                _suppressLargeFileFilterChange = true;
+                try
+                {
+                    PopulateLargeFileDrives();
+                }
+                finally
+                {
+                    _suppressLargeFileFilterChange = false;
+                }
                 _ = RunLargeFileScanAsync();
                 break;
             case WorkspaceView.Startup:
@@ -1293,6 +1402,20 @@ public partial class MainWindow : Window
         }
     }
 
+    /// <summary>The single surface that owns the screen for a workspace view.</summary>
+    private FrameworkElement? ResolveWorkspaceSurface(WorkspaceView view) => view switch
+    {
+        WorkspaceView.Cleaner => CleanerWorkspaceView,
+        WorkspaceView.LargeFiles => LargeFilesModalOverlay,
+        WorkspaceView.Startup => StartupModalOverlay,
+        WorkspaceView.Processes => ProcessModalOverlay,
+        WorkspaceView.Memory => MemoryModalOverlay,
+        WorkspaceView.SystemRepair => SystemRepairModalOverlay,
+        WorkspaceView.Apps => AppUninstallModalOverlay,
+        WorkspaceView.ForceDelete => ForceDeleteModalOverlay,
+        _ => null
+    };
+
     private void UpdateWorkspaceNavButtons(WorkspaceView view)
     {
         if (ToolCleanerBtn != null) ToolCleanerBtn.Tag = (view == WorkspaceView.Cleaner) ? "Active" : null;
@@ -1303,6 +1426,21 @@ public partial class MainWindow : Window
         if (ToolSystemRepairBtn != null) ToolSystemRepairBtn.Tag = (view == WorkspaceView.SystemRepair) ? "Active" : null;
         if (ToolAppUninstallBtn != null) ToolAppUninstallBtn.Tag = (view == WorkspaceView.Apps) ? "Active" : null;
         if (ToolForceDeleteBtn != null) ToolForceDeleteBtn.Tag = (view == WorkspaceView.ForceDelete) ? "Active" : null;
+
+        // Quiet selection cue: the chosen tab acknowledges the click without moving it.
+        Button? active = view switch
+        {
+            WorkspaceView.Cleaner => ToolCleanerBtn,
+            WorkspaceView.LargeFiles => ToolLargeFilesBtn,
+            WorkspaceView.Startup => ToolStartupBtn,
+            WorkspaceView.Processes => ToolProcessesBtn,
+            WorkspaceView.Memory => ToolMemoryBtn,
+            WorkspaceView.SystemRepair => ToolSystemRepairBtn,
+            WorkspaceView.Apps => ToolAppUninstallBtn,
+            WorkspaceView.ForceDelete => ToolForceDeleteBtn,
+            _ => null
+        };
+        if (active != null) ShellMotion.Pulse(active);
     }
 
     private void OpenAppUninstallModal_Click(object sender, RoutedEventArgs e)

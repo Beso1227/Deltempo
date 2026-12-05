@@ -370,10 +370,9 @@ public class AiReportContractTests
     // --------------------------------------------------------- UI parity ------
 
     [Fact]
-    public void BothApps_RenderTheFullReportCapsule()
+    public void WpfRendersTheFullReportCapsule()
     {
         string wpf = ReadRepoFile("src", "Deltempo.App.Wpf", "MainWindow.xaml");
-        string winui = ReadRepoFile("src", "Deltempo.App.WinUI", "Views", "LargeFilesWorkspaceView.xaml");
 
         // WPF
         Assert.Contains("IsAiAnalyzed", wpf, StringComparison.Ordinal);
@@ -383,14 +382,6 @@ public class AiReportContractTests
         Assert.Contains("AiConfidenceLabel", wpf, StringComparison.Ordinal);
         Assert.Contains("AiImpact", wpf, StringComparison.Ordinal);
         Assert.Contains("If deleted:", wpf, StringComparison.Ordinal);
-
-        // WinUI binds the same LargeFileInfo properties under their non-Ai aliases.
-        Assert.Contains("IsAiAnalyzed", winui, StringComparison.Ordinal);
-        Assert.Contains("WhatItDoes", winui, StringComparison.Ordinal);
-        Assert.Contains("AiCondition", winui, StringComparison.Ordinal);
-        Assert.Contains("AiEvidence", winui, StringComparison.Ordinal);
-        Assert.Contains("AiConfidenceLabel", winui, StringComparison.Ordinal);
-        Assert.Contains("If deleted:", winui, StringComparison.Ordinal);
     }
 
     private static string ReadRepoFile(params string[] parts)

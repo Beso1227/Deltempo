@@ -137,7 +137,7 @@
 <body>
 <p class="kicker">Deltempo &middot; Privacy Policy</p>
 <h1>Privacy Policy</h1>
-<p>Effective for all distribution channels: GitHub Releases (WPF) and Microsoft Store (WinUI).
+<p>Effective for all distribution channels: GitHub Releases and the MSIX package of the WPF app.
 Last updated 2026-10-30.</p>
 
 <div class="card">
@@ -153,8 +153,11 @@ public release metadata of the project.</p>
 <h2>What the app writes on your machine</h2>
 <p>We list everything, because there is nothing to hide:</p>
 <ul>
-  <li><code>%LOCALAPPDATA%\Deltempo\logs\deltempo.log</code> &mdash; rolling operation log (WPF head)
-      and <code>deltempo-winui.log</code> (WinUI head).</li>
+  <li><code>%LOCALAPPDATA%\Deltempo\logs\deltempo.log</code> &mdash; rolling operation log.</li>
+  <li><code>%LOCALAPPDATA%\Deltempo\logs\deltempo-live.ndjson</code> (with <code>.1</code> to
+      <code>.3</code> backups, 2 MB each) &mdash; structured local diagnostic log of app activity,
+      used to debug problems. On by default and controlled by the <em>Diagnostic Log (Local
+      Only)</em> switch in Settings. Secrets and home paths are redacted. It is never uploaded.</li>
   <li><code>%LOCALAPPDATA%\Deltempo\crash.log</code> &mdash; an out-of-process crash note, written
       only when the shell itself crashes. It contains local file-system paths that appear in stack
       traces (for example your user profile path), and is readable by nothing outside this machine.</li>
@@ -171,12 +174,11 @@ local files.</p>
 <ul>
   <li>No accounts, no sign-in requirements, no identifiers assigned to you.</li>
   <li>No data leaves your machine through Deltempo. There is no upload path in the codebase.</li>
-  <li>No purchase, subscription, or advertising integration; the Store listing price is zero
-      for the preview.</li>
+  <li>No purchase, subscription, or advertising integration; the app is free.</li>
 </ul>
 
 <h2>Microsoft Store distribution</h2>
-<p>When Deltempo is installed from the Microsoft Store, the Store platform itself processes
+<p>When Deltempo is installed from the Microsoft Store as an MSIX, the Store platform itself processes
 the install, licensing and update metadata under
 <a href="https://www.microsoft.com/en-us/privacystatement">Microsoft's own privacy statement</a>.
 Deltempo adds nothing to that flow: it does not read Store identifiers, purchase states or

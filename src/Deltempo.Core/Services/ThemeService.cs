@@ -1,15 +1,64 @@
 using System.Windows;
 using System.Windows.Media;
+using Microsoft.Win32;
 
 namespace WinTempCleaner.Services;
 
 public static class ThemeService
 {
-    public static bool IsDarkMode { get; set; } = true;
+    private static AppThemeMode _mode = AppThemeMode.Dark;
 
+    public static AppThemeMode Mode => _mode;
+
+    /// <summary>True for Dark, false for Light, or the Windows app mode for System.</summary>
+    public static bool IsDarkMode => IsDarkForMode(_mode);
+
+    public static bool SystemUsesDarkMode
+    {
+        get
+        {
+            try
+            {
+                object? value = Registry.GetValue(
+                    @"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize",
+                    "AppsUseLightTheme", null);
+                return value is int light ? light == 0 : true;
+            }
+            catch
+            {
+                return true;
+            }
+        }
+    }
+
+    public static bool IsDarkForMode(AppThemeMode mode) => mode switch
+    {
+        AppThemeMode.Dark => true,
+        AppThemeMode.Light => false,
+        _ => SystemUsesDarkMode
+    };
+
+    public static void SetMode(AppThemeMode mode)
+    {
+        _mode = mode;
+        ApplyTheme(IsDarkMode);
+    }
+
+    /// <summary>Legacy entry point: the header toggle picks an explicit Dark/Light mode.</summary>
     public static void SetTheme(bool isDark)
     {
-        IsDarkMode = isDark;
+        _mode = isDark ? AppThemeMode.Dark : AppThemeMode.Light;
+        ApplyTheme(isDark);
+    }
+
+    /// <summary>Re-applies the palette when Windows switches app mode under System mode.</summary>
+    public static void RefreshSystemTheme()
+    {
+        if (_mode == AppThemeMode.System) ApplyTheme(IsDarkMode);
+    }
+
+    private static void ApplyTheme(bool isDark)
+    {
         var res = Application.Current.Resources;
 
         if (isDark)

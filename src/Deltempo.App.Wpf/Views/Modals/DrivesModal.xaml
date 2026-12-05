@@ -93,8 +93,15 @@
                             Padding="12,8"
                             Margin="0,0,0,12">
                         <Grid>
-                            <ScrollViewer x:Name="HealthScroll" VerticalScrollBarVisibility="Auto">
-                                <ItemsControl x:Name="HealthItemsControl">
+                            <ScrollViewer x:Name="HealthScroll" VerticalScrollBarVisibility="Auto" CanContentScroll="True">
+                                <ItemsControl x:Name="HealthItemsControl"
+                                              VirtualizingPanel.IsVirtualizing="True"
+                                              VirtualizingPanel.VirtualizationMode="Recycling">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <VirtualizingStackPanel/>
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
                                             <Border Background="{DynamicResource SurfaceCardBrush}"
@@ -160,8 +167,15 @@
                                 </ItemsControl>
                             </ScrollViewer>
 
-                            <ScrollViewer x:Name="SpeedScroll" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
-                                <ItemsControl x:Name="SpeedItemsControl">
+                            <ScrollViewer x:Name="SpeedScroll" VerticalScrollBarVisibility="Auto" Visibility="Collapsed" CanContentScroll="True">
+                                <ItemsControl x:Name="SpeedItemsControl"
+                                              VirtualizingPanel.IsVirtualizing="True"
+                                              VirtualizingPanel.VirtualizationMode="Recycling">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <VirtualizingStackPanel/>
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
                                             <Border Background="{DynamicResource SurfaceCardBrush}"
