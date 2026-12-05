@@ -15,7 +15,7 @@ const PRECACHE_ASSETS = [
   'fonts/jetbrains-mono-latin-ext.woff2',
   'vendor/lenis.min.js',
   'motion.js?v=3.9.48',
-  'manifest.json?v=3.9.47',
+  'manifest.json?v=3.9.48',
   'favicon.ico',
   'favicon-32.png',
   'favicon-48.png',
