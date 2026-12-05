@@ -3693,6 +3693,11 @@ html.hero-intro .tw-char.is-written {
 }
 
 .icon-band-viewport {
+  /* Vertical room for the cells' sine ride (+/-22px in motion.js): without
+     padding the translated cells cross the viewport's edge and the overflow
+     clips the icons mid-wave. The padding is inside the clip box, so the
+     full travel stays visible at every phase. */
+  padding-block: clamp(1.375rem, 3vw, 1.75rem);
   overflow: hidden;
   -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 14%, #000 86%, transparent 100%);
   mask-image: linear-gradient(90deg, transparent 0%, #000 14%, #000 86%, transparent 100%);
