@@ -510,13 +510,11 @@
       line-height: 1.6;
     }
 
+    /* A snapshot is a normal state, not an alarm: this renders as a quiet
+       footnote in the same voice as .dl-note, never a warning strip. */
     .dl-notice {
       margin: 1rem 0 0;
-      padding: 0.8rem 1rem;
-      border: 1px solid var(--accent-amber-border);
-      border-radius: var(--radius-md);
-      background: var(--accent-amber-bg);
-      color: var(--accent-amber);
+      color: var(--text-low);
       font-size: 0.8rem;
       font-weight: 500;
       line-height: 1.6;
@@ -851,7 +849,7 @@
     <div class="footer-wordmark" aria-hidden="true"><span>DELTEMPO</span></div>
   </footer>
 
-  <script src="downloads.js?v=1.1.0" defer></script>
+  <script src="downloads.js?v=1.2.0" defer></script>
   <button type="button" id="backToTopBtn" class="back-to-top" aria-label="Back to Top" title="Back to Top">
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"></polyline></svg>
   </button>

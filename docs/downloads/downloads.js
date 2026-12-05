@@ -11,8 +11,11 @@
  * the same API.
  *
  * GitHub's counters are not a realtime firehose: the API refreshes them on a
- * short delay, so the page re-checks every two minutes while the tab is
- * visible instead of pretending a socket exists.
+ * short delay, so the page re-checks every ten minutes while the tab is
+ * visible instead of pretending a socket exists. Re-checks send the cached
+ * ETag, so an unchanged answer comes back 304 - which GitHub does not charge
+ * against the unauthenticated rate limit. (Polling every two minutes burned
+ * half the hourly budget per open tab and tripped the limit constantly.)
  */
 (function () {
   'use strict';
@@ -20,7 +23,8 @@
   var REPO = 'Beso1227/Deltempo';
   var API_ROOT = 'https://api.github.com/repos/' + REPO + '/releases';
   var SNAPSHOT_URL = '../downloads.json';
-  var POLL_MS = 120000;
+  var POLL_MS = 600000;
+  var API_CACHE_KEY = 'deltempo-api-cache-v1';
   var MANUAL_COOLDOWN_MS = 20000;
   var RELATIVE_TICK_MS = 5000;
 
@@ -228,24 +232,54 @@
     });
   }
 
+  function readApiCache() {
+    try {
+      var parsed = JSON.parse(window.localStorage.getItem(API_CACHE_KEY) || '{}');
+      return parsed && typeof parsed === 'object' ? parsed : {};
+    } catch (ignored) {
+      return {};
+    }
+  }
+
+  function writeApiCache(cache) {
+    try {
+      window.localStorage.setItem(API_CACHE_KEY, JSON.stringify(cache));
+    } catch (ignored) {
+      // Private mode or a full quota: the page still works, just without
+      // the free 304 revalidations.
+    }
+  }
+
   async function fetchApiReleases() {
+    var cache = readApiCache();
     var all = [];
     for (var page = 1; page <= 10; page += 1) {
-      var response = await fetch(API_ROOT + '?per_page=100&page=' + page, {
+      var url = API_ROOT + '?per_page=100&page=' + page;
+      var cached = cache[url];
+      var headers = { accept: 'application/vnd.github+json' };
+      if (cached && cached.etag) headers['If-None-Match'] = cached.etag;
+      var response = await fetch(url, {
         method: 'GET',
         mode: 'cors',
         credentials: 'omit',
         cache: 'no-cache',
-        headers: { accept: 'application/vnd.github+json' },
+        headers: headers,
       });
-      if (!response.ok) {
-        throw new Error('GitHub API returned ' + response.status);
+      var batch;
+      if (response.status === 304 && cached && Array.isArray(cached.body)) {
+        batch = cached.body;
+      } else {
+        if (!response.ok) {
+          throw new Error('GitHub API returned ' + response.status);
+        }
+        batch = await response.json();
+        if (!Array.isArray(batch)) throw new Error('Unexpected GitHub API payload');
+        cache[url] = { etag: response.headers.get('ETag') || '', body: batch };
       }
-      var batch = await response.json();
-      if (!Array.isArray(batch)) throw new Error('Unexpected GitHub API payload');
       all = all.concat(batch);
       if (batch.length < 100) break;
     }
+    writeApiCache(cache);
     return normalizeApiPayload(all);
   }
 
@@ -334,9 +368,8 @@
       label = 'Offline · showing last data';
     } else if (state.lastError && state.source === 'snapshot') {
       status = 'snapshot';
-      label = 'Snapshot · live API unavailable';
-      note = 'GitHub\u2019s public API is rate-limited or unreachable from this browser. ' +
-        'Showing the snapshot published with the site' +
+      label = 'Snapshot';
+      note = 'Showing the snapshot published with the site' +
         (state.snapshotAt ? ' on ' + formatFileDate(state.snapshotAt) : '') +
         '. It refreshes on the next site deploy.';
     } else if (state.lastError) {
@@ -347,7 +380,7 @@
         '; the page retries automatically.';
     } else if (state.source === 'snapshot') {
       status = 'snapshot';
-      label = 'Snapshot · live API unavailable';
+      label = 'Snapshot';
       note = 'Showing the snapshot published with the site' +
         (state.snapshotAt ? ' on ' + formatFileDate(state.snapshotAt) : '') + '.';
     }
@@ -384,7 +417,7 @@
       return;
     }
     el.updated.textContent = 'Checked ' + relativeTime(Date.now() - state.fetchedAt) +
-      ' · refreshes every 2 minutes';
+      ' · refreshes every 10 minutes';
   }
 
   function updateRefreshButton() {
@@ -946,7 +979,7 @@
     document.addEventListener('visibilitychange', function () {
       if (document.visibilityState !== 'visible') return;
       if (!state.online) return;
-      if (Date.now() - state.fetchedAt > MANUAL_COOLDOWN_MS) refresh('visible');
+      if (Date.now() - state.fetchedAt > POLL_MS) refresh('visible');
       else updateUpdatedLabel();
     });
 
