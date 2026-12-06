@@ -25,7 +25,11 @@
   var SNAPSHOT_URL = '../downloads.json';
   var POLL_MS = 600000;
   var API_CACHE_KEY = 'deltempo-api-cache-v1';
-  var MANUAL_COOLDOWN_MS = 20000;
+  // Anti-spam only: after a MANUAL click the button rests briefly so a
+  // double-click cannot double the API spend. Automatic checks (initial load,
+  // polling, tab visibility) never disable the button - holding it greyed-out
+  // for 20s after every check made it look broken right after page load.
+  var MANUAL_COOLDOWN_MS = 3000;
   var RELATIVE_TICK_MS = 5000;
 
   var SVG_NS = 'http://www.w3.org/2000/svg'; // DevSkim: ignore DS137138 (SVG XML namespace - a fixed spec identifier, never fetched)
@@ -84,7 +88,7 @@
     lastError: null,
     hasData: false,
     loading: false,
-    lastAttempt: 0,
+    lastManualAttempt: 0,
     online: navigator.onLine !== false,
     timer: null,
     tickTimer: null,
@@ -422,7 +426,7 @@
 
   function updateRefreshButton() {
     if (!el.refresh) return;
-    var cooldown = Math.max(0, state.lastAttempt + MANUAL_COOLDOWN_MS - Date.now());
+    var cooldown = Math.max(0, state.lastManualAttempt + MANUAL_COOLDOWN_MS - Date.now());
     var busy = state.loading;
     el.refresh.disabled = busy || cooldown > 0;
     el.refresh.classList.toggle('is-loading', busy);
@@ -934,7 +938,7 @@
   async function refresh(reason) {
     if (state.loading) return;
     state.loading = true;
-    state.lastAttempt = Date.now();
+    if (reason === 'manual') state.lastManualAttempt = Date.now();
     renderStatus();
 
     try {

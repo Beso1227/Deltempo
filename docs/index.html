@@ -41,12 +41,12 @@
   <meta name="twitter:image:alt" content="Deltempo - Pure Precision Windows Cleaner & Memory Optimizer">
 
   <!-- Favicons -->
-  <link rel="icon" type="image/x-icon" href="favicon.ico?v=3.9.49">
-  <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png?v=3.9.49">
-  <link rel="icon" type="image/png" sizes="48x48" href="favicon-48.png?v=3.9.49">
-  <link rel="icon" type="image/png" sizes="64x64" href="favicon-64.png?v=3.9.49">
-  <link rel="icon" type="image/png" sizes="192x192" href="app_icon-192.png?v=3.9.49">
-  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=3.9.49">
+  <link rel="icon" type="image/x-icon" href="favicon.ico?v=3.9.50">
+  <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png?v=3.9.50">
+  <link rel="icon" type="image/png" sizes="48x48" href="favicon-48.png?v=3.9.50">
+  <link rel="icon" type="image/png" sizes="64x64" href="favicon-64.png?v=3.9.50">
+  <link rel="icon" type="image/png" sizes="192x192" href="app_icon-192.png?v=3.9.50">
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=3.9.50">
 
   <!-- Self-hosted webfonts: @font-face lives in style.css; preloading both latin
        files starts the fetch at HTML parse, so the fonts arrive with the
@@ -56,14 +56,14 @@
   <link rel="preload" as="font" type="font/woff2" href="fonts/jetbrains-mono-latin.woff2" crossorigin>
 
   <!-- Core Design System -->
-  <link rel="stylesheet" href="style.css?v=3.9.49">
+  <link rel="stylesheet" href="style.css?v=3.9.50">
 
   <!-- Without scripting the film keeps its native controls, so the pill (which
        would be inert) is not shown at all. -->
   <noscript><style>.video-play{display:none}</style></noscript>
 
   <!-- Web App Manifest (PWA installability) -->
-  <link rel="manifest" href="manifest.json?v=3.9.49">
+  <link rel="manifest" href="manifest.json?v=3.9.50">
 
   <!-- Schema.org JSON-LD Structured Data (Google Knowledge Graph & Rich Results) -->
   <script type="application/ld+json">
@@ -152,7 +152,7 @@
           "url": "https://beso1227.github.io/Deltempo/",
           "logo": {
             "@type": "ImageObject",
-            "url": "https://beso1227.github.io/Deltempo/app_icon.png?v=3.9.49",
+            "url": "https://beso1227.github.io/Deltempo/app_icon.png?v=3.9.50",
             "width": 512,
             "height": 512,
             "caption": "Deltempo"
@@ -195,7 +195,7 @@
         "url": "https://beso1227.github.io/Deltempo/",
         "logo": {
           "@type": "ImageObject",
-          "url": "https://beso1227.github.io/Deltempo/app_icon.png?v=3.9.49",
+          "url": "https://beso1227.github.io/Deltempo/app_icon.png?v=3.9.50",
           "width": 512,
           "height": 512,
           "caption": "Deltempo"
@@ -224,7 +224,7 @@
         "description": "Watch Deltempo in action: 14.8 GB purged in seconds, deep root app uninstallation, NT kernel standby memory trim, duplicate file finder, and treemap visualization with zero telemetry.",
         "thumbnailUrl": [
           "https://beso1227.github.io/Deltempo/deltempo.jpg",
-          "https://beso1227.github.io/Deltempo/app_icon.png?v=3.9.49"
+          "https://beso1227.github.io/Deltempo/app_icon.png?v=3.9.50"
         ],
         "uploadDate": "2026-09-22T00:00:00+00:00",
         "duration": "PT35S",
@@ -348,6 +348,20 @@
           <span class="hero-oneshot-cmd">irm https://beso1227.github.io/Deltempo/win | iex</span>
           <span class="hero-oneshot-copy" id="onelinerBadge">Copy</span>
         </button>
+
+        <!-- Package-manager installs -->
+        <div class="hero-install-row reveal-on-scroll stagger-4">
+          <button type="button" class="hero-oneshot hero-oneshot-sm" data-copy-cmd="winget install --id Beso1227.Deltempo --exact" title="Click to copy the winget install command">
+            <span class="accent-cyan-text">$</span>
+            <span class="hero-oneshot-cmd">winget install --id Beso1227.Deltempo --exact</span>
+            <span class="hero-oneshot-copy">Copy</span>
+          </button>
+          <button type="button" class="hero-oneshot hero-oneshot-sm" data-copy-cmd="choco install deltempo -y" title="Click to copy the Chocolatey install command">
+            <span class="accent-cyan-text">$</span>
+            <span class="hero-oneshot-cmd">choco install deltempo -y</span>
+            <span class="hero-oneshot-copy">Copy</span>
+          </button>
+        </div>
 
         <!-- Proof Row -->
         <div class="hero-proof-row reveal-on-scroll stagger-4">
@@ -998,6 +1012,71 @@
         });
       }
 
+      // Secondary install commands (winget / Chocolatey pills under the
+      // one-liner): same copy strategy — synchronous legacy path first inside
+      // the user gesture, Clipboard API backup, manual select last resort.
+      document.querySelectorAll('[data-copy-cmd]').forEach(function (btn) {
+        const badge = btn.querySelector('.hero-oneshot-copy');
+        const cmdEl = btn.querySelector('.hero-oneshot-cmd');
+        const cmd = btn.getAttribute('data-copy-cmd');
+        let timer = null;
+
+        function setBadge(text, tone) {
+          if (!badge) return;
+          badge.style.background = tone === 'ok' ? 'var(--accent-emerald-bg)' : tone === 'warn' ? 'rgba(255, 196, 0, 0.18)' : '';
+          badge.style.color = tone === 'ok' ? 'var(--accent-emerald)' : tone === 'warn' ? '#FFC400' : '';
+          badge.textContent = text;
+        }
+
+        function resetBadge() {
+          clearTimeout(timer);
+          timer = setTimeout(function () {
+            setBadge('Copy', 'idle');
+            btn.title = 'Click to copy this install command';
+          }, 2400);
+        }
+
+        function selectCmd() {
+          if (!cmdEl || !document.createRange || !window.getSelection) return;
+          try {
+            const range = document.createRange();
+            range.selectNodeContents(cmdEl);
+            const sel = window.getSelection();
+            sel.removeAllRanges();
+            sel.addRange(range);
+          } catch (err) { /* selection is a convenience only */ }
+        }
+
+        function copied() {
+          try { if (window.getSelection) window.getSelection().removeAllRanges(); } catch (err) { /* cosmetic only */ }
+          setBadge('Copied!', 'ok');
+          resetBadge();
+        }
+
+        function blocked() {
+          selectCmd();
+          setBadge('Ctrl+C', 'warn');
+          resetBadge();
+        }
+
+        btn.title = 'Click to copy this install command';
+        btn.addEventListener('click', function (ev) {
+          if (ev && ev.preventDefault) ev.preventDefault();
+          if (tryLegacyExecCopy(cmd)) { copied(); return; }
+          var pending = null;
+          try {
+            pending = (navigator.clipboard && navigator.clipboard.writeText)
+              ? navigator.clipboard.writeText(cmd)
+              : null;
+          } catch (err) { pending = null; }
+          if (pending && typeof pending.then === 'function') {
+            pending.then(copied, blocked);
+          } else {
+            blocked();
+          }
+        });
+      });
+
           })();
   </script>
 
@@ -1008,6 +1087,6 @@
 
   <!-- Cybernetic Motion Engine (Cursor, Micro-tilt, Scroll reveals, Mobile Menu, Scroll Spy) -->
   <script src="vendor/lenis.min.js" defer></script>
-  <script src="motion.js?v=3.9.49" defer></script>
+  <script src="motion.js?v=3.9.50" defer></script>
 </body>
 </html>
