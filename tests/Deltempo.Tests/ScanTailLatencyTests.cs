@@ -76,36 +76,69 @@ public class ScanTailLatencyTests
     }
 
     [Fact]
-    public async Task ComponentStoreCleanup_RunsOnlyOneAnalysisPass()
+    public async Task ComponentStoreCleanup_ReportsMeasuredDelta_NotPreCleanEstimate()
     {
-        DismComponentStoreAnalyzer.InvalidateCache();
-        int analysisCalls = 0;
-        int cleanupCalls = 0;
+        // The cleanup used to report DISM's pre-clean reclaimable estimate as freed
+        // bytes. That estimate is logical payload size (superseded payloads are
+        // largely hardlinked to installed components), so a run reported "2.4 GB
+        // reclaimed" while the post-clean analysis still showed the same 2.4 GB
+        // reclaimable and the volume's free space never moved. The reported figure
+        // is now the measured before/after delta, and zero whenever that delta
+        // cannot be measured (reboot pending, or either analysis unavailable).
+        const long mb = 1024L * 1024;
         var previous = DismComponentStoreAnalyzer.AnalysisOverride;
-        DismComponentStoreAnalyzer.AnalysisOverride = _ =>
-        {
-            Interlocked.Increment(ref analysisCalls);
-            return Task.FromResult<ComponentStoreAnalysis?>(new ComponentStoreAnalysis(
-                10L * 1024 * 1024 * 1024, 0, 1024 * 1024 * 1024, 512 * 1024 * 1024,
-                5, true, DateTime.UtcNow));
-        };
 
-        try
+        async Task<(bool Ok, long Reclaimed, string Message, int Analyses, int Cleanups)> RunScenario(
+            long?[] estimates, int exitCode)
         {
-            var (ok, reclaimed, _) = await CleanerService.RunDismComponentCleanupCoreAsync(
+            DismComponentStoreAnalyzer.InvalidateCache();
+            var queue = new Queue<long?>(estimates);
+            int analysisCalls = 0;
+            int cleanupCalls = 0;
+            DismComponentStoreAnalyzer.AnalysisOverride = _ =>
+            {
+                Interlocked.Increment(ref analysisCalls);
+                long? estimate = queue.Count > 0 ? queue.Dequeue() : null;
+                return Task.FromResult<ComponentStoreAnalysis?>(estimate is null
+                    ? null
+                    : new ComponentStoreAnalysis(0, 0, estimate.Value, 0, 1, true, DateTime.UtcNow));
+            };
+
+            var (ok, reclaimed, message) = await CleanerService.RunDismComponentCleanupCoreAsync(
                 null, CancellationToken.None, resetBase: true,
                 analyzer: null,
                 runner: (_, _, _, _) =>
                 {
                     Interlocked.Increment(ref cleanupCalls);
-                    return Task.FromResult(new ProcessExecutionResult(0, string.Empty, string.Empty));
+                    return Task.FromResult(new ProcessExecutionResult(exitCode, string.Empty, string.Empty));
                 },
                 isAdmin: () => true);
 
-            Assert.True(ok);
-            Assert.True(reclaimed > 0, "The cleanup must report an estimate when no second analysis is run.");
-            Assert.Equal(1, cleanupCalls);
-            Assert.Equal(1, analysisCalls);
+            return (ok, reclaimed, message, analysisCalls, cleanupCalls);
+        }
+
+        try
+        {
+            // Measured delta: 1536 MB reclaimable before, 512 MB after -> 1024 MB truly reclaimed.
+            var measured = await RunScenario(new long?[] { 1536 * mb, 512 * mb }, exitCode: 0);
+            Assert.True(measured.Ok);
+            Assert.Equal(1024 * mb, measured.Reclaimed);
+            Assert.Equal(1, measured.Cleanups);
+            Assert.Equal(2, measured.Analyses);
+
+            // Reboot pending (3010): nothing is measurable yet, so nothing is claimed.
+            var reboot = await RunScenario(new long?[] { 1536 * mb }, exitCode: 3010);
+            Assert.True(reboot.Ok);
+            Assert.Equal(0, reboot.Reclaimed);
+            Assert.Contains("Reboot", reboot.Message);
+            Assert.Equal(1, reboot.Analyses);
+
+            // Post-clean analysis unavailable: cleaned, but the size is not invented.
+            var unmeasured = await RunScenario(new long?[] { 1536 * mb, null }, exitCode: 0);
+            Assert.True(unmeasured.Ok);
+            Assert.Equal(0, unmeasured.Reclaimed);
+            Assert.Equal(1, unmeasured.Cleanups);
+            Assert.Equal(2, unmeasured.Analyses);
         }
         finally
         {

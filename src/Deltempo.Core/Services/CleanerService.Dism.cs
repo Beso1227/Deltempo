@@ -84,24 +84,47 @@ public partial class CleanerService
                 return (false, 0, result.TimedOut ? "DISM timed out." : $"DISM exit code: {result.ExitCode}");
             }
 
-            // A second /AnalyzeComponentStore is another multi-minute servicing run, and
-            // after /ResetBase the real measurement is only valid after a reboot anyway.
-            // Report the pre-clean estimate (the figure Disk Cleanup shows) and drop the
-            // cached snapshot so the next scan measures the new store.
-            long reclaimed = before?.EstimatedReclaimableBytes ?? 0;
             DismComponentStoreAnalyzer.InvalidateCache();
 
             if (result.ExitCode == 3010)
             {
+                // Cleanup registered but only finishes at reboot, so the reclaimable
+                // figure cannot be measured yet. Report zero rather than the pre-clean
+                // estimate: that estimate is logical payload size (superseded payloads
+                // are largely hardlinked to installed components), so reporting it as
+                // reclaimed routinely overstates what reached the volume's free space -
+                // a 2.4 GB estimate was reported "reclaimed" while the post-clean
+                // analysis still showed the same 2.4 GB reclaimable. The next scan
+                // after reboot measures the real result.
                 logAction?.Invoke(
-                    $"Windows Component Store cleanup completed ({TargetFolderInfo.FormatBytes(reclaimed)} reclaimed). A reboot is required to finish.",
+                    "Windows Component Store cleanup completed. A reboot is required to finish; re-run the analysis afterwards to measure the result.",
                     LogLevel.Success);
-                return (true, reclaimed, "Component store cleaned successfully. Reboot required to finish.");
+                return (true, 0, "Component store cleaned successfully. Reboot required to finish.");
             }
 
-            logAction?.Invoke(
-                $"Windows Component Store cleanup completed: {TargetFolderInfo.FormatBytes(reclaimed)} reclaimed.",
-                LogLevel.Success);
+            // Measure, don't estimate: re-analyze and report the delta in DISM's own
+            // reclaimable figure. This costs a second multi-minute servicing run, but
+            // the alternative - reporting the pre-clean estimate as freed bytes -
+            // claims space that never left the disk (see the 3010 note above). The
+            // post-clean analysis is cached, so the following scan reuses it instead
+            // of paying for a third run.
+            var after = await (analyzer ?? (c => DismComponentStoreAnalyzer.AnalyzeAsync(c)))(ct).ConfigureAwait(false);
+            long reclaimed = before != null && after != null
+                ? Math.Max(0, before.EstimatedReclaimableBytes - after.EstimatedReclaimableBytes)
+                : 0;
+
+            if (before != null && after != null)
+            {
+                logAction?.Invoke(
+                    $"Windows Component Store cleanup completed: {TargetFolderInfo.FormatBytes(reclaimed)} reclaimed (measured).",
+                    LogLevel.Success);
+            }
+            else
+            {
+                logAction?.Invoke(
+                    "Windows Component Store cleanup completed (reclaimed size could not be measured).",
+                    LogLevel.Success);
+            }
             return (true, reclaimed, "Component store cleaned successfully.");
         }
         catch (OperationCanceledException)
