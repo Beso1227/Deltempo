@@ -6,9 +6,11 @@ Deltempo safely purges disposable system, developer, and browser caches, recover
 
 One-line install: `irm https://beso1227.github.io/Deltempo/win | iex`
 
+Package managers: winget — `winget install --id Beso1227.Deltempo --exact`; Scoop — `scoop bucket add beso1227 https://github.com/Beso1227/scoop-bucket` then `scoop install deltempo`. A Chocolatey package (`choco install deltempo -y`) is prepared in the repository and listed once published.
+
 **Quick answers**
 
-- **What is Deltempo?** A free, portable, open-source Windows cleaner, deep app uninstaller, duplicate file finder, and NT memory optimizer for Windows 10 and 11 (64-bit).
+- **What is Deltempo?** A free, portable, open-source Windows cleaner, deep app uninstaller, duplicate file finder, and NT memory optimizer for Windows 10 and 11 (x64 and ARM64).
 - **Is it free?** Yes. MIT licensed, no paid tier, no account, no advertising.
 - **Does it collect telemetry?** No. There are no analytics libraries, ad SDKs, or background beacons. The only network feature is an optional update check that reads public GitHub release metadata over HTTPS.
 - **Does it need an installer?** No. The app is a single portable `.exe`. A one-line PowerShell installer is available if you prefer it.
@@ -19,7 +21,7 @@ One-line install: `irm https://beso1227.github.io/Deltempo/win | iex`
 
 **Limitations**
 
-- Windows 10 and Windows 11 on x64 only; no macOS, Linux, ARM64, or 32-bit build.
+- Windows 10 and Windows 11 on x64 and ARM64; no macOS, Linux, or 32-bit build.
 - Cleaning is limited to an explicit allowlist of disposable scopes. Load-bearing paths are refused by design, so space held by those directories is not reclaimed.
 - The memory optimizer flushes the standby list and trims working sets: it is cache eviction, not additional physical RAM.
 - Optional AI verdicts require a user-supplied API key and network access; without a key only offline heuristics run.
@@ -65,5 +67,5 @@ One-line install: `irm https://beso1227.github.io/Deltempo/win | iex`
 
 ## Machine-readable context
 
-- [Full AI Context](https://beso1227.github.io/Deltempo/llms-full.txt?v=a21a10038757): Complete machine-readable capabilities, CLI reference, comparisons, and FAQs
-- [Machine Catalog](https://beso1227.github.io/Deltempo/ai-catalog.json?v=a21a10038757): Structured product metadata, also served at the discovery path /.well-known/ai-catalog.json
+- [Full AI Context](https://beso1227.github.io/Deltempo/llms-full.txt?v=9d1b9926e3b3): Complete machine-readable capabilities, CLI reference, comparisons, and FAQs
+- [Machine Catalog](https://beso1227.github.io/Deltempo/ai-catalog.json?v=9d1b9926e3b3): Structured product metadata, also served at the discovery path /.well-known/ai-catalog.json

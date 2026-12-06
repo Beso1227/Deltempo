@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Download Deltempo — Windows Cleaner &amp; Memory Optimizer</title>
-  <meta name="description" content="Download Deltempo for Windows 10 and 11 (64-bit). Portable, open-source cleaner with NT memory optimizer, zero telemetry, one-line install.">
+  <meta name="description" content="Download Deltempo for Windows 10 and 11 (x64 and ARM64). Portable, open-source cleaner with NT memory optimizer, zero telemetry, one-line install.">
   <meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1">
   <meta name="author" content="Beso1227">
   <meta name="application-name" content="Deltempo">
@@ -79,7 +79,7 @@
         "applicationCategory": "UtilitiesApplication",
         "operatingSystem": "Windows 10, Windows 11 (64-bit)",
         "isAccessibleForFree": true,
-        "dateModified": "2026-11-05",
+        "dateModified": "2026-12-06",
         "offers": {
           "@type": "Offer",
           "price": "0",
@@ -114,7 +114,7 @@
         "@id": "https://beso1227.github.io/Deltempo/download/#webpage",
         "url": "https://beso1227.github.io/Deltempo/download/",
         "name": "Download Deltempo — Windows Cleaner & Memory Optimizer",
-        "description": "Download Deltempo for Windows 10 and 11 (64-bit). Portable, open-source cleaner with NT memory optimizer, zero telemetry, one-line install.",
+        "description": "Download Deltempo for Windows 10 and 11 (x64 and ARM64). Portable, open-source cleaner with NT memory optimizer, zero telemetry, one-line install.",
         "inLanguage": "en",
         "isPartOf": {
           "@id": "https://beso1227.github.io/Deltempo/#website"
@@ -128,10 +128,10 @@
   }
 </script>
   <!-- Machine-readable context for AI agents -->
-  <link rel="describedby" href="../llms.txt?v=a21a10038757" title="llms.txt - the LLM-readable context for Deltempo">
-  <link rel="alternate" type="text/plain" href="../llms.txt?v=a21a10038757" title="llms.txt - LLM context for Deltempo">
-  <link rel="alternate" type="text/plain" href="../llms-full.txt?v=a21a10038757" title="llms-full.txt - the complete LLM-readable context for Deltempo">
-  <link rel="alternate" type="application/json" href="../ai-catalog.json?v=a21a10038757" title="AI Agent Catalog">
+  <link rel="describedby" href="../llms.txt?v=9d1b9926e3b3" title="llms.txt - the LLM-readable context for Deltempo">
+  <link rel="alternate" type="text/plain" href="../llms.txt?v=9d1b9926e3b3" title="llms.txt - LLM context for Deltempo">
+  <link rel="alternate" type="text/plain" href="../llms-full.txt?v=9d1b9926e3b3" title="llms-full.txt - the complete LLM-readable context for Deltempo">
+  <link rel="alternate" type="application/json" href="../ai-catalog.json?v=9d1b9926e3b3" title="AI Agent Catalog">
 </head>
 <body>
   <svg class="icon-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false" style="position:absolute;width:0;height:0;overflow:hidden">
@@ -203,7 +203,7 @@
   <main id="main" class="container download-main">
     <div class="section-header reveal-on-scroll">
       <h1 class="section-title">Download Deltempo for Windows</h1>
-      <p class="section-subtitle">Official standalone binaries for Windows 10 &amp; 11 (64-bit). Portable, zero telemetry, and SHA-256 verified.</p>
+      <p class="section-subtitle">Official standalone binaries for Windows 10 &amp; 11 (x64 and ARM64). Portable, zero telemetry, and SHA-256 verified.</p>
       <p class="download-card-meta"><a href="../downloads/" class="text-accent-link">See the live, interactive download chart &rarr;</a></p>
     </div>
 
@@ -263,6 +263,23 @@
           </button>
           <span class="download-oneliner-hint"># PowerShell 5.1+ or PowerShell 7</span>
         </div>
+        <div class="hero-install-row" style="margin: 0.85rem 0 0; justify-content: flex-start;">
+          <button type="button" class="hero-oneshot hero-oneshot-sm" data-copy-cmd="winget install --id Beso1227.Deltempo --exact" title="Click to copy the winget install command">
+            <span class="accent-cyan-text">$</span>
+            <span class="hero-oneshot-cmd">winget install --id Beso1227.Deltempo --exact</span>
+            <span class="hero-oneshot-copy">Copy</span>
+          </button>
+          <button type="button" class="hero-oneshot hero-oneshot-sm" data-copy-cmd="scoop bucket add beso1227 https://github.com/Beso1227/scoop-bucket; scoop install deltempo" title="Click to copy the Scoop install commands">
+            <span class="accent-cyan-text">$</span>
+            <span class="hero-oneshot-cmd">scoop bucket add beso1227 https://github.com/Beso1227/scoop-bucket; scoop install deltempo</span>
+            <span class="hero-oneshot-copy">Copy</span>
+          </button>
+          <button type="button" class="hero-oneshot hero-oneshot-sm" data-copy-cmd="choco install deltempo -y" title="Click to copy the Chocolatey install command">
+            <span class="accent-cyan-text">$</span>
+            <span class="hero-oneshot-cmd">choco install deltempo -y</span>
+            <span class="hero-oneshot-copy">Copy</span>
+          </button>
+        </div>
       </div>
     </div>
 
@@ -277,11 +294,11 @@
           <tbody>
             <tr class="specs-row">
               <td class="specs-label">Operating System</td>
-              <td class="specs-val">Windows 10 (Build 1809+) or Windows 11 (64-bit)</td>
+              <td class="specs-val">Windows 10 (build 1809+) or Windows 11 — x64 or ARM64
             </tr>
             <tr class="specs-row">
               <td class="specs-label">Architecture</td>
-              <td class="specs-val">win-x64 (Native 64-bit)</td>
+              <td class="specs-val">win-x64 and win-arm64 (native builds)
             </tr>
             <tr class="specs-row">
               <td class="specs-label">Framework / Runtime</td>
@@ -506,6 +523,70 @@
           copyOnelinerNow();
         });
       }
+
+      // Secondary install commands (winget / Scoop / Chocolatey pills):
+      // same copy strategy as the one-liner above.
+      document.querySelectorAll('[data-copy-cmd]').forEach(function (btn) {
+        const badge = btn.querySelector('.hero-oneshot-copy');
+        const cmdEl = btn.querySelector('.hero-oneshot-cmd');
+        const cmd = btn.getAttribute('data-copy-cmd');
+        let timer = null;
+
+        function setBadge(text, tone) {
+          if (!badge) return;
+          badge.style.background = tone === 'ok' ? 'var(--accent-emerald-bg)' : tone === 'warn' ? 'rgba(255, 196, 0, 0.18)' : '';
+          badge.style.color = tone === 'ok' ? 'var(--accent-emerald)' : tone === 'warn' ? '#FFC400' : '';
+          badge.textContent = text;
+        }
+
+        function resetBadge() {
+          clearTimeout(timer);
+          timer = setTimeout(function () {
+            setBadge('Copy', 'idle');
+            btn.title = 'Click to copy this install command';
+          }, 2400);
+        }
+
+        function selectCmd() {
+          if (!cmdEl || !document.createRange || !window.getSelection) return;
+          try {
+            const range = document.createRange();
+            range.selectNodeContents(cmdEl);
+            const sel = window.getSelection();
+            sel.removeAllRanges();
+            sel.addRange(range);
+          } catch (err) { /* selection is a convenience only */ }
+        }
+
+        function copied() {
+          try { if (window.getSelection) window.getSelection().removeAllRanges(); } catch (err) { /* cosmetic only */ }
+          setBadge('Copied!', 'ok');
+          resetBadge();
+        }
+
+        function blocked() {
+          selectCmd();
+          setBadge('Ctrl+C', 'warn');
+          resetBadge();
+        }
+
+        btn.title = 'Click to copy this install command';
+        btn.addEventListener('click', function (ev) {
+          if (ev && ev.preventDefault) ev.preventDefault();
+          if (tryLegacyExecCopy(cmd)) { copied(); return; }
+          var pending = null;
+          try {
+            pending = (navigator.clipboard && navigator.clipboard.writeText)
+              ? navigator.clipboard.writeText(cmd)
+              : null;
+          } catch (err) { pending = null; }
+          if (pending && typeof pending.then === 'function') {
+            pending.then(copied, blocked);
+          } else {
+            blocked();
+          }
+        });
+      });
 
           })();
   </script>

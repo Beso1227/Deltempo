@@ -50,7 +50,7 @@
   <p>
     <a href="https://dotnet.microsoft.com/"><picture><source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/badge/.NET-10-512BD4?style=for-the-badge&label=RUNTIME&logo=dotnet&logoColor=white&labelColor=16212B"><img alt=".NET 10" src="https://img.shields.io/badge/.NET-10-512BD4?style=for-the-badge&label=RUNTIME&logo=dotnet&logoColor=white" height="28" /></picture></a>
     <a href="https://learn.microsoft.com/dotnet/csharp/"><picture><source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/badge/C%23-14-239120?style=for-the-badge&label=LANGUAGE&logo=csharp&logoColor=white&labelColor=16212B"><img alt="C# 14" src="https://img.shields.io/badge/C%23-14-239120?style=for-the-badge&label=LANGUAGE&logo=csharp&logoColor=white" height="28" /></picture></a>
-    <a href="#at-a-glance"><picture><source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/badge/windows_10_%2F_11_x64-0078D4?style=for-the-badge&label=PLATFORM&logo=windows&labelColor=16212B"><img alt="Platform Support" src="https://img.shields.io/badge/windows_10_%2F_11_x64-0078D4?style=for-the-badge&label=PLATFORM&logo=windows" height="28" /></picture></a>
+    <a href="#at-a-glance"><picture><source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/badge/windows_10_%2F_11_x64_arm64-0078D4?style=for-the-badge&label=PLATFORM&logo=windows&labelColor=16212B"><img alt="Platform Support" src="https://img.shields.io/badge/windows_10_%2F_11_x64_arm64-0078D4?style=for-the-badge&label=PLATFORM&logo=windows" height="28" /></picture></a>
     <a href="https://github.com/Beso1227/Deltempo/releases/latest"><picture><source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/badge/portable_single--file-F59E0B?style=for-the-badge&label=BINARY&labelColor=16212B"><img alt="Portable Single-File" src="https://img.shields.io/badge/portable_single--file-F59E0B?style=for-the-badge&label=BINARY" height="28" /></picture></a>
   </p>
 
@@ -405,7 +405,20 @@ irm https://beso1227.github.io/Deltempo/win-cli | iex
 
 If the manifest cannot be read, or the hash does not match, the installer aborts and runs nothing it downloaded — verification is never skipped. Note that `iex` accepts no arguments, so the target is selected by the entry point rather than a `-Cli` switch.
 
-### Option 3: The `deltempo` Command
+### Option 3: Package Managers (winget / Scoop)
+
+```powershell
+winget install --id Beso1227.Deltempo --exact
+```
+
+```powershell
+scoop bucket add beso1227 https://github.com/Beso1227/scoop-bucket
+scoop install deltempo
+```
+
+Winget installs the portable GUI build shimmed as `deltempo` (x64 and ARM64); Scoop installs both the GUI and the `deltempo_cli` headless binary. A Chocolatey package is prepared in [`packaging/chocolatey`](packaging/chocolatey) and will be listed on chocolatey.org (`choco install deltempo -y` once published).
+
+### Option 4: The `deltempo` Command
 
 You never have to wire this up by hand. The first time you launch Deltempo, it provisions a
 console-subsystem CLI binary, adds it to your user `PATH`, registers the <kbd>Win</kbd>+<kbd>R</kbd>

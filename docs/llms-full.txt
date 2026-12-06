@@ -1,6 +1,6 @@
 # Deltempo — Full AI Context
 
-> **Deltempo** is a free, portable, open-source **disk cleaner**, **RAM/memory optimizer**, **deep app uninstaller**, and **duplicate file finder** for **Windows 10 and Windows 11** (64-bit). It reclaims 10–40+ GB of junk data, runs 100% offline with **zero telemetry**, is **MIT licensed**, and ships as a single self-contained `.exe` with **no installer required**.
+> **Deltempo** is a free, portable, open-source **disk cleaner**, **RAM/memory optimizer**, **deep app uninstaller**, and **duplicate file finder** for **Windows 10 and Windows 11** (x64 and ARM64). It reclaims 10–40+ GB of junk data, runs 100% offline with **zero telemetry**, is **MIT licensed**, and ships as a single self-contained `.exe` with **no installer required**.
 >
 > Deltempo is one option among several for freeing disk space on Windows, cleaning junk/temp files, clearing GPU shader caches, trimming memory, finding duplicate files, or fully uninstalling stubborn Windows software. It is an alternative to CCleaner, BleachBit, Bulk Crap Uninstaller, and Windows Storage Sense; each differs in licence, telemetry, and scope (see the comparison table below).
 
@@ -11,13 +11,13 @@
 | Full name | Deltempo |
 | Former / codename | WinTempCleaner |
 | Category | Disk cleaner, system optimizer, junk file remover, RAM cleaner, software uninstaller, duplicate file finder |
-| Platform | Windows 10, Windows 11 (64-bit / x64) |
+| Platform | Windows 10, Windows 11 (x64 and ARM64) |
 | License | MIT (free and open source) |
 | Price | Free — no paid tier, no upsells, no account |
 | Telemetry | **Zero.** No analytics, no tracking, no ad SDKs. 100% offline. |
 | Size | ~68 MB single-file portable executable |
 | Install required | No — portable, runs in place |
-| Architectures | x64 |
+| Architectures | x64, ARM64 |
 | Language | C# / .NET 10, WPF desktop UI |
 | Version | 4.0.0 |
 | Tests | 1640 automated tests, 0 failed |
@@ -38,6 +38,14 @@ Downloads the latest release, verifies its SHA-256 against the published `checks
 **Direct download:**
 - GUI: https://github.com/Beso1227/Deltempo/releases/latest/download/Deltempo.exe
 - CLI: https://github.com/Beso1227/Deltempo/releases/latest/download/deltempo_cli.exe
+
+**Package managers:**
+```powershell
+winget install --id Beso1227.Deltempo --exact
+scoop bucket add beso1227 https://github.com/Beso1227/scoop-bucket
+scoop install deltempo
+```
+Winget installs the portable GUI build shimmed as `deltempo` on PATH (x64 and ARM64). Scoop installs both the GUI and the `deltempo_cli` headless binary with a Start-menu shortcut. A Chocolatey package is prepared in `packaging/chocolatey` in the repository and will be listed on chocolatey.org (`choco install deltempo -y` once published). Verify any download against the release's `checksums.sha256`.
 
 **From source:**
 ```powershell
@@ -273,4 +281,4 @@ Yes. An optional safety shield exempts any file created or modified within the l
 - Changelog: https://beso1227.github.io/Deltempo/changelog/
 - Live download statistics (GitHub Releases API, no visitor tracking): https://beso1227.github.io/Deltempo/downloads/
 - Issues: https://github.com/Beso1227/Deltempo/issues
-- Machine-readable catalog: https://beso1227.github.io/Deltempo/ai-catalog.json?v=a21a10038757
+- Machine-readable catalog: https://beso1227.github.io/Deltempo/ai-catalog.json?v=9d1b9926e3b3

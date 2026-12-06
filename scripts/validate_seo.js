@@ -604,6 +604,34 @@ function main() {
     fail('.well-known/ai-catalog.json', 'the copy differs from ai-catalog.json; they must be the same file');
   }
 
+  // Cross-file machine-readable truth: robots.txt points at the sitemap, and
+  // the homepage SoftwareApplication node carries install/download URLs, a
+  // softwareRequirements line, and a dateModified - so search engines and AI
+  // assistants quote current install facts, not stale or missing ones.
+  const robotsTxt = fs.readFileSync(path.join(docsDir, 'robots.txt'), 'utf8');
+  if (!/^Sitemap:\s*https:\/\/beso1227\.github\.io\/Deltempo\/sitemap\.xml/m.test(robotsTxt)) {
+    fail('robots.txt', 'no Sitemap: line for https://beso1227.github.io/Deltempo/sitemap.xml');
+  }
+  const homeHtml = fs.readFileSync(path.join(docsDir, 'index.html'), 'utf8');
+  let software = null;
+  for (const block of ldBlocks(homeHtml)) {
+    try {
+      const g = JSON.parse(block[1]);
+      const nodes = Array.isArray(g) ? g : (g['@graph'] ?? [g]);
+      software = nodes.find((n) => n['@type'] === 'SoftwareApplication') ?? software;
+    } catch {
+      // reported per page by checkPage
+    }
+  }
+  if (!software) {
+    fail('index.html', 'no SoftwareApplication node in structured data');
+  } else {
+    if (!software.installUrl) fail('index.html', 'SoftwareApplication has no installUrl');
+    if (!software.downloadUrl) fail('index.html', 'SoftwareApplication has no downloadUrl');
+    if (!software.softwareRequirements) fail('index.html', 'SoftwareApplication has no softwareRequirements');
+    if (!software.dateModified) fail('index.html', 'SoftwareApplication has no dateModified');
+  }
+
   // The shape of llms.txt, as the specification defines it.
   //
   // The file is consumed by parsers, not only by people reading it, and the

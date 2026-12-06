@@ -197,6 +197,46 @@
               "@type": "Answer",
               "text": "Every release is gated by more than a thousand automated verification tests spanning unit tests, integration tests, timing benchmarks, and an adversarial filesystem security test suite (validating symlink traps, junction loop containment, and directory traversal immunity). All builds enforce a 0-warning compilation standard. The live count is always published on the repository README badge , so this page never goes stale."
             }
+          },
+          {
+            "@type": "Question",
+            "name": "How do I install Deltempo with winget?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Run winget install --id Beso1227.Deltempo --exact in PowerShell or Windows Terminal. Winget installs the portable GUI build and shims it as deltempo on your PATH; manage updates later with winget upgrade --id Beso1227.Deltempo . Both x64 and ARM64 builds are published."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Can I install Deltempo with Scoop?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Yes. Add the Deltempo bucket with scoop bucket add beso1227 https://github.com/Beso1227/scoop-bucket , then run scoop install deltempo . Scoop installs both the GUI and the deltempo_cli headless binary, creates a Start-menu shortcut, and picks the right architecture (x64 or ARM64) for your machine."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Is Deltempo available on Chocolatey?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "A Chocolatey package is prepared in the repository under packaging/chocolatey and will be listed on chocolatey.org shortly; once published, choco install deltempo -y installs the GUI and CLI with PATH shims. Until then, use the one-line PowerShell installer, winget, or Scoop above."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Deltempo vs CCleaner: what's the difference?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Deltempo is free and open source (MIT) with no paid tier, no advertising, and no telemetry at all — nothing to opt out of. Instead of a registry-cleaner upsell, it centers on a deterministic safety engine with a denylist that refuses load-bearing paths, measured (not estimated) reclaimed-space reporting, a deep uninstaller with leftover sweeps, and a scriptable CLI. CCleaner is a commercial product with optional data-collection settings and a freemium model."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Does Deltempo run on Windows ARM64?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Yes. Since version 4.0.0, Deltempo ships native ARM64 builds of both the GUI ( Deltempo-arm64.exe ) and the CLI ( deltempo_cli-arm64.exe ) alongside the x64 builds — no emulation. Winget and Scoop select the right architecture automatically."
+            }
           }
         ]
       },
@@ -237,10 +277,10 @@
   }
 </script>
   <!-- Machine-readable context for AI agents -->
-  <link rel="describedby" href="../llms.txt?v=a21a10038757" title="llms.txt - the LLM-readable context for Deltempo">
-  <link rel="alternate" type="text/plain" href="../llms.txt?v=a21a10038757" title="llms.txt - LLM context for Deltempo">
-  <link rel="alternate" type="text/plain" href="../llms-full.txt?v=a21a10038757" title="llms-full.txt - the complete LLM-readable context for Deltempo">
-  <link rel="alternate" type="application/json" href="../ai-catalog.json?v=a21a10038757" title="AI Agent Catalog">
+  <link rel="describedby" href="../llms.txt?v=9d1b9926e3b3" title="llms.txt - the LLM-readable context for Deltempo">
+  <link rel="alternate" type="text/plain" href="../llms.txt?v=9d1b9926e3b3" title="llms.txt - LLM context for Deltempo">
+  <link rel="alternate" type="text/plain" href="../llms-full.txt?v=9d1b9926e3b3" title="llms-full.txt - the complete LLM-readable context for Deltempo">
+  <link rel="alternate" type="application/json" href="../ai-catalog.json?v=9d1b9926e3b3" title="AI Agent Catalog">
 </head>
 <body>
   <svg class="icon-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false" style="position:absolute;width:0;height:0;overflow:hidden">
@@ -524,6 +564,66 @@
         </h2>
         <div class="faq-answer">
           Every release is gated by <strong>more than a thousand automated verification tests</strong> spanning unit tests, integration tests, timing benchmarks, and an adversarial filesystem security test suite (validating symlink traps, junction loop containment, and directory traversal immunity). All builds enforce a 0-warning compilation standard. The live count is always published on the <a href="https://github.com/Beso1227/Deltempo" target="_blank" rel="noopener">repository README badge</a>, so this page never goes stale.
+        </div>
+      </div>
+
+      <div class="faq-item">
+        <h2 class="faq-heading">
+          <button type="button" class="faq-question" aria-expanded="false">
+            <span>How do I install Deltempo with winget?</span>
+            <span class="faq-icon" aria-hidden="true"></span>
+          </button>
+        </h2>
+        <div class="faq-answer">
+          Run <code>winget install --id Beso1227.Deltempo --exact</code> in PowerShell or Windows Terminal. Winget installs the portable GUI build and shims it as <code>deltempo</code> on your PATH; manage updates later with <code>winget upgrade --id Beso1227.Deltempo</code>. Both x64 and ARM64 builds are published.
+        </div>
+      </div>
+
+      <div class="faq-item">
+        <h2 class="faq-heading">
+          <button type="button" class="faq-question" aria-expanded="false">
+            <span>Can I install Deltempo with Scoop?</span>
+            <span class="faq-icon" aria-hidden="true"></span>
+          </button>
+        </h2>
+        <div class="faq-answer">
+          Yes. Add the Deltempo bucket with <code>scoop bucket add beso1227 https://github.com/Beso1227/scoop-bucket</code>, then run <code>scoop install deltempo</code>. Scoop installs both the GUI and the <code>deltempo_cli</code> headless binary, creates a Start-menu shortcut, and picks the right architecture (x64 or ARM64) for your machine.
+        </div>
+      </div>
+
+      <div class="faq-item">
+        <h2 class="faq-heading">
+          <button type="button" class="faq-question" aria-expanded="false">
+            <span>Is Deltempo available on Chocolatey?</span>
+            <span class="faq-icon" aria-hidden="true"></span>
+          </button>
+        </h2>
+        <div class="faq-answer">
+          A Chocolatey package is prepared in the repository under <code>packaging/chocolatey</code> and will be listed on chocolatey.org shortly; once published, <code>choco install deltempo -y</code> installs the GUI and CLI with PATH shims. Until then, use the one-line PowerShell installer, winget, or Scoop above.
+        </div>
+      </div>
+
+      <div class="faq-item">
+        <h2 class="faq-heading">
+          <button type="button" class="faq-question" aria-expanded="false">
+            <span>Deltempo vs CCleaner: what's the difference?</span>
+            <span class="faq-icon" aria-hidden="true"></span>
+          </button>
+        </h2>
+        <div class="faq-answer">
+          Deltempo is free and open source (MIT) with no paid tier, no advertising, and no telemetry at all — nothing to opt out of. Instead of a registry-cleaner upsell, it centers on a deterministic safety engine with a denylist that refuses load-bearing paths, measured (not estimated) reclaimed-space reporting, a deep uninstaller with leftover sweeps, and a scriptable CLI. CCleaner is a commercial product with optional data-collection settings and a freemium model.
+        </div>
+      </div>
+
+      <div class="faq-item">
+        <h2 class="faq-heading">
+          <button type="button" class="faq-question" aria-expanded="false">
+            <span>Does Deltempo run on Windows ARM64?</span>
+            <span class="faq-icon" aria-hidden="true"></span>
+          </button>
+        </h2>
+        <div class="faq-answer">
+          Yes. Since version 4.0.0, Deltempo ships native ARM64 builds of both the GUI (<code>Deltempo-arm64.exe</code>) and the CLI (<code>deltempo_cli-arm64.exe</code>) alongside the x64 builds — no emulation. Winget and Scoop select the right architecture automatically.
         </div>
       </div>
     </div>
