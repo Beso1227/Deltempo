@@ -8,13 +8,16 @@ namespace WinTempCleaner.Core.Update;
 /// <summary>
 /// Verifies ECDSA P-256 signatures on update manifests.
 ///
-/// Trusted public keys are provisioned explicitly at startup via
-/// <see cref="ConfigureTrustedKeys"/>, <see cref="TryLoadProvisionedKeyFromFile"/>, or
-/// <see cref="TryLoadProvisionedKeyFromEnvironment"/>. With no keys configured the verifier
-/// fails closed: no manifest signature will ever be accepted.
+/// Trusted public keys come from, in order: explicit configuration via
+/// <see cref="ConfigureTrustedKeys"/>, operator host provisioning (environment or file, see
+/// <see cref="TryProvisionTrustedKeysFromHost"/>), or the embedded release anchor below.
+/// With no keys from any source the verifier fails closed: no manifest signature will
+/// ever be accepted.
 ///
-/// Never embed a private signing key in this assembly or repository. Only public verification
-/// key material may be provisioned, and only by the operator.
+/// Never embed a private signing key in this assembly or repository. Only public
+/// verification key material may be embedded or provisioned. The embedded anchor is a
+/// PUBLIC key (base64 SubjectPublicKeyInfo); the matching private key exists only in the
+/// release pipeline's secret store (see scripts/new-update-signing-key.ps1 for rotation).
 /// </summary>
 public static class ManifestSignatureVerifier
 {
@@ -102,6 +105,24 @@ public static class ManifestSignatureVerifier
     }
 
     /// <summary>
+    /// Test seam: resets provisioning so the next <see cref="TryProvisionTrustedKeysFromHost"/>
+    /// re-runs host discovery and can seed the embedded anchor. Production code must not
+    /// call this - it exists so tests can exercise first-run provisioning in-process.
+    /// </summary>
+    internal static void ResetProvisioningForTests()
+    {
+        lock (_keysLock)
+        {
+            _trustedKeys.Clear();
+        }
+
+        lock (ProvisioningLock)
+        {
+            _provisioningAttempted = false;
+        }
+    }
+
+    /// <summary>
     /// Loads a trusted public key from a PEM file (SubjectPublicKeyInfo block).
     /// Fails closed if the file is missing, unreadable, or contains no valid key.
     /// </summary>
@@ -171,6 +192,19 @@ public static class ManifestSignatureVerifier
     /// <summary>Key id assumed when only a key file is provisioned and no id is supplied.</summary>
     public const string DefaultTrustedKeyId = "deltempo-release-2026a";
 
+    /// <summary>
+    /// Embedded release trust anchor(s): (key id, base64 SubjectPublicKeyInfo). Seeded when
+    /// no operator host provisioning supplied a key, so shipped builds verify signed update
+    /// manifests out of the box while explicit host provisioning still replaces the set.
+    /// Rotation: add the new key id here, keep the previous anchor trusted for one release
+    /// cycle so in-flight clients can verify the first manifest signed with the new key,
+    /// then drop the old anchor. The private half of each anchor must never enter this repo.
+    /// </summary>
+    private static readonly (string KeyId, string PublicKeyBase64)[] EmbeddedTrustedKeys =
+    {
+        (DefaultTrustedKeyId, "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAECzMSgoigRK2e1H4EDhYScJ+YeveDGvdyYiEgZzKRJXNS0i9r9x/9G+zfbqOEBuUEUNYW3WTRnSV478uFsYaIAw=="),
+    };
+
     private static readonly object ProvisioningLock = new();
     private static bool _provisioningAttempted;
 
@@ -184,6 +218,7 @@ public static class ManifestSignatureVerifier
     /// <item><description>Key file named by <see cref="TrustedKeyFileVariable"/>.</description></item>
     /// <item><description>Key material in <see cref="TrustedKeyMaterialVariable"/> (base64 DER).</description></item>
     /// <item><description>A PEM key at <c>%ProgramData%\Deltempo\update-signing-key.pub</c>.</description></item>
+    /// <item><description>The embedded release anchor (<see cref="EmbeddedTrustedKeys"/>).</description></item>
     /// </list>
     /// The key id comes from <see cref="TrustedKeyIdVariable"/>, falling back to
     /// <see cref="DefaultTrustedKeyId"/>. Absent or malformed provisioning simply yields no
@@ -229,7 +264,18 @@ public static class ManifestSignatureVerifier
                 // which is the fail-closed state.
             }
 
-            return false;
+            // No host provisioning: seed the embedded release anchor so shipped builds
+            // verify signed manifests out of the box. Explicit host provisioning above
+            // already returned true, so an operator key always replaces this anchor.
+            try
+            {
+                ConfigureTrustedKeys(EmbeddedTrustedKeys);
+                return TrustedKeyIds.Count > 0;
+            }
+            catch
+            {
+                return false;
+            }
         }
     }
 

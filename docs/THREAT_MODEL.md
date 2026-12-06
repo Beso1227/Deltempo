@@ -52,9 +52,9 @@ This document identifies potential attack vectors, adversarial edge cases, and t
   * Released binaries are Authenticode-signed by the release workflow whenever a signing certificate is configured (`REQUIRE_SIGNING` can make a missing certificate a hard failure).
 
 * **Known gaps (do not assume these are covered)**:
-  * **Manifest signature verification is enforced but cannot succeed until an operator provisions a key — BLOCKED.** `ManifestSignatureVerifier` implements ECDSA P-256 (not Ed25519) and is now called from the live update path. The previous 18-byte placeholder public key has been removed entirely; trusted keys are supplied only by the operator (file or environment), and each manifest carries a `kid` that is inside the signed canonical payload. With no provisioned keys the verifier **fails closed**, so today's behaviour is "refuse to apply a signed update", not "accept an unsigned one". This is the intended failure direction, but it does mean signed updates do not work out of the box. Both the negative cases (malformed, empty, null, tampered, wrong-key, `kid`-mismatch) and a positive round-trip against a test-only key pair are covered by tests.
+  * **Manifest signature verification is enforced against an embedded release anchor.** `ManifestSignatureVerifier` implements ECDSA P-256 (not Ed25519) and is called from the live update path. Shipped builds embed the release public key (`deltempo-release-2026a`); operator host provisioning (file or environment) replaces that anchor when present, and each manifest carries a `kid` inside the signed canonical payload. The release workflow signs `update-manifest.json` with `scripts/sign-update-manifest.ps1` whenever the `UPDATE_MANIFEST_PRIVATE_KEY_PEM` secret is configured; a release built without that secret ships no manifest asset at all, and clients then use the checksum gate above. When a manifest IS published, verification **fails closed** for unsigned, tampered, or wrong-key manifests. Both the negative cases (malformed, empty, null, tampered, wrong-key, `kid`-mismatch) and positive round-trips (test key, and the embedded anchor seeding path) are covered by tests.
   * **Artifact substitution is covered, and this was a live gap.** The signature originally bound only metadata (version, channel, `keyId`), not `artifact` / `cliArtifact`. An attacker able to alter the manifest could repoint `downloadUrl`, restate `sha256` to match their own binary, and still present a valid signature — and because the attacker controls both the hash and the binary, the per-artifact hash check would pass too. `artifact` and `cliArtifact` are now part of the signed canonical payload, with all values JSON-escaped. Covered by `ManifestSignatureBindingTests`, including an explicit substitution-attack test.
-  * **Key provisioning is automatic, so unblocking needs no code change.** `TryProvisionTrustedKeysFromHost()` is invoked from `VerifySignature` itself and resolves `DELTEMPOMANIFEST_TRUSTED_KEY_FILE`, then `DELTEMPOMANIFEST_TRUSTED_KEY` (base64 DER), then `%ProgramData%\Deltempo\update-signing-key.pub`, keyed by `DELTEMPOMANIFEST_TRUSTED_KEY_ID`. Invoking it from the verifier rather than a startup hook means no entry point can reach verification with an empty trusted set.
+  * **Key provisioning is automatic, with the embedded anchor as final fallback.** `TryProvisionTrustedKeysFromHost()` is invoked from `VerifySignature` itself and resolves `DELTEMPOMANIFEST_TRUSTED_KEY_FILE`, then `DELTEMPOMANIFEST_TRUSTED_KEY` (base64 DER), then `%ProgramData%\Deltempo\update-signing-key.pub`, keyed by `DELTEMPOMANIFEST_TRUSTED_KEY_ID`, and finally the embedded release anchor compiled into the build. Invoking it from the verifier rather than a startup hook means no entry point can reach verification with an empty trusted set. Rotation uses `scripts/new-update-signing-key.ps1`: embed the new public anchor, keep the previous one trusted for one release cycle, then drop it.
   * **Redirect handling is now explicit.** `AllowAutoRedirect = false`; each hop is re-validated against the same HTTPS + host + path-prefix + user-info + port rules as the original URL, with a 10-redirect ceiling and a 200 MB download cap.
   * **Staging ACLs are now applied.** `SetRestrictedStagingAcl` restricts the per-transaction staging directory to SYSTEM plus the current user and throws `SecurityException` rather than continuing unhardened.
   * **Authenticode is now verified in-app** against a publisher allowlist, in addition to the signature check itself.
@@ -134,8 +134,8 @@ This document identifies potential attack vectors, adversarial edge cases, and t
 #### 2.8.1 Maintainer checklist (appended 2026-10-28 - human actions only; no agent will perform these)
 
 Ground truth today: `ManifestSignatureVerifier` is wired into the live update path
-(`UpdateService.cs`, `VerifySignature`) and fails closed without an operator-provisioned
-trusted key; Authenticode verification runs in the same path via
+(`UpdateService.cs`, `VerifySignature`) and fails closed without a signature from the
+embedded release anchor or an operator-provisioned trusted key; Authenticode verification runs in the same path via
 `PatchIntegrityVerifier.TryVerifyAuthenticode` against the publisher allowlist; the no-manifest
 update branch now refuses a release that advertises `checksums.sha256` but serves no usable
 hash (`UpdateService.EnsurePublishedChecksumAvailable`, fail closed); release.yml re-generates
@@ -144,11 +144,13 @@ campaign against a zero-matched filter.
 
 Items only the maintainer can close:
 
-- [ ] **Decide the manifest-signing posture (THREAT_MODEL §2.5, BLOCKED).** Either provision
-      a trusted key through the documented channels (`DELTEMPOMANIFEST_TRUSTED_KEY[_FILE]` or
-      `%ProgramData%\Deltempo\update-signing-key.pub`) to unblock signed updates, or record
-      via an ADR that Authenticode+HTTPS+checksums is the accepted, permanent replacement.
-      The code is complete either way; this is a policy decision, not a code change.
+- [x] **Decide the manifest-signing posture (THREAT_MODEL §2.5).** Decided: shipped builds
+      embed the release public anchor; the release workflow signs `update-manifest.json`
+      via `scripts/sign-update-manifest.ps1`; the private key lives only in the
+      `UPDATE_MANIFEST_PRIVATE_KEY_PEM` GitHub secret (generate/rotate with
+      `scripts/new-update-signing-key.ps1`). Remaining maintainer action: set that secret
+      from the custody copy and confirm the next release publishes the signed manifest.
+      Until then releases ship without a manifest asset and clients use the checksum gate.
 - [ ] **Confirm the signing key storage requirement** (certificate hold on the machine or a
       hardware token such as YubiKey for `SIGNING_CERTIFICATE_PFX` rotation) and that the
       runner picks it up in release.yml; a key that exists but is not readable at sign time

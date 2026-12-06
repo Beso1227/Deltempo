@@ -313,6 +313,63 @@ jobs:
           }
           Write-Host "Checksum manifest verified against the exact bytes being published."
 
+      # Build the signed update manifest the in-app updater authenticates
+      # (schema v2, ECDSA P-256, key id deltempo-release-2026a). Runs after the
+      # checksum step so the hashes describe the final (signed) binaries. Only
+      # a signed file reaches dist/: an unsigned manifest asset would make every
+      # client fail verification closed, which is worse than no manifest at all
+      # (clients then fall back to checksums.sha256). The private key exists
+      # only as the UPDATE_MANIFEST_PRIVATE_KEY_PEM secret - see
+      # scripts/new-update-signing-key.ps1 for rotation.
+      - name: Build and Sign Update Manifest
+        shell: pwsh
+        env:
+          TAG: ${{ steps.tag.outputs.value }}
+          UPDATE_MANIFEST_PRIVATE_KEY_PEM: ${{ secrets.UPDATE_MANIFEST_PRIVATE_KEY_PEM }}
+        run: |
+          $tag = $env:TAG
+          $version = $tag.TrimStart('v')
+          $gui = Get-Item ./dist/Deltempo.exe
+          $cli = Get-Item ./dist/deltempo_cli.exe
+          $manifest = [ordered]@{
+            schemaVersion = 2
+            product = 'Deltempo'
+            channel = 'stable'
+            version = $version
+            commitSha = $env:GITHUB_SHA
+            architecture = 'win-x64'
+            minimumSupportedWindows = '10.0.17763'
+            publishedAtUtc = (Get-Date).ToUniversalTime().ToString('o')
+            keyId = 'deltempo-release-2026a'
+            artifact = [ordered]@{
+              name = 'Deltempo.exe'
+              sizeBytes = $gui.Length
+              sha256 = (Get-FileHash $gui.FullName -Algorithm SHA256).Hash.ToLower()
+              downloadUrl = "https://github.com/Beso1227/Deltempo/releases/download/$tag/Deltempo.exe"
+            }
+            cliArtifact = [ordered]@{
+              name = 'deltempo_cli.exe'
+              sizeBytes = $cli.Length
+              sha256 = (Get-FileHash $cli.FullName -Algorithm SHA256).Hash.ToLower()
+              downloadUrl = "https://github.com/Beso1227/Deltempo/releases/download/$tag/deltempo_cli.exe"
+            }
+            signature = ''
+          }
+          $unsigned = Join-Path $env:RUNNER_TEMP 'update-manifest.json'
+          ($manifest | ConvertTo-Json -Depth 6) | Set-Content -Path $unsigned -Encoding utf8NoBOM
+
+          if ([string]::IsNullOrWhiteSpace($env:UPDATE_MANIFEST_PRIVATE_KEY_PEM)) {
+            Write-Warning "::warning::UPDATE_MANIFEST_PRIVATE_KEY_PEM is not set - shipping WITHOUT update-manifest.json. In-app updates fall back to checksums.sha256 only. Add the secret to enable signed updates (see docs/THREAT_MODEL.md)."
+            exit 0
+          }
+
+          $keyPath = Join-Path $env:RUNNER_TEMP 'update-signing-private.pem'
+          [IO.File]::WriteAllText($keyPath, $env:UPDATE_MANIFEST_PRIVATE_KEY_PEM, [Text.UTF8Encoding]::new($false))
+          & ./scripts/sign-update-manifest.ps1 -ManifestPath $unsigned -PrivateKeyPath $keyPath -OutPath ./dist/update-manifest.json
+          if ($LASTEXITCODE -ne 0) { Write-Error "::error::Failed to sign the update manifest."; exit 1 }
+          Remove-Item $keyPath -Force -ErrorAction SilentlyContinue
+          Write-Host "update-manifest.json signed (keyId=deltempo-release-2026a)."
+
       # Pack the MSIX installable channel alongside the portable exe. Reuses the
       # repository packager so local and CI artefacts are byte-identical.
       - name: Package MSIX (x64 + arm64)
@@ -363,29 +420,41 @@ jobs:
         env:
           TAG: ${{ steps.tag.outputs.value }}
         run: |
-          # Fill the InstallerSha256 placeholders in the committed manifest from the
-          # artefacts just built, so winget and the release can never disagree.
+          # Fill the InstallerSha256 values in the committed manifest from the
+          # artefacts just built (x64 first, arm64 second - the committed order),
+          # so winget and the release can never disagree. Works whether the
+          # committed values are placeholders or a previous release's digests.
           $tag = $env:TAG
           $version = $tag.TrimStart('v')
 
           $installer = "./packaging/winget/Beso1227.Deltempo.installer.yaml"
           $content = Get-Content $installer -Raw
 
-          foreach ($pair in @(
-            @{ Name = 'Deltempo.exe';       Placeholder = 'REPLACE_WITH_SHA256_OF_Deltempo.exe' },
-            @{ Name = 'Deltempo-arm64.exe'; Placeholder = 'REPLACE_WITH_SHA256_OF_Deltempo-arm64.exe' }
-          )) {
-            $hash = (Get-FileHash "./dist/$($pair.Name)" -Algorithm SHA256).Hash
-            $content = $content.Replace($pair.Placeholder, $hash)
+          $orderedHashes = @(
+            (Get-FileHash "./dist/Deltempo.exe" -Algorithm SHA256).Hash,
+            (Get-FileHash "./dist/Deltempo-arm64.exe" -Algorithm SHA256).Hash
+          )
+          $lines = $content -split "`r?`n"
+          $hashIdx = 0
+          for ($n = 0; $n -lt $lines.Count; $n++) {
+            if ($lines[$n] -match '^\s*InstallerSha256:') {
+              $lines[$n] = $lines[$n] -replace '(\S+)\s*$', $orderedHashes[$hashIdx]
+              $hashIdx++
+            }
           }
+          if ($hashIdx -ne 2) {
+            Write-Error "::error::Expected 2 InstallerSha256 entries in the winget installer manifest, found $hashIdx."
+            exit 1
+          }
+          $content = $lines -join "`n"
 
           # Pin every manifest to the tag being released.
-          $content = $content -replace 'v3\.0\.0', $tag -replace '(?m)^PackageVersion: 3\.0\.0$', "PackageVersion: $version"
+          $content = $content -replace 'v\d+\.\d+\.\d+', $tag -replace '(?m)^PackageVersion: \d+\.\d+\.\d+$', "PackageVersion: $version"
           [IO.File]::WriteAllText((Join-Path (Get-Location) $installer), $content, [System.Text.UTF8Encoding]::new($false))
 
           foreach ($m in @("./packaging/winget/Beso1227.Deltempo.yaml", "./packaging/winget/Beso1227.Deltempo.locale.en-US.yaml")) {
             $c = Get-Content $m -Raw
-            $c = $c -replace '(?m)^PackageVersion: 3\.0\.0$', "PackageVersion: $version"
+            $c = $c -replace '(?m)^PackageVersion: \d+\.\d+\.\d+$', "PackageVersion: $version"
             [IO.File]::WriteAllText((Join-Path (Get-Location) $m), $c, [System.Text.UTF8Encoding]::new($false))
           }
 
@@ -443,6 +512,7 @@ jobs:
             | `Deltempo-<version>-x64.msix` | Optional installable GUI package (x64) |
             | `Deltempo-<version>-arm64.msix` | Optional installable GUI package (arm64) |
             | `checksums.sha256` | SHA-256 verification hashes for the portable executables |
+            | `update-manifest.json` | Signed update manifest for in-app updater authentication (when signing is configured) |
 
             The portable executables need no installer and are the primary artefacts.
             The `.msix` packages add a Start-menu entry and store-managed updates.
@@ -485,6 +555,27 @@ jobs:
             exit 1
           }
           Write-Host "checksums.sha256 attached to $env:TAG."
+
+      # Explicit upload for the signed update manifest, same softprops-skip
+      # reasoning as checksums.sha256. Absent when the signing secret is not
+      # configured - clients then fall back to checksums.sha256 (and a future
+      # signed release cannot be downgraded silently: see THREAT_MODEL.md).
+      - name: Upload Signed Update Manifest
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.tag.outputs.value }}
+        run: |
+          if (-not (Test-Path ./dist/update-manifest.json)) {
+            Write-Warning "::warning::No signed update-manifest.json was produced (signing secret not set) - skipping upload."
+            exit 0
+          }
+          gh release upload "$env:TAG" ./dist/update-manifest.json --clobber
+          if ($LASTEXITCODE -ne 0) {
+            Write-Error "::error::update-manifest.json could not be attached to $env:TAG."
+            exit 1
+          }
+          Write-Host "update-manifest.json attached to $env:TAG."
 
       # Same fail-closed treatment for the MSIX packages: softprops has been
       # observed to drop assets, and the winget/store channel depends on them.

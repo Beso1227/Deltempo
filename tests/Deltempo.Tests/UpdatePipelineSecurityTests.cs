@@ -17,8 +17,9 @@ namespace Deltempo.Tests;
 /// in production code. The public key is configured as a trusted key in tests that exercise
 /// signature verification.
 ///
-/// Production has NO trusted key configured by default — manifest verification fails closed
-/// until an operator provisions one.
+/// Production embeds the release public anchor (<c>deltempo-release-2026a</c>) as its
+/// default trust root - tests override it with the test key via ConfigureTrustedKeys,
+/// or clear it to exercise the fail-closed state.
 /// </summary>
 // Serialised with ManifestKeyProvisioningTests: ManifestSignatureVerifier's trusted-key set is
 // process-global static state, so both classes must not run concurrently.
@@ -162,6 +163,45 @@ public class UpdatePipelineSecurityTests
 
         // Assert: fail closed — no trusted key means no signature is ever accepted.
         Assert.False(result, "With no trusted keys configured, signature verification must fail closed.");
+    }
+
+    [Fact]
+    public void EmbeddedReleaseKey_SeedsByDefaultProvisioning()
+    {
+        ManifestSignatureVerifier.ResetProvisioningForTests();
+
+        try
+        {
+            Assert.True(ManifestSignatureVerifier.TryProvisionTrustedKeysFromHost());
+            Assert.Contains(ManifestSignatureVerifier.DefaultTrustedKeyId,
+                ManifestSignatureVerifier.TrustedKeyIds);
+        }
+        finally
+        {
+            ManifestSignatureVerifier.ClearTrustedKeys();
+        }
+    }
+
+    [Fact]
+    public void EmbeddedReleaseKey_RejectsManifestSignedByTestKey()
+    {
+        // The embedded anchor is a real, distinct key: a manifest signed by any other
+        // key (here the test fixture key) must not verify under the release key id.
+        ManifestSignatureVerifier.ResetProvisioningForTests();
+
+        try
+        {
+            Assert.True(ManifestSignatureVerifier.TryProvisionTrustedKeysFromHost());
+
+            var manifest = CreateSignedManifest(keyId: ManifestSignatureVerifier.DefaultTrustedKeyId);
+            bool result = ManifestSignatureVerifier.VerifySignature(manifest);
+
+            Assert.False(result, "The embedded release anchor must not accept signatures from other keys.");
+        }
+        finally
+        {
+            ManifestSignatureVerifier.ClearTrustedKeys();
+        }
     }
 
     [Fact]

@@ -239,21 +239,23 @@ artifacts/
 | `Beso1227.Deltempo.installer.yaml` | per-architecture URLs + digests |
 | `Beso1227.Deltempo.locale.en-US.yaml` | metadata, description, license |
 
-The `Generate Winget Manifests` release step fills the `InstallerSha256` placeholders from
-the freshly built artefacts and pins `PackageVersion` to the tag, so a submitted manifest can
-never reference a digest that differs from what was published. It hard-fails if any
-`REPLACE_WITH_SHA256` placeholder survives. The pinned bundle is attached to the release as
-`winget-manifests-<version>.zip`, ready to open a PR against `microsoft/winget-pkgs`.
+The `Generate Winget Manifests` release step fills the `InstallerSha256` values (whether
+placeholders or a previous release's digests) from the freshly built artefacts and pins
+`PackageVersion` to the tag, so a submitted manifest can never reference a digest that
+differs from what was published. It hard-fails if any `REPLACE_WITH_SHA256` placeholder
+survives. The pinned bundle is attached to the release as `winget-manifests-<version>.zip`,
+ready to open a PR against `microsoft/winget-pkgs`.
 
 ```powershell
 winget install Beso1227.Deltempo
 ```
 
-**Status: not yet published.** The manifest for `3.2.0` is generated and submitted to
-`microsoft/winget-pkgs`, but the package is still sitting in the moderation queue, so the
-command above does not resolve yet. `winget search deltempo` returns nothing until a
-moderator approves and the package lands in the winget-pkgs repository. Until then,
-point users at the one-line installer on the download page.
+**Status: published.** `Beso1227.Deltempo` first landed in `microsoft/winget-pkgs` at
+2.0.0 (PR #441631, merged 2026-11-03), so the command above resolves. Each release's
+`winget-manifests-<version>.zip` bundle is submitted as an update PR
+(`Update: Beso1227.Deltempo to X.Y.Z`) containing the version, installer, and locale
+manifests for that release; until the PR merges, winget serves the previous version.
+The one-line installer on the download page always tracks the latest release.
 
 Installer type is `portable`, so winget shims the single-file exe onto PATH rather than
 running an installer.

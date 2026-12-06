@@ -158,9 +158,14 @@ public class ManifestKeyProvisioningTests : IDisposable
     {
         ResetProvisioningAttempted();
 
+        // With nothing operator-provisioned, discovery seeds the embedded release
+        // anchor. A manifest signed by any other key (the test fixture key, under a
+        // different kid) must still fail closed.
         Assert.False(ManifestSignatureVerifier.VerifySignature(SignedManifest()),
-            "With nothing provisioned, verification must fail closed.");
-        Assert.Empty(ManifestSignatureVerifier.TrustedKeyIds);
+            "With nothing provisioned, only the embedded release anchor may verify.");
+        Assert.Equal(
+            new[] { ManifestSignatureVerifier.DefaultTrustedKeyId },
+            ManifestSignatureVerifier.TrustedKeyIds.ToArray());
     }
 
     [Fact]

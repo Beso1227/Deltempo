@@ -1,0 +1,30 @@
+{
+  "$schema": "https://raw.githubusercontent.com/stryker-mutator/stryker-net/master/packages/Stryker.Core/Stryker.Core/Schema.json",
+  "stryker": {
+    "solution": "deltempo.sln",
+    "project": "src/Deltempo.Core/Deltempo.Core.csproj",
+    "testProjects": [
+      "tests/Deltempo.Tests/Deltempo.Tests.csproj"
+    ],
+    "reporters": [
+      "plaintext",
+      "html"
+    ],
+    "mutate": [
+      "src/Deltempo.Core/Safety/**/*.cs",
+      "src/Deltempo.Core/Cleaning/**/*.cs",
+      "src/Deltempo.Core/Update/**/*.cs"
+    ],
+    "thresholds": {
+      "high": 85,
+      "low": 75,
+      "break": 70
+    },
+    "simultaneousTestRunners": 2,
+    "timeoutMS": 120000,
+    "ignoreMethods": [
+      "*.ToString",
+      "*.GetHashCode"
+    ]
+  }
+}
