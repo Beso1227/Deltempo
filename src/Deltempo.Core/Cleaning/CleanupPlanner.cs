@@ -37,7 +37,7 @@ public static class CleanupPlanner
         foreach (var dir in directories)
         {
             if (ct.IsCancellationRequested) break;
-            if (string.IsNullOrWhiteSpace(dir) || !Directory.Exists(dir)) continue;
+            if (string.IsNullOrWhiteSpace(dir) || (!Directory.Exists(dir) && !File.Exists(dir))) continue;
 
             string canonicalDir = PathSecurity.NormalizeCanonicalPath(dir);
             if (string.IsNullOrEmpty(canonicalDir)) continue;

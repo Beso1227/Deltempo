@@ -64,7 +64,9 @@ public static class BrowserCacheResolver
                 dirs.Add(Path.Combine(prof, "ShaderCache"));
                 dirs.Add(Path.Combine(prof, "GrShaderCache"));
                 dirs.Add(Path.Combine(prof, "Crashpad", "reports"));
-                dirs.Add(Path.Combine(prof, "blob_storage"));
+                // blob_storage deliberately excluded: it holds web-app stored blobs
+                // (offline/PWA data), not the regenerable HTTP/shader cache this
+                // scope promises to clear.
             }
         }
 

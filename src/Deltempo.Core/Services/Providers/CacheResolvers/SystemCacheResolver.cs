@@ -18,8 +18,10 @@ public static class SystemCacheResolver
             Path.Combine(rootDrive, "Windows.old"),
             Path.Combine(rootDrive, "$SysReset"),
             Path.Combine(rootDrive, "$GetCurrent"),
-            Path.Combine(winDir, "Panther"),
-            Path.Combine(winDir, "Logs", "MoSetup"),
+            // NOTE: %WinDir%\Panther and %WinDir%\Logs\MoSetup are deliberately NOT listed
+            // here: the Windows System Diagnostic Logs scope owns them (its description
+            // promises Panther/CBS/DISM logs). Listing them in both scopes double-counted
+            // them in every scan total.
             Path.Combine(winDir, "System32", "Sysprep", "Panther")
         };
     }
@@ -91,13 +93,13 @@ public static class SystemCacheResolver
             Path.Combine(progData, "NVIDIA", "Updates"),
             Path.Combine(progData, "NVIDIA", "DisplayDriver"),
             Path.Combine(progData, "NVIDIA Corporation", "NetService"),
-            Path.Combine(localAppData, "NVIDIA", "DXCache"),
-            Path.Combine(localAppData, "NVIDIA", "GLCache"),
+            // NOTE: NVIDIA DXCache/GLCache and AMD DxCache are deliberately NOT listed
+            // here: they are compiled shader caches, owned by the DirectX & GPU Shader
+            // Caches scope. Listing them in both scopes double-counted them in scans.
 
-            // AMD packages, installers, DVR and shader caches
+            // AMD packages, installers and DVR (shader caches: see note above)
             Path.Combine(progData, "AMD", "Packages"),
             Path.Combine(progData, "AMD", "DVR"),
-            Path.Combine(localAppData, "AMD", "DxCache"),
             Path.Combine(localAppData, "AMD", "DVR"),
 
             // Intel GFX installers, package caches, DSA downloads and logs
@@ -176,17 +178,16 @@ public static class SystemCacheResolver
     {
         var winDir = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
         var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-        var progData = Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData);
 
         return new List<string>
         {
             Path.Combine(winDir, "Minidump"),
             Path.Combine(winDir, "MEMORY.DMP"),
             Path.Combine(winDir, "LiveKernelReports"),
-            Path.Combine(localAppData, "CrashDumps"),
-            Path.Combine(progData, "Microsoft", "Windows", "WER", "ReportArchive"),
-            Path.Combine(progData, "Microsoft", "Windows", "WER", "ReportQueue"),
-            Path.Combine(progData, "Microsoft", "Windows", "WER", "Temp")
+            Path.Combine(localAppData, "CrashDumps")
+            // NOTE: the %ProgramData%\Microsoft\Windows\WER tree is deliberately NOT listed
+            // here: the Windows Error Reports scope owns it whole. Listing its
+            // ReportArchive/ReportQueue/Temp here double-counted it in scan totals.
         };
     }
 
@@ -249,7 +250,8 @@ public static class SystemCacheResolver
             Path.Combine(localAppData, "Battle.net", "Logs"),
             Path.Combine(localAppData, "Electronic Arts", "EA Desktop", "Logs"),
             Path.Combine(localAppData, "Electronic Arts", "EA Desktop", "DownloaderErrorLogs"),
-            Path.Combine(localAppData, "Electronic Arts", "EA Desktop", "UserConfig"),
+            // NOTE: EA Desktop\UserConfig is deliberately NOT listed: it holds the user's
+            // EA App settings, not a cache. Deleting it would reset app preferences.
             Path.Combine(localAppData, "Riot Games", "Riot Client", "Logs"),
             Path.Combine(localAppData, "Riot Games", "Install Riot Client", "Logs"),
             Path.Combine(localAppData, "Roblox", "logs"),
@@ -310,7 +312,8 @@ public static class SystemCacheResolver
             // clearing it without clearing the downloaded .crate archives in `cache` would
             // break offline builds, and clearing both at once is an all-or-nothing
             // operation this per-target model cannot express. `cache` alone is safe.
-            Path.Combine(userProfile, ".rustup", "downloads"),
+            // (~\.rustup\downloads itself is owned by the Developer & Package Caches scope,
+            // which already lists it alongside .rustup\tmp.)
             Path.Combine(localAppData, "flutter", "cache"),
             Path.Combine(localAppData, "Pub", "Cache")
         };
@@ -383,8 +386,9 @@ public static class SystemCacheResolver
             Path.Combine(roamingAppData, "Slack", "Cache"),
             Path.Combine(roamingAppData, "Slack", "Code Cache"),
             Path.Combine(roamingAppData, "Microsoft", "Teams", "Cache"),
-            Path.Combine(roamingAppData, "Microsoft", "Teams", "blob_storage"),
-            Path.Combine(localAppData, "CapCut", "User Data", "Cache"),
+            // NOTE: Teams blob_storage and CapCut\User Data\Cache are deliberately NOT
+            // listed here. blob_storage holds web-app stored blobs (offline/PWA data), not
+            // regenerable HTTP cache; CapCut's cache is owned by the Media & Creator scope.
             Path.Combine(localAppData, "Docker", "log"),
             Path.Combine(localAppData, "Docker", "tmp"),
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "DockerDesktop", "tmp"),

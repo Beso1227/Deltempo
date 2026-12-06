@@ -56,6 +56,15 @@ public class NativeFileScannerTests : IDisposable
         var nested = discovered.First(d => d.FileName == "nested_file.tmp");
         Assert.True(nested.SizeBytes > 0);
         Assert.True(File.Exists(nested.FullPath));
+
+        // A single file as root (the MEMORY.DMP shape) emits exactly that file, so
+        // file-targeted scopes scan through the same engine/planner path as dirs.
+        var single = new List<DiscoveredFileItem>();
+        NativeFileScanner.ScanDirectory(
+            Path.Combine(_testRoot, "root_file.txt"), item => single.Add(item), recurse: true);
+        Assert.Single(single);
+        Assert.Equal("root_file.txt", single[0].FileName);
+        Assert.True(single[0].SizeBytes > 0);
     }
 
     [Fact]

@@ -421,6 +421,10 @@ public static partial class CliRunner
             })
             .ToList();
 
+        // Multi-minute servicing scopes run last so the bulk of a clean finishes
+        // in seconds instead of parking behind DISM (see OrderTargetsForCleaning).
+        selectedTargets = CleanerService.OrderTargetsForCleaning(selectedTargets);
+
         // Check if an explicit filter requested a category that requires admin elevation
         if (!string.IsNullOrWhiteSpace(filter) && selectedTargets.Count > 0 && selectedTargets.All(t => t.RequiresAdmin && !t.HasAccess))
         {

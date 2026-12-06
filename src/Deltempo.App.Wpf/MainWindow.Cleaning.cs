@@ -237,7 +237,10 @@ public partial class MainWindow
 
     private async Task ExecuteCleanupAsync()
     {
-        var selectedTargets = _targets.Where(t => t.IsSelected).ToList();
+        // Multi-minute servicing scopes (DISM component cleanup) run last so every
+        // file scope completes in seconds instead of parking behind them.
+        var selectedTargets = WinTempCleaner.Services.CleanerService.OrderTargetsForCleaning(
+            _targets.Where(t => t.IsSelected));
         if (selectedTargets.Count == 0) return;
 
         bool safeMode = SafeModeCheckBox.IsChecked == true;

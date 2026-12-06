@@ -859,7 +859,7 @@ public partial class CleanerService
         var canonicalDirs = new List<string>();
         foreach (var dir in directories)
         {
-            if (string.IsNullOrWhiteSpace(dir) || !Directory.Exists(dir)) continue;
+            if (string.IsNullOrWhiteSpace(dir) || (!Directory.Exists(dir) && !File.Exists(dir))) continue;
             string canonical = PathSecurity.NormalizeCanonicalPath(dir);
             if (!string.IsNullOrEmpty(canonical)) canonicalDirs.Add(canonical);
         }
@@ -1809,6 +1809,20 @@ public partial class CleanerService
         }
 
         return pruned;
+    }
+
+    /// <summary>
+    /// Execution order for a multi-scope clean: identical to the input order except
+    /// the component-store scope runs LAST. DISM /StartComponentCleanup takes minutes
+    /// (9.5 min measured on a routine machine) while every file scope finishes in
+    /// seconds; running it mid-list left every later scope parked behind it and made
+    /// the whole clean look frozen. The sort is stable, so the relative order of
+    /// everything else is preserved.
+    /// </summary>
+    public static List<TargetFolderInfo> OrderTargetsForCleaning(IEnumerable<TargetFolderInfo> targets)
+    {
+        ArgumentNullException.ThrowIfNull(targets);
+        return targets.OrderBy(t => t.Id == "WinUpdateCleanup" ? 1 : 0).ToList();
     }
 
     /// <summary>

@@ -80,6 +80,13 @@ public class CleanerServiceTests : IDisposable
         Assert.False(target.IsSafeModeEligible);
         Assert.False(string.IsNullOrWhiteSpace(target.IrreversibleWarning));
         Assert.Contains("uninstalled", target.IrreversibleWarning!, StringComparison.OrdinalIgnoreCase);
+
+        // And when a clean does include it, it runs last: DISM servicing takes
+        // minutes (9.5 min measured) while every file scope finishes in seconds,
+        // so mid-list it parked the whole run behind it.
+        var ordered = CleanerService.OrderTargetsForCleaning(CleanerService.GetDefaultTargets());
+        Assert.Equal("WinUpdateCleanup", ordered[^1].Id);
+        Assert.Equal("UserTemp", ordered[0].Id);
     }
 
     [Theory]
@@ -862,7 +869,9 @@ Signer Name:        Microsoft Windows Hardware Compatibility Publisher
     {
         var dirs = CleanerService.GetUpgradeLeftoverDirectories();
         Assert.NotNull(dirs);
-        Assert.Contains(dirs, d => d.Contains("MoSetup", StringComparison.OrdinalIgnoreCase));
+        // MoSetup and Panther belong to the Windows System Diagnostic Logs scope;
+        // listing them here too double-counted them in scan totals.
+        Assert.DoesNotContain(dirs, d => d.Contains("MoSetup", StringComparison.OrdinalIgnoreCase));
         Assert.Contains(dirs, d => d.Contains("$WINDOWS.~BT", StringComparison.OrdinalIgnoreCase));
     }
 

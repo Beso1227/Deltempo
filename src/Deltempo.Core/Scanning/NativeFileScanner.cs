@@ -117,8 +117,29 @@ public static class NativeFileScanner
     {
         ArgumentNullException.ThrowIfNull(fileCallback);
 
-        if (string.IsNullOrWhiteSpace(rootDirectory) || !Directory.Exists(rootDirectory))
+        if (string.IsNullOrWhiteSpace(rootDirectory))
             return;
+
+        if (!Directory.Exists(rootDirectory))
+        {
+            // Single-file root (e.g. C:\Windows\MEMORY.DMP, targeted by the dumps
+            // scope): emit the file itself so file-targeted scopes flow through the
+            // same safety engine and planner as directory scopes.
+            if (File.Exists(rootDirectory))
+            {
+                var fi = new FileInfo(rootDirectory);
+                if ((fi.Attributes & FileAttributes.ReparsePoint) == 0)
+                {
+                    fileCallback(new DiscoveredFileItem(
+                        FullPath: fi.FullName,
+                        FileName: fi.Name,
+                        SizeBytes: fi.Length,
+                        LastWriteTimeUtc: fi.LastWriteTimeUtc,
+                        Attributes: fi.Attributes));
+                }
+            }
+            return;
+        }
 
         var dirQueue = new Queue<string>();
         dirQueue.Enqueue(rootDirectory);
