@@ -624,20 +624,22 @@ public static class LargeFileHunterService
         }
     }
 
-    public static (int Succeeded, int Failed, long TotalFreedBytes) BatchMoveToRecycleBin(IEnumerable<LargeFileInfo> files)
+    // Recycled, not freed: the bytes stay on the volume until the user empties
+    // the Recycle Bin, so callers must not report this total as reclaimed space.
+    public static (int Succeeded, int Failed, long TotalRecycledBytes) BatchMoveToRecycleBin(IEnumerable<LargeFileInfo> files)
     {
         ArgumentNullException.ThrowIfNull(files);
 
         int succ = 0;
         int fail = 0;
-        long freed = 0;
+        long recycled = 0;
 
         foreach (var item in files)
         {
             if (MoveToRecycleBin(item.FilePath))
             {
                 succ++;
-                freed += item.SizeBytes;
+                recycled += item.SizeBytes;
             }
             else
             {
@@ -645,7 +647,7 @@ public static class LargeFileHunterService
             }
         }
 
-        return (succ, fail, freed);
+        return (succ, fail, recycled);
     }
 
     public static void OpenWindowsRecycleBin()

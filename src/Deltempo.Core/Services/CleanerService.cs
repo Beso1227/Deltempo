@@ -1061,13 +1061,17 @@ public partial class CleanerService
                         LastModified = analysis.LastCleanupUtc?.ToLocalTime() ?? DateTime.Now
                     }
                 };
+                // DISM's reclaimable figure is an estimate (logical payload size;
+                // superseded payloads are largely hardlinked to installed components,
+                // so the actually-freeable bytes are usually far less). Label it as
+                // estimated everywhere it is shown as a scan result.
                 folder.StatusMessage = reclaimable > 0
-                    ? $"Ready: {TargetFolderInfo.FormatBytes(reclaimable)} reclaimable ({packages} packages)"
+                    ? $"Ready: {TargetFolderInfo.FormatBytes(reclaimable)} reclaimable (estimated, {packages} packages)"
                     : "Clean (no reclaimable update payloads)";
             });
 
             logAction(
-                $"Windows Update Cleanup analysis: {TargetFolderInfo.FormatBytes(reclaimable)} reclaimable across {packages} packages " +
+                $"Windows Update Cleanup analysis: {TargetFolderInfo.FormatBytes(reclaimable)} reclaimable (estimated) across {packages} packages " +
                 $"(store {TargetFolderInfo.FormatBytes(analysis.ActualSizeBytes)}, cleanup recommended: {analysis.CleanupRecommended}).",
                 LogLevel.Info);
         }
@@ -1132,11 +1136,13 @@ public partial class CleanerService
                         int hresult = SHEmptyRecycleBin(IntPtr.Zero, null, flags);
                         if (hresult == 0)
                         {
-                            freedBytes = initialSize;
-                            filesDeleted = initialCount;
-                            UiInvoke(() => folder.SizeBytes = 0);
-                            UiInvoke(() => folder.FileCount = 0);
-                            UiInvoke(() => folder.StatusMessage = "Emptied successfully");
+                            // Measure what actually left: files still held open by a
+                            // running app survive an "empty" and keep their blocks, so
+                            // the pre-clean size is a claim, not a result.
+                            ScanRecycleBin(folder, (m, l) => { });
+                            freedBytes = Math.Max(0, initialSize - folder.SizeBytes);
+                            filesDeleted = Math.Max(0, initialCount - folder.FileCount);
+                            UiInvoke(() => folder.StatusMessage = freedBytes > 0 ? "Emptied successfully" : "Empty");
                             logAction($"Emptied Recycle Bin: {TargetFolderInfo.FormatBytes(freedBytes)} reclaimed", LogLevel.Success);
                         }
                         else
@@ -1589,13 +1595,20 @@ public partial class CleanerService
 
                 folder.LastTransactionResult = txResult;
 
-                UiInvoke(() => folder.SizeBytes = Math.Max(0, folder.SizeBytes - freedBytes));
+                // Recycled items left the scope but not the disk: they reduce the
+                // scope's size without counting as reclaimed space.
+                UiInvoke(() => folder.SizeBytes = Math.Max(0, folder.SizeBytes - freedBytes - txResult.RecycledBytes));
                 UiInvoke(() => folder.FileCount = Math.Max(0, folder.FileCount - filesDeleted));
 
                 if (freedBytes > 0)
                 {
                     UiInvoke(() => folder.StatusMessage = $"Reclaimed: {TargetFolderInfo.FormatBytes(freedBytes)}");
                     logAction?.Invoke($"Cleaned {folder.Name}: {TargetFolderInfo.FormatBytes(freedBytes)} reclaimed ({filesDeleted:N0} deleted, {txResult.InUseLockedCount:N0} in use, {txResult.RecentShieldedCount:N0} shielded <24h, {txResult.PolicyProtectedCount:N0} protected)", LogLevel.Success);
+                }
+                else if (txResult.RecycledBytes > 0)
+                {
+                    UiInvoke(() => folder.StatusMessage = $"Moved to Recycle Bin: {TargetFolderInfo.FormatBytes(txResult.RecycledBytes)} (Undoable)");
+                    logAction?.Invoke($"Recycled {folder.Name}: {TargetFolderInfo.FormatBytes(txResult.RecycledBytes)} moved to Recycle Bin ({txResult.RecycledCount:N0} files, undoable; drive space frees when the bin is emptied)", LogLevel.Success);
                 }
                 else if (filesSkipped > 0)
                 {

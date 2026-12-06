@@ -529,4 +529,29 @@ public class CleanupAdversarialRegressionTests : IDisposable
             Assert.Equal(1, result.TotalItemsFreed);
         }
     }
+
+    /// <summary>
+    /// Recycled is not freed: a file moved to the Recycle Bin still occupies disk
+    /// until the bin is emptied, so it must never inflate TotalFreedBytes (the
+    /// figure every "reclaimed" surface reports). RecycledBytes carries it instead.
+    /// </summary>
+    [Fact]
+    public async Task RecycleBinMode_RecycledBytes_NeverCountAsFreed()
+    {
+        string victim = P("recycle_me.tmp");
+        File.WriteAllText(victim, new string('x', 4096));
+        long size = new FileInfo(victim).Length;
+
+        var plan = CleanupPlanner.CreatePlan(
+            "recycle_scope", "Recycle Scope", new[] { _sandbox }, "Temp",
+            apply24HourShield: false, sendToRecycleBin: true);
+
+        var result = await CleanupExecutor.ExecutePlanAsync(plan, _sandbox);
+
+        Assert.Equal(1, result.RecycledCount);
+        Assert.Equal(size, result.RecycledBytes);
+        Assert.Equal(0, result.DeletedBytes);
+        Assert.Equal(0, result.TotalFreedBytes);
+        Assert.False(File.Exists(victim));
+    }
 }

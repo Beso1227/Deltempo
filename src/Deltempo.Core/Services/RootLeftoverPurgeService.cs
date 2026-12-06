@@ -242,14 +242,19 @@ public static class RootLeftoverPurgeService
     {
         if (string.IsNullOrWhiteSpace(item.PathOrKey) || !File.Exists(item.PathOrKey)) return;
 
+        long size = new FileInfo(item.PathOrKey).Length;
+
         try
         {
-            var fi = new FileInfo(item.PathOrKey);
-            long size = fi.Length;
-
             // Strip ReadOnly / System / Hidden attributes
             File.SetAttributes(item.PathOrKey, FileAttributes.Normal);
             File.Delete(item.PathOrKey);
+
+            // Count only a verified removal: a delete-pending file held open with
+            // share-delete still occupies its blocks, so claiming its bytes here
+            // would report space the volume never received.
+            if (File.Exists(item.PathOrKey))
+                throw new IOException($"File still exists after delete: {item.PathOrKey}");
 
             res.TotalReclaimedBytes += size;
             res.ItemsPurgedCount++;
@@ -283,6 +288,10 @@ public static class RootLeftoverPurgeService
                 {
                     File.SetAttributes(item.PathOrKey, FileAttributes.Normal);
                     File.Delete(item.PathOrKey);
+                    if (File.Exists(item.PathOrKey))
+                        throw new IOException($"File still exists after delete: {item.PathOrKey}");
+
+                    res.TotalReclaimedBytes += size;
                     res.ItemsPurgedCount++;
                     resolved = true;
                 }
@@ -438,6 +447,10 @@ public static class RootLeftoverPurgeService
 
             Directory.Delete(item.PathOrKey, recursive: true);
 
+            // Same rule as PurgeFile: only a verified-gone tree counts as reclaimed.
+            if (Directory.Exists(item.PathOrKey))
+                throw new IOException($"Folder still exists after delete: {item.PathOrKey}");
+
             res.TotalReclaimedBytes += size;
             res.ItemsPurgedCount++;
 
@@ -502,6 +515,9 @@ public static class RootLeftoverPurgeService
                 {
                     long size = RootLeftoverScannerService.CalculateDirectorySizeSafe(item.PathOrKey);
                     Directory.Delete(item.PathOrKey, recursive: true);
+                    if (Directory.Exists(item.PathOrKey))
+                        throw new IOException($"Folder still exists after delete: {item.PathOrKey}");
+
                     res.TotalReclaimedBytes += size;
                     res.ItemsPurgedCount++;
                     return;

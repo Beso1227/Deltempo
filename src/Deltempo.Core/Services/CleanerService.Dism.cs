@@ -307,10 +307,17 @@ public partial class CleanerService
                 proc.WaitForExit(30_000);
 
                 var after = QueryShadowStorageInfo();
+                // Report only the measured shadow-storage delta. The previous fallback
+                // claimed the entire pre-clean usage whenever the delta measured zero
+                // (the same phantom-by-estimate pattern as the DISM component cleanup):
+                // if vssadmin deleted nothing, the volume's free space did not move,
+                // and the report must say so.
                 long reclaimed = Math.Max(0, before.UsedBytes - after.UsedBytes);
-                if (reclaimed == 0 && before.UsedBytes > 0 && proc.ExitCode == 0)
+                if (proc.ExitCode != 0)
                 {
-                    reclaimed = before.UsedBytes;
+                    logAction?.Invoke(
+                        $"vssadmin exited with code {proc.ExitCode}; reporting the measured shadow-storage delta only ({TargetFolderInfo.FormatBytes(reclaimed)}).",
+                        LogLevel.Warning);
                 }
 
                 logAction?.Invoke($"Restore points cleanup finished: {TargetFolderInfo.FormatBytes(reclaimed)} reclaimed.", LogLevel.Success);

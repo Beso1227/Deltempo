@@ -226,9 +226,9 @@ public static partial class CliRunner
             }
 
             Console.WriteLine($"\n  • Recycling {toRecycle.Count} files ({TargetFolderInfo.FormatBytes(toRecycle.Sum(x => x.SizeBytes))}) to Windows Recycle Bin...");
-            var (succ, fail, freed) = LargeFileHunterService.BatchMoveToRecycleBin(toRecycle);
+            var (succ, fail, recycled) = LargeFileHunterService.BatchMoveToRecycleBin(toRecycle);
             Console.ForegroundColor = ConsoleColor.Green;
-            Console.WriteLine($"  ✓ Successfully recycled {succ} files ({TargetFolderInfo.FormatBytes(freed)} freed) with undo capability.");
+            Console.WriteLine($"  ✓ Successfully recycled {succ} files ({TargetFolderInfo.FormatBytes(recycled)} moved to Recycle Bin; drive space frees only when the bin is emptied) with undo capability.");
             Console.ResetColor();
         }
         else

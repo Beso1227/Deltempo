@@ -522,7 +522,7 @@ public partial class MainWindow
 
         if (res == MessageBoxResult.Yes)
         {
-            var (succ, fail, freed) = LargeFileHunterService.BatchMoveToRecycleBin(selected);
+            var (succ, fail, recycled) = LargeFileHunterService.BatchMoveToRecycleBin(selected);
             foreach (var item in selected)
             {
                 if (!File.Exists(item.FilePath))
@@ -531,11 +531,13 @@ public partial class MainWindow
                 }
             }
 
-            UpdateDriveTelemetry(freed);
+            // Refresh telemetry without adding to the session "reclaimed" total:
+            // recycled bytes still occupy the disk until the bin is emptied.
+            UpdateDriveTelemetry();
             UpdateLargeFileSelectionSummary();
             RefreshLargeFileHeroStats();
-            AddLog($"Batch Recycled {succ} large files ({TargetFolderInfo.FormatBytes(freed)} freed) to Windows Recycle Bin.", LogLevel.Success);
-            LargeFilesStatusText.Text = $"Successfully recycled {succ} files ({TargetFolderInfo.FormatBytes(freed)}) to Recycle Bin";
+            AddLog($"Batch Recycled {succ} large files ({TargetFolderInfo.FormatBytes(recycled)} moved to Recycle Bin; drive space frees when the bin is emptied).", LogLevel.Success);
+            LargeFilesStatusText.Text = $"Successfully recycled {succ} files ({TargetFolderInfo.FormatBytes(recycled)}) to Recycle Bin";
             SoundService.PlaySuccessSound();
         }
     }

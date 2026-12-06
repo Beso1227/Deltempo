@@ -123,7 +123,11 @@ public class CleanupTransactionResult
     public List<string> SkippedReasons { get; set; } = new();
     public HashSet<string> AffectedParentDirectories { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 
-    public long TotalFreedBytes => DeletedBytes + RecycledBytes;
+    // Deleted only. Recycled files still occupy disk inside the Recycle Bin until
+    // the user empties it, so counting them as freed made the summary claim space
+    // the volume never received. RecycledBytes remains on the result for honest
+    // "moved to Recycle Bin" reporting.
+    public long TotalFreedBytes => DeletedBytes;
     public int TotalItemsFreed => DeletedCount + RecycledCount;
     public bool WasCancelled { get; set; }
 
