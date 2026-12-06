@@ -592,6 +592,23 @@ function main() {
     if (!files.some((f) => urlOf(f) === url)) fail('sitemap.xml', `${url} is in the sitemap but not on disk`);
   }
 
+  // The sitemap stays in the most conservative valid form: a bare urlset with
+  // loc/lastmod only. Image/video extension entries and stray markup welded
+  // into the root tag are strict-parser risks with no ranking benefit (Google
+  // discovers images and video from the pages themselves), and a rejected
+  // parse surfaces in Search Console as "Couldn't fetch" with 0 pages.
+  if (!/<urlset\s+xmlns="http:\/\/www\.sitemaps\.org\/schemas\/sitemap\/0\.9">/.test(sitemap)) {
+    fail('sitemap.xml', 'the urlset root is not the bare sitemaps.org 0.9 namespace');
+  }
+  if (/<(image|video):/.test(sitemap)) {
+    fail('sitemap.xml', 'image/video extension entries must not return to the sitemap; keep it loc/lastmod only');
+  }
+  for (const m of sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)) {
+    if (!m[1].startsWith('https://beso1227.github.io/Deltempo/')) {
+      fail('sitemap.xml', `loc is outside the property path: ${m[1]}`);
+    }
+  }
+
   // The AI catalog is also served from the discovery path some agent crawlers
   // look at first. The copy has to be the same file, or the two disagree.
   const wellKnown = path.join(docsDir, '.well-known', 'ai-catalog.json');

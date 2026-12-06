@@ -1,127 +1,57 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
-        xmlns:image="http://www.google.com/schemas/sitemap-image/1.1"
-        xmlns:video="http://www.google.com/schemas/sitemap-video/1.1"><!-- DevSkim: ignore DS137138 -->
+<!-- DevSkim: ignore DS137138 -->
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <!-- Homepage -->
   <url>
     <loc>https://beso1227.github.io/Deltempo/</loc>
     <lastmod>2026-12-06</lastmod>
-    <changefreq>daily</changefreq>
-    <priority>1.0</priority>
-    <image:image>
-      <image:loc>https://beso1227.github.io/Deltempo/app_icon.png?v=3.9.46</image:loc>
-      <image:title>Deltempo Open-Source Windows Cleaner and Memory Optimizer Logo</image:title>
-      <image:caption>Official logo of Deltempo: fast, portable Windows cleaner and NT memory optimizer</image:caption>
-    </image:image>
-    <image:image>
-      <image:loc>https://beso1227.github.io/Deltempo/deltempo.jpg</image:loc>
-      <image:title>Deltempo Windows Cleaner Interface Showcase Poster</image:title>
-      <image:caption>Deltempo user interface showing system cleaning scopes and RAM optimizer</image:caption>
-    </image:image>
-    <video:video>
-      <video:thumbnail_loc>https://beso1227.github.io/Deltempo/deltempo.jpg</video:thumbnail_loc>
-      <video:title>Deltempo Official Launch Film - Fast, Open-Source Windows Cleaner &amp; NT Memory Optimizer</video:title>
-      <video:description>Watch Deltempo in action: 14.8 GB purged in seconds, deep root app uninstallation, NT kernel standby memory trim, duplicate file finder, and treemap visualization with zero telemetry.</video:description>
-      <video:content_loc>https://beso1227.github.io/Deltempo/deltempo.mp4</video:content_loc>
-      <video:player_loc>https://beso1227.github.io/Deltempo/#video</video:player_loc>
-      <video:duration>35</video:duration>
-      <video:publication_date>2026-09-22T00:00:00+00:00</video:publication_date>
-      <video:family_friendly>yes</video:family_friendly>
-      <video:live>no</video:live>
-    </video:video>
   </url>
 
   <!-- Download Page -->
   <url>
     <loc>https://beso1227.github.io/Deltempo/download/</loc>
     <lastmod>2026-12-06</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.95</priority>
-    <image:image>
-      <image:loc>https://beso1227.github.io/Deltempo/app_icon.png?v=3.9.46</image:loc>
-      <image:title>Download Deltempo Standalone Executable or Install via One-Liner</image:title>
-      <image:caption>Direct download of official Deltempo portable binary for Windows 10 and 11</image:caption>
-    </image:image>
   </url>
 
   <!-- Live download statistics -->
   <url>
     <loc>https://beso1227.github.io/Deltempo/downloads/</loc>
     <lastmod>2026-12-06</lastmod>
-    <changefreq>daily</changefreq>
-    <priority>0.70</priority>
   </url>
 
-  <!-- Head-to-head comparison (search + answer-engine landing page) -->
+  <!-- Comparison Page -->
   <url>
     <loc>https://beso1227.github.io/Deltempo/compare/</loc>
     <lastmod>2026-12-06</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.95</priority>
-    <image:image>
-      <image:loc>https://beso1227.github.io/Deltempo/app_icon.png?v=3.9.46</image:loc>
-      <image:title>Deltempo vs CCleaner vs BleachBit Feature Comparison</image:title>
-      <image:caption>Licence, telemetry, cleanup scopes and uninstaller depth compared across four Windows cleanup tools</image:caption>
-    </image:image>
   </url>
 
-  <!-- Best free alternatives list (search + answer-engine landing page) -->
+  <!-- Alternatives Page -->
   <url>
     <loc>https://beso1227.github.io/Deltempo/alternatives/</loc>
     <lastmod>2026-12-06</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.95</priority>
-    <image:image>
-      <image:loc>https://beso1227.github.io/Deltempo/app_icon.png?v=3.9.46</image:loc>
-      <image:title>7 Best Free CCleaner Alternatives for Windows 11 and 10</image:title>
-      <image:caption>Portable cleaners, open-source uninstallers and disk analyzers compared</image:caption>
-    </image:image>
   </url>
 
-  <!-- Technical Documentation -->
+  <!-- Documentation Page -->
   <url>
     <loc>https://beso1227.github.io/Deltempo/docs/</loc>
     <lastmod>2026-12-06</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.90</priority>
-    <image:image>
-      <image:loc>https://beso1227.github.io/Deltempo/app_icon.png?v=3.9.46</image:loc>
-      <image:title>Deltempo Technical Architecture, Safety Engine and CLI Reference Manual</image:title>
-      <image:caption>Technical documentation covering 26+ cleanup scopes, duplicate finder, and NT memory APIs</image:caption>
-    </image:image>
   </url>
 
   <!-- FAQ Page -->
   <url>
     <loc>https://beso1227.github.io/Deltempo/faq/</loc>
     <lastmod>2026-12-06</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.85</priority>
-    <image:image>
-      <image:loc>https://beso1227.github.io/Deltempo/app_icon.png?v=3.9.46</image:loc>
-      <image:title>Deltempo Frequently Asked Questions and Safety Guide</image:title>
-      <image:caption>Safety architecture, restore points, GPU shaders, memory optimization, and privacy answers</image:caption>
-    </image:image>
   </url>
 
-  <!-- Changelog & Release Notes -->
+  <!-- Changelog Page -->
   <url>
     <loc>https://beso1227.github.io/Deltempo/changelog/</loc>
     <lastmod>2026-12-06</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.80</priority>
-    <image:image>
-      <image:loc>https://beso1227.github.io/Deltempo/app_icon.png?v=3.9.46</image:loc>
-      <image:title>Deltempo Official Release Notes and Version History</image:title>
-      <image:caption>Detailed changelog spanning all versions, enhancements, and security updates</image:caption>
-    </image:image>
   </url>
 
-  <!-- Privacy policy -->
+  <!-- Privacy Page -->
   <url>
     <loc>https://beso1227.github.io/Deltempo/privacy.html</loc>
     <lastmod>2026-12-06</lastmod>
-    <changefreq>yearly</changefreq>
-    <priority>0.30</priority>
   </url>
 </urlset>
