@@ -32,6 +32,14 @@ else, read the file you are about to edit.
 - **Gate order:** `dotnet build deltempo.sln -c Release` → `dotnet format
   deltempo.sln --verify-no-changes --no-restore` → build the test project and run
   `Deltempo.Tests.exe` (never `dotnet test`).
+- **Gitignore hygiene before every commit and push.** The pre-commit hook runs
+  `scripts/check_gitignore_hygiene.js`: staged files matching junk patterns
+  (build output, logs, keys, binaries, temp detritus — the list lives in that
+  script) block the commit, and untracked junk that is not yet gitignored
+  prints a warning naming the `.gitignore` hole. CI re-checks every tracked
+  file. Never bypass it with `--no-verify` to smuggle junk past; if it blocks,
+  fix `.gitignore` or remove the files. New junk classes get a pattern in the
+  script (single source of truth), never an ad-hoc ignore.
 - **`docs/` is published to the site.** Keep notes, drafts and scratch outside the
   repository (for example in your temp directory); never put them in `docs/` or in
   tracked paths.

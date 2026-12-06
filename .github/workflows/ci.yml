@@ -39,6 +39,14 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-msbuild-obj-
 
+      - name: Verify No Tracked Junk Files (gitignore hygiene)
+        # Backstop for the pre-commit hook: `--no-verify` or a web-UI commit can
+        # bypass the hook locally, but a tracked file matching the junk patterns
+        # (build output, logs, keys, binaries, temp detritus) fails here.
+        # The pattern list lives once in scripts/check_gitignore_hygiene.js,
+        # shared with .githooks/pre-commit.
+        run: node scripts/check_gitignore_hygiene.js --tracked
+
       - name: Restore Dependencies
         run: dotnet restore deltempo.sln
 

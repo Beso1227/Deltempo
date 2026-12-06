@@ -30,4 +30,17 @@ if printf '%s\n' "$staged" | grep -qE '\.cs$' && command -v dotnet >/dev/null 2>
   fi
 fi
 
+# 4. Gitignore hygiene: staged junk-pattern files (build output, logs, keys,
+#    binaries, temp detritus) block the commit; untracked junk that is not yet
+#    gitignored prints a warning. The pattern list is shared with CI in
+#    scripts/check_gitignore_hygiene.js - extend it there, never ad-hoc.
+if command -v node >/dev/null 2>&1; then
+  if ! node scripts/check_gitignore_hygiene.js; then
+    echo "pre-commit: gitignore hygiene check failed. Fix .gitignore or remove the files listed above." >&2
+    exit 1
+  fi
+else
+  echo "pre-commit: node not found - gitignore hygiene check SKIPPED. Run: node scripts/check_gitignore_hygiene.js" >&2
+fi
+
 exit 0
