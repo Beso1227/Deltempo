@@ -8,6 +8,6 @@
     "test": "node --test --test-reporter=tap"
   },
   "dependencies": {
-    "@plannotator/opencode": "^0.29.18"
+    "@plannotator/opencode": "^0.29.21"
   }
 }
