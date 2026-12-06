@@ -29,8 +29,12 @@ jobs:
         uses: microsoft/DevSkim-Action@734c6ed89671b1c7a5211ed334c79db261e3f221 # v1
         with:
           # Generated output and vendored assets are not source and are excluded
-          # from the credential-shaped-token rule.
-          ignore-globs: "**/.git/**,**/bin/**,**/obj/**,**/scripts/vendor/**,**/docs/vendor/**"
+          # from the credential-shaped-token rule. packaging/ joins them: the
+          # Scoop/Chocolatey manifests embed the PUBLIC release SHA-256 digests
+          # (the same values published in checksums.sha256), which DS173237
+          # misreads as stored tokens - four false positives on the Scoop
+          # manifest's hash array. Digests are integrity data, not secrets.
+          ignore-globs: "**/.git/**,**/bin/**,**/obj/**,**/scripts/vendor/**,**/docs/vendor/**,**/packaging/**"
           # -E makes devskim's exit code the NUMBER OF ISSUES the severity filter
           # admits, and the action's entrypoint passes that exit code straight
           # through to the step. Without it the scan always exits 0 and the check

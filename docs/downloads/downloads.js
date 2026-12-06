@@ -96,10 +96,50 @@
     activeIndex: -1,
     pinned: false,
     resizeTimer: null,
+    chartAnimated: false,
   };
 
   function formatCount(value) {
     return numberFormat.format(Math.max(0, Math.round(Number(value) || 0)));
+  }
+
+  var numberAnimations = new Map();
+
+  function prefersReducedMotion() {
+    return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  }
+
+  function easeOutCubic(t) { return 1 - Math.pow(1 - t, 3); }
+
+  // Rolling-number animation: eases the displayed value from wherever it is
+  // now to `to` (full count-up on first load, short tick-up on refresh).
+  // Reduced-motion and no-change cases settle instantly. The target value is
+  // recorded up front, so a superseded animation can never leave a stale
+  // intermediate value on screen.
+  function animateNumber(element, to) {
+    if (!element) return;
+    var from = Number(element.dataset.currentValue || 0);
+    element.dataset.currentValue = String(to);
+    var previous = numberAnimations.get(element);
+    if (previous) cancelAnimationFrame(previous);
+    if (from === to || prefersReducedMotion()) {
+      element.textContent = formatCount(to);
+      return;
+    }
+    var duration = Math.min(1400, 500 + Math.abs(to - from) * 2);
+    var start = null;
+    var step = function (now) {
+      if (start === null) start = now;
+      var t = Math.min(1, (now - start) / duration);
+      element.textContent = formatCount(Math.round(from + (to - from) * easeOutCubic(t)));
+      if (t < 1) {
+        numberAnimations.set(element, requestAnimationFrame(step));
+      } else {
+        numberAnimations.delete(element);
+        element.textContent = formatCount(to);
+      }
+    };
+    numberAnimations.set(element, requestAnimationFrame(step));
   }
 
   function formatDate(iso) {
@@ -346,9 +386,25 @@
 
   function renderStats() {
     var latest = state.releases.length ? state.releases[state.releases.length - 1] : null;
-    if (el.total) el.total.textContent = formatCount(state.total);
-    if (el.releases) el.releases.textContent = formatCount(state.releases.length);
-    if (el.latestValue) el.latestValue.textContent = latest ? formatCount(latest.downloads) : '—';
+    if (el.total) {
+      var previousShown = Number(el.total.dataset.currentValue || 0);
+      animateNumber(el.total, state.total);
+      if (state.total > previousShown && previousShown > 0) {
+        el.total.classList.remove('is-pulse');
+        void el.total.offsetWidth; // restart the pop animation
+        el.total.classList.add('is-pulse');
+        setTimeout(function () { el.total.classList.remove('is-pulse'); }, 700);
+      }
+    }
+    if (el.releases) animateNumber(el.releases, state.releases.length);
+    if (el.latestValue) {
+      if (latest) {
+        animateNumber(el.latestValue, latest.downloads);
+      } else {
+        el.latestValue.textContent = '—';
+        el.latestValue.dataset.currentValue = '0';
+      }
+    }
     if (el.latestLabel) {
       el.latestLabel.textContent = latest ? 'LATEST · ' + latest.tag : 'LATEST RELEASE';
     }
@@ -435,6 +491,58 @@
       : cooldown > 0
         ? 'Next manual check in ' + Math.ceil(cooldown / 1000) + 's'
         : 'Check GitHub now';
+  }
+
+  // First-render entrance: the cumulative curve draws itself left-to-right,
+  // the filled area fades in behind it, and each point/bar pops in staggered.
+  // Runs once per page load (state.chartAnimated); later re-renders (poll,
+  // resize, mode switch) are instant so the chart never feels laggy.
+  function animateChartEntrance() {
+    var area = el.chart.querySelector('.dl-area');
+    if (area) {
+      area.style.transition = 'none';
+      area.style.opacity = '0';
+      requestAnimationFrame(function () {
+        area.style.transition = 'opacity 1.1s ease 0.3s';
+        area.style.opacity = '1';
+      });
+    }
+
+    var curve = el.chart.querySelector('.dl-curve');
+    if (curve && typeof curve.getTotalLength === 'function') {
+      try {
+        var len = curve.getTotalLength();
+        curve.style.transition = 'none';
+        curve.style.strokeDasharray = String(len);
+        curve.style.strokeDashoffset = String(len);
+        requestAnimationFrame(function () {
+          curve.style.transition = 'stroke-dashoffset 1.3s cubic-bezier(0.16, 1, 0.3, 1) 0.15s';
+          curve.style.strokeDashoffset = '0';
+        });
+      } catch (err) { /* getTotalLength unsupported here: the curve simply appears */ }
+    }
+
+    var animated = [];
+    Array.prototype.forEach.call(el.chart.querySelectorAll('.dl-point'), function (pt) { animated.push(pt); });
+    Array.prototype.forEach.call(el.chart.querySelectorAll('.dl-bar'), function (bar) { animated.push(bar); });
+    animated.forEach(function (node) {
+      node.style.transition = 'none';
+      node.style.transform = node.classList.contains('dl-bar') ? 'scaleY(0)' : 'scale(0)';
+    });
+    if (animated.length) {
+      requestAnimationFrame(function () {
+        animated.forEach(function (node, i) {
+          node.style.transition = 'transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) ' + (0.35 + i * 0.07) + 's';
+          node.style.transform = node.classList.contains('dl-bar') ? 'scaleY(1)' : 'scale(1)';
+        });
+        setTimeout(function () {
+          animated.forEach(function (node) {
+            node.style.transition = '';
+            node.style.transform = '';
+          });
+        }, 400 + animated.length * 70 + 600);
+      });
+    }
   }
 
   function renderChart() {
@@ -679,6 +787,11 @@
         formatDate(series[0].published) + ' to ' + formatDate(series[series.length - 1].published) + '.'
       : 'Downloads counted in each published Deltempo GitHub release, from ' +
         formatDate(series[0].published) + ' to ' + formatDate(series[series.length - 1].published) + '.';
+
+    if (!state.chartAnimated) {
+      state.chartAnimated = true;
+      if (!prefersReducedMotion()) animateChartEntrance();
+    }
 
     if (state.activeIndex >= 0 && state.activeIndex < series.length) {
       setActive(state.activeIndex, false);
