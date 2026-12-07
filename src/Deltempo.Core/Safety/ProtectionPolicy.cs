@@ -460,8 +460,11 @@ public static class ProtectionPolicy
             // signature backup above.
             Path.Combine(progData, "Microsoft", "Windows Defender", "Scans", "History"),
 
-            // Defender support and diagnostic bundles.
-            Path.Combine(progData, "Microsoft", "Windows Defender", "Support"),
+            // Defender support/diagnostic bundles (Support\MPLog*.log and dump
+            // .bin files) are deliberately NOT protected: they are disposable
+            // diagnostics output (~33 MB on the reference machine, the same
+            // figure PC Manager reports for Defender). Backup, History and
+            // Quarantine above/below stay protected state.
 
             // Defender quarantine: the threats Defender isolated. The user may still
             // want to restore one, so this is protected state, not cleanup material.

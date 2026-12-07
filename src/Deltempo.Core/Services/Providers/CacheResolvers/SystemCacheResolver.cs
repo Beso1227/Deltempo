@@ -139,17 +139,20 @@ public static class SystemCacheResolver
         return new List<string>
         {
             // Only genuinely disposable Defender material is proposed: the temporary
-            // files a scan leaves behind. The scan history (Scans\History), the
-            // signature rollback copies (Definition Updates\Backup), the support
-            // bundle and the QUARANTINE (which holds threats the user may still want
-            // to restore) are protected state - the platform ACLs them to SYSTEM, so
-            // an elevated cleaner cannot delete them either. They used to be listed
-            // here, which cost a scan of ~7,400 undeletable files per run and ended
-            // with 177 "failed" files and a take-ownership attempt against Defender's
-            // own directories. ProtectionPolicy still refuses them, so a resolver
-            // regression, a user rulepack or a stale settings entry cannot reintroduce
-            // them.
+            // files a scan leaves behind, plus the Support diagnostics bundle
+            // (MPLog*.log and dump .bin files, ~33 MB on the reference machine -
+            // the same figure PC Manager reports for Defender). The scan history
+            // (Scans\History), the signature rollback copies (Definition
+            // Updates\Backup) and the QUARANTINE (which holds threats the user may
+            // still want to restore) are protected state - the platform ACLs them
+            // to SYSTEM, so an elevated cleaner cannot delete them either. They
+            // used to be listed here, which cost a scan of ~7,400 undeletable
+            // files per run and ended with 177 "failed" files and a
+            // take-ownership attempt against Defender's own directories.
+            // ProtectionPolicy still refuses them, so a resolver regression, a
+            // user rulepack or a stale settings entry cannot reintroduce them.
             Path.Combine(progData, "Microsoft", "Windows Defender", "Scans", "Temp"),
+            Path.Combine(progData, "Microsoft", "Windows Defender", "Support"),
         };
     }
 
@@ -418,14 +421,17 @@ public static class SystemCacheResolver
             Path.Combine(roamingAppData, "Code", "Cache"),
             Path.Combine(roamingAppData, "Code", "CachedData"),
             Path.Combine(roamingAppData, "Code", "CachedExtensions"),
+            Path.Combine(roamingAppData, "Code", "CachedExtensionVSIXs"),
             Path.Combine(roamingAppData, "Code", "GPUCache"),
             Path.Combine(roamingAppData, "Code", "Code Cache"),
             Path.Combine(roamingAppData, "Code", "logs"),
             Path.Combine(roamingAppData, "Cursor", "Cache"),
             Path.Combine(roamingAppData, "Cursor", "CachedData"),
+            Path.Combine(roamingAppData, "Cursor", "CachedExtensionVSIXs"),
             Path.Combine(roamingAppData, "Cursor", "GPUCache"),
             Path.Combine(roamingAppData, "Cursor", "Code Cache"),
             Path.Combine(roamingAppData, "Windsurf", "Cache"),
+            Path.Combine(roamingAppData, "Windsurf", "CachedExtensionVSIXs"),
             Path.Combine(roamingAppData, "Windsurf", "GPUCache"),
             Path.Combine(roamingAppData, "Notion", "Cache"),
             Path.Combine(roamingAppData, "Notion", "GPUCache"),

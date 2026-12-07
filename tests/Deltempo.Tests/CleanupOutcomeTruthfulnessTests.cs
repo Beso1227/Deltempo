@@ -28,7 +28,6 @@ public class CleanupOutcomeTruthfulnessTests
     [InlineData(@"Microsoft\Windows Defender\Scans\History\Results\Quick")]
     [InlineData(@"Microsoft\Windows Defender\Scans\History\Store")]
     [InlineData(@"Microsoft\Windows Defender\Definition Updates\Backup")]
-    [InlineData(@"Microsoft\Windows Defender\Support")]
     [InlineData(@"Microsoft\Windows Defender\Quarantine")]
     public void DefenderState_IsProtected_NotCleanupMaterial(string relative)
     {
@@ -51,13 +50,14 @@ public class CleanupOutcomeTruthfulnessTests
         Assert.NotEmpty(dirs);
         foreach (string dir in dirs)
         {
-            // Scan history, signature backups, the support bundle and the quarantine
-            // are protected state - proposing them cost a scan of thousands of
-            // undeletable files and produced a wall of failures.
+            // Scan history, signature backups and the quarantine are protected
+            // state - proposing them cost a scan of thousands of undeletable
+            // files and produced a wall of failures. The Support diagnostics
+            // bundle (MPLog*.log + dumps) is disposable output and IS proposed.
             Assert.DoesNotContain(dirs, d => d.Contains("Scans\\History", StringComparison.OrdinalIgnoreCase));
             Assert.DoesNotContain(dirs, d => d.Contains("Definition Updates", StringComparison.OrdinalIgnoreCase));
             Assert.DoesNotContain(dirs, d => d.Contains("Quarantine", StringComparison.OrdinalIgnoreCase));
-            Assert.DoesNotContain(dirs, d => d.Contains("Defender\\Support", StringComparison.OrdinalIgnoreCase));
+            Assert.Contains(dirs, d => d.Contains("Defender\\Support", StringComparison.OrdinalIgnoreCase));
         }
     }
 
