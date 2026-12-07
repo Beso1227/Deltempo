@@ -3324,6 +3324,23 @@
                                             </Grid>
 
                                             <Grid Margin="0,4,0,6">
+                                                <StackPanel>
+                                                    <TextBlock Text="Working-Set Trim Exclusions"
+                                                               FontSize="11.5"
+                                                               Foreground="{DynamicResource TextMediumBrush}"/>
+                                                    <TextBlock Text="Comma-separated process names whose working sets are never trimmed (e.g. obs64, discord)"
+                                                               FontSize="10"
+                                                               Foreground="{DynamicResource TextMutedBrush}"
+                                                               Margin="0,0,0,4"/>
+                                                    <TextBox x:Name="MemoryTrimExclusionsTextBox"
+                                                             TextWrapping="Wrap"
+                                                             FontSize="11"
+                                                             Padding="6,4"
+                                                             Margin="0,0,12,0"/>
+                                                </StackPanel>
+                                            </Grid>
+
+                                            <Grid Margin="0,4,0,6">
                                                 <Grid.ColumnDefinitions>
                                                     <ColumnDefinition Width="*"/>
                                                     <ColumnDefinition Width="Auto"/>

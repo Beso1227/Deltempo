@@ -389,6 +389,11 @@ public partial class MainWindow
             s.MemoryShowInTray = MemoryShowInTrayCheckBox.IsChecked == true;
             s.MemoryAlwaysOnTop = MemoryAlwaysOnTopCheckBox.IsChecked == true;
             s.MemoryCompactMode = MemoryCompactModeCheckBox.IsChecked == true;
+            s.TrimExcludedProcessNames = (MemoryTrimExclusionsTextBox.Text ?? string.Empty)
+                .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Where(e => !string.IsNullOrWhiteSpace(e))
+                .Select(e => e.Trim().Trim('"', '\''))
+                .ToList();
             s.MemoryCloseToTray = MemoryCloseToTrayCheckBox.IsChecked == true;
             s.MemoryShowNotifications = MemoryShowNotifyCheckBox.IsChecked == true;
 

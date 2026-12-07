@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.IO;
 using WinTempCleaner.Core.Safety;
 using WinTempCleaner.Models;
@@ -540,6 +541,34 @@ Signer Name:        Microsoft Windows Hardware Compatibility Publisher
         var (success, freed) = ProcessOptimizerService.TrimProcessMemoryEx(new[] { 99999999 });
         Assert.False(success);
         Assert.Equal(0, freed);
+    }
+
+    [Fact]
+    public void TrimProcessMemoryEx_SkipsUserExcludedProcess()
+    {
+        var settings = SettingsService.Current;
+        var backup = new List<string>(settings.TrimExcludedProcessNames);
+        string selfName;
+        using (var self = Process.GetCurrentProcess())
+        {
+            selfName = self.ProcessName;
+        }
+
+        try
+        {
+            settings.TrimExcludedProcessNames = new List<string> { selfName + ".exe" };
+
+            Assert.True(ProcessOptimizerService.IsUserExcludedFromTrim(selfName));
+            Assert.False(ProcessOptimizerService.IsUserExcludedFromTrim("definitely-not-excluded-xyz"));
+
+            var (success, freed) = ProcessOptimizerService.TrimProcessMemoryEx(new[] { Environment.ProcessId });
+            Assert.False(success);
+            Assert.Equal(0, freed);
+        }
+        finally
+        {
+            settings.TrimExcludedProcessNames = backup;
+        }
     }
 
     [Fact]

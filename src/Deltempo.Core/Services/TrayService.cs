@@ -43,6 +43,7 @@ public static class TrayService
     private const int WM_LBUTTONUP = 0x0202;
     private const int WM_LBUTTONDBLCLK = 0x0203;
     private const int WM_RBUTTONUP = 0x0205;
+    private const int WM_MBUTTONUP = 0x0208;
     private const int WM_CONTEXTMENU = 0x007B;
     private const int WM_NULL = 0x0000;
 
@@ -363,11 +364,35 @@ public static class TrayService
                 ? $"{drive.DriveLetter} {drive.FormattedFree} free"
                 : "drive space unavailable";
             string tip = $"Deltempo Guardian\nRAM: {mem.UsedPercent:0.0}% | Storage: {driveStr}\nStatus: Active & Protected";
+            if (_onPurgeStandby != null)
+            {
+                tip += "\nMiddle-click icon: purge standby memory";
+            }
             return tip.Length > 120 ? tip[..120] : tip;
         }
         catch
         {
             return "Deltempo - Active Guardian";
+        }
+    }
+
+    /// <summary>
+    /// Shared tray standby-purge action used by the context menu and by
+    /// middle-click on the tray icon. Never throws into the message loop.
+    /// </summary>
+    private static async Task PurgeStandbyFromTrayAsync()
+    {
+        if (_onPurgeStandby == null) return;
+
+        try
+        {
+            var res = await _onPurgeStandby();
+            ShowNotification("Standby List Purged", $"Kernel confirmed {res.SucceededTargetCount}/{res.RequestedTargetCount} zones in {res.ExecutionTimeMs}ms. Discarded cache is re-read from disk on next file open.");
+            UpdateTooltip();
+        }
+        catch (Exception ex)
+        {
+            Trace.WriteLine($"[Deltempo] Tray standby purge failed: {ex.Message}");
         }
     }
 
@@ -444,6 +469,16 @@ public static class TrayService
                 case WM_RBUTTONUP:
                 case WM_CONTEXTMENU:
                     _invoke?.Invoke(() => _showContextMenu?.Invoke());
+                    handled = true;
+                    break;
+
+                case WM_MBUTTONUP:
+                    // Middle-click mirrors WinMemoryCleaner's tray gesture:
+                    // purge standby instantly without opening the menu.
+                    if (_onPurgeStandby != null)
+                    {
+                        _invoke?.Invoke(() => _ = PurgeStandbyFromTrayAsync());
+                    }
                     handled = true;
                     break;
 
@@ -647,15 +682,7 @@ public static class TrayService
             menu.Items.Add(boostItem);
 
             // 4. Purge Standby Memory (Kernel)
-            var purgeItem = CreateMenuItem("\uEA86", "Purge Standby Memory (Kernel)", async () =>
-            {
-                if (_onPurgeStandby != null)
-                {
-                    var res = await _onPurgeStandby();
-                    ShowNotification("Standby List Purged", $"Kernel confirmed {res.SucceededTargetCount}/{res.RequestedTargetCount} zones in {res.ExecutionTimeMs}ms. Discarded cache is re-read from disk on next file open.");
-                    UpdateTooltip();
-                }
-            }, new SolidColorBrush((Color)ColorConverter.ConvertFromString("#A78BFA")));
+            var purgeItem = CreateMenuItem("\uEA86", "Purge Standby Memory (Kernel)", PurgeStandbyFromTrayAsync, new SolidColorBrush((Color)ColorConverter.ConvertFromString("#A78BFA")));
             menu.Items.Add(purgeItem);
 
             // 5. Quick Clean Caches
