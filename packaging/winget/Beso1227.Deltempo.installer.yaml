@@ -8,12 +8,12 @@ InstallerType: portable
 Installers:
   - Architecture: x64
     InstallerUrl: https://github.com/Beso1227/Deltempo/releases/download/v4.0.1/Deltempo.exe
-    InstallerSha256: 6F2A5C56AD8F6B0D8A24FE94B08CAC8CCD47E4AE42332D85630806AC670B75F3
+    InstallerSha256: D76ADE0E0FDA5941C6643D180AE55D7295F2D7B0830837ADA7AD413DE15B8775
     Commands:
       - deltempo
   - Architecture: arm64
     InstallerUrl: https://github.com/Beso1227/Deltempo/releases/download/v4.0.1/Deltempo-arm64.exe
-    InstallerSha256: 4301284FB08331C841A26A4D6B8918052671A67BB5F3ADDA880FA899A2D43BB0
+    InstallerSha256: AB3352DA15F7FF170F4A139BF7EB11D7DB7F0560C853933BBDA397DD207747FB
     Commands:
       - deltempo
 ManifestType: installer
