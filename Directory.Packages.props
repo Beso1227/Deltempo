@@ -26,7 +26,7 @@
     <!-- MTP-native coverage extension. Replaces the VSTest-only coverlet.collector path,
          which dotnet test cannot reach on .NET 10. -->
     <PackageVersion Include="Microsoft.Testing.Extensions.CodeCoverage" Version="18.12.0" />
-    <PackageVersion Include="xunit.v3" Version="4.0.3" />
+    <PackageVersion Include="xunit.v3" Version="4.0.4" />
     <!-- BuildTools still ships makeappx.exe / signtool.exe for the WPF MSIX. -->
     <PackageVersion Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.28000.2957" />
   </ItemGroup>
