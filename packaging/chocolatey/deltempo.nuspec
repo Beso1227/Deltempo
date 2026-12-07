@@ -8,7 +8,7 @@
 <package xmlns="http://schemas.microsoft.com/packaging/2015/06/nuspec.xsd">
   <metadata>
     <id>deltempo</id>
-    <version>4.0.3</version>
+    <version>4.0.4</version>
     <title>Deltempo</title>
     <authors>Beso1227</authors>
     <owners>Beso1227</owners>

@@ -95,7 +95,7 @@
 | :--- | :--- |
 | **Sitio web oficial** | [beso1227.github.io/Deltempo](https://beso1227.github.io/Deltempo/) |
 | **Plataforma** | Windows 10 y 11 (64 bits / x64) |
-| **Versión** | v4.0.3 (versión de producción) |
+| **Versión** | v4.0.4 (versión de producción) |
 | **Licencia** | Código abierto ([MIT](LICENSE)) |
 | **Interfaces** | GUI moderna de escritorio (WPF Fluent) y CLI de terminal sin interfaz |
 | **Distribución** | Ejecutable portátil de archivo único (autocontenido, sin instalador) |
