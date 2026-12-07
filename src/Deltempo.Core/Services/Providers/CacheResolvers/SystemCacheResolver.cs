@@ -191,6 +191,17 @@ public static class SystemCacheResolver
         };
     }
 
+    public static List<string> ResolveRemoteDesktopCacheDirectories()
+    {
+        var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        return new List<string>
+        {
+            // Remote Desktop client's persistent bitmap cache (mstsc .bmc files).
+            // Pure cache: RDP rebuilds it on demand.
+            Path.Combine(localAppData, "Microsoft", "Terminal Server Client", "Cache")
+        };
+    }
+
     public static List<string> ResolveTemporaryInternetDirectories()
     {
         var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);

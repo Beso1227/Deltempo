@@ -284,6 +284,23 @@ public partial class CleanerService
                 IsSelected = true
             },
 
+            // 12b. Remote Desktop Cache (PC Manager Match)
+            new TargetFolderInfo
+            {
+                Id = "RemoteDesktopCache",
+                Name = "Remote Desktop Cache",
+                Category = "Internet Cache",
+                CategoryColor = "#F59E0B",
+                SafetyBadge = "✓ SAFE • Cache",
+                SafetyBadgeColor = "#10B981",
+                Description = "Remote Desktop (mstsc) persistent bitmap cache",
+                FolderPath = "Remote Desktop Cache Pool",
+                IconGlyph = "\uE774",
+                RequiresAdmin = false,
+                HasAccess = true,
+                IsSelected = true
+            },
+
             // 13. GPU & DirectX Shaders
             new TargetFolderInfo
             {
@@ -806,6 +823,8 @@ public partial class CleanerService
     public static List<string> GetSystemDumpDirectories() => SystemCacheResolver.ResolveSystemDumpDirectories();
 
     public static List<string> GetTemporaryInternetDirectories() => SystemCacheResolver.ResolveTemporaryInternetDirectories();
+
+    public static List<string> GetRemoteDesktopCacheDirectories() => SystemCacheResolver.ResolveRemoteDesktopCacheDirectories();
 
     public static List<string> GetDeliveryOptimizationDirectories() => SystemCacheResolver.ResolveDeliveryOptimizationDirectories();
 
@@ -1748,6 +1767,7 @@ public partial class CleanerService
         else if (folder.Id == "WinSystemLogs") dirs.AddRange(GetWinSystemLogDirectories());
         else if (folder.Id == "SystemDumps") dirs.AddRange(GetSystemDumpDirectories());
         else if (folder.Id == "TemporaryInternetFiles") dirs.AddRange(GetTemporaryInternetDirectories());
+        else if (folder.Id == "RemoteDesktopCache") dirs.AddRange(GetRemoteDesktopCacheDirectories());
         else if (folder.Id == "SystemUsageTraces") dirs.Add(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Microsoft", "Windows", "Recent"));
         else if (folder.Id == "GpuShaderCaches") dirs.AddRange(GetGpuShaderDirectories());
         else if (folder.Id == "GamingLaunchers") dirs.AddRange(GetGamingLauncherDirectories());

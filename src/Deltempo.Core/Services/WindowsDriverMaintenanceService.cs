@@ -230,25 +230,40 @@ public static class WindowsDriverMaintenanceService
                 return null;
             }
 
-            using var reader = new StringReader(output);
-            string? line;
-            while ((line = reader.ReadLine()) != null)
-            {
-                line = line.Trim();
-                if (line.StartsWith("Driver Name:", StringComparison.OrdinalIgnoreCase))
-                {
-                    string inf = line.Substring("Driver Name:".Length).Trim();
-                    if (!string.IsNullOrEmpty(inf) && inf.StartsWith("oem", StringComparison.OrdinalIgnoreCase))
-                    {
-                        activeInfs.Add(inf);
-                    }
-                }
-            }
+            return ParseBoundDriverInfs(output);
         }
         catch (Exception ex)
         {
             Trace.WriteLine($"[Deltempo] GetActiveDeviceDriverInfs error: {ex.Message}");
             return null;
+        }
+    }
+
+    /// <summary>
+    /// Extracts the driver packages actually bound to a device from
+    /// pnputil /enum-devices /drivers output. Only the flush-left
+    /// "Driver Name:" line is the device's active driver; the indented
+    /// "Matching Drivers" ranked list below it reuses the same label and
+    /// includes outranked (superseded) packages, which must not be treated
+    /// as bound. Internal for tests.
+    /// </summary>
+    internal static HashSet<string> ParseBoundDriverInfs(string output)
+    {
+        var activeInfs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        using var reader = new StringReader(output);
+        string? line;
+        while ((line = reader.ReadLine()) != null)
+        {
+            if (!line.StartsWith("Driver Name:", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            string inf = line.Substring("Driver Name:".Length).Trim();
+            if (!string.IsNullOrEmpty(inf) && inf.StartsWith("oem", StringComparison.OrdinalIgnoreCase))
+            {
+                activeInfs.Add(inf);
+            }
         }
 
         return activeInfs;

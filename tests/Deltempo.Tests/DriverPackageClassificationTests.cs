@@ -154,4 +154,43 @@ public class DriverPackageClassificationTests
 
         Assert.Equal(DriverPackageState.Installed, classified[0].State);
     }
+
+    [Fact]
+    public void ParseBoundDriverInfs_IgnoresMatchingDriversRankedList()
+    {
+        // Real pnputil /enum-devices /drivers shape: the device's active
+        // driver is the flush-left "Driver Name:" line; the indented
+        // Matching Drivers section repeats the label for every ranked
+        // candidate, including outranked (superseded) packages. Treating
+        // those as bound hid every superseded duplicate from the scan
+        // (measured: a 2.9 GB outranked NVIDIA package classified Bound).
+        const string output = """
+            Instance ID:                PCI\VEN_10DE&DEV_28E0&SUBSYS_277D1043&REV_A1\4&2bdc00cf&0&0008
+            Device Description:         NVIDIA GeForce RTX 4060 Laptop GPU
+            Class Name:                 Display
+            Manufacturer Name:          NVIDIA
+            Status:                     Started
+            Driver Name:                oem21.inf
+            Matching Drivers:
+                Driver Name:            oem21.inf
+                Original Name:          nvami.inf
+                Provider Name:          NVIDIA
+                Driver Status:          Best Ranked / Installed
+
+                Driver Name:            oem14.inf
+                Original Name:          nvami.inf
+                Provider Name:          NVIDIA
+                Driver Status:          Outranked
+
+                Driver Name:            display.inf
+                Provider Name:          Microsoft
+            """;
+
+        var bound = WindowsDriverMaintenanceService.ParseBoundDriverInfs(output);
+
+        Assert.Contains("oem21.inf", bound);
+        Assert.DoesNotContain("oem14.inf", bound);
+        Assert.DoesNotContain("display.inf", bound);
+        Assert.Single(bound);
+    }
 }
