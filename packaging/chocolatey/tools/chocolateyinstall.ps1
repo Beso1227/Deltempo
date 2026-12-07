@@ -4,7 +4,7 @@ $ErrorActionPreference = 'Stop'
 # from the GitHub release, verify SHA-256 (the release checksums.sha256
 # values), and shim both binaries. Per release, bump $version and the four
 # hashes together with deltempo.nuspec.
-$version = '4.0.0'
+$version = '4.0.1'
 $toolsDir = Split-Path -Parent $MyInvocation.MyCommand.Definition
 
 if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') {

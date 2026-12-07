@@ -4,7 +4,7 @@ Read this before grepping. It is the shortest path from "where does X live" to t
 file that owns X, plus the rules that must not be broken while you are there.
 
 Verified against the tracked source at commit `d2d9d13` (2026-11-28), app version
-**4.0.0**. This checkout contains only tracked files:
+**4.0.1**. This checkout contains only tracked files:
 every path and count below is checkable with `git ls-files` and the source itself.
 
 ## What this is

@@ -118,10 +118,10 @@
   }
 </script>
   <!-- Machine-readable context for AI agents -->
-  <link rel="describedby" href="../llms.txt?v=7c9a56d6458a" title="llms.txt - the LLM-readable context for Deltempo">
-  <link rel="alternate" type="text/plain" href="../llms.txt?v=7c9a56d6458a" title="llms.txt - LLM context for Deltempo">
-  <link rel="alternate" type="text/plain" href="../llms-full.txt?v=7c9a56d6458a" title="llms-full.txt - the complete LLM-readable context for Deltempo">
-  <link rel="alternate" type="application/json" href="../ai-catalog.json?v=7c9a56d6458a" title="AI Agent Catalog">
+  <link rel="describedby" href="../llms.txt?v=ba4773c2163a" title="llms.txt - the LLM-readable context for Deltempo">
+  <link rel="alternate" type="text/plain" href="../llms.txt?v=ba4773c2163a" title="llms.txt - LLM context for Deltempo">
+  <link rel="alternate" type="text/plain" href="../llms-full.txt?v=ba4773c2163a" title="llms-full.txt - the complete LLM-readable context for Deltempo">
+  <link rel="alternate" type="application/json" href="../ai-catalog.json?v=ba4773c2163a" title="AI Agent Catalog">
 </head>
 <body>
   <svg class="icon-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false" style="position:absolute;width:0;height:0;overflow:hidden">
@@ -196,12 +196,28 @@
       <p class="section-subtitle">Complete version history, feature additions, and security improvements.</p>
     </div>
 
+    <!-- v4.0.1 -->
+    <div class="double-bezel release-card reveal-on-scroll stagger-1">
+      <div class="card-inner">
+        <div class="release-header">
+          <h2 class="release-version">v4.0.1 (Latest Stable)</h2>
+          <span class="release-tag release-tag-stable">CURRENT STABLE</span>
+        </div>
+        <ul class="release-list">
+          <li><strong>Security Audit Hardening:</strong> Thirteen gated batches from a full source-only security audit (1693 automated tests): AI verdicts and CLI consent fail closed, deletion paths re-verify protection policy, junction ancestors and purge-sink block reasons at delete time, process trim/stop actions pin PID-to-name identity, and driver classification fails closed when PnPUtil enumeration fails instead of guessing.</li>
+          <li><strong>Update Chain Verification:</strong> Authenticode signatures now bind cryptographically to the staged file&rsquo;s bytes &mdash; PE hash compared against the signed digest, PKCS#7 signer signature verified, code-signing chain required. Transaction journals are identity-bound and containment-checked, rollback backups carry a digest recorded at backup time and verified before restore, and the post-update health handshake carries a per-transaction nonce so a planted signal file cannot force a commit.</li>
+          <li><strong>Scoop, Consolidated:</strong> This repository is now its own Scoop bucket (<code>scoop bucket add deltempo https://github.com/Beso1227/Deltempo</code>), with ARM64 downloads fixed to land under their bin names. The standalone bucket repo is retired.</li>
+          <li><strong>CI &amp; Release Gates:</strong> Least-privilege workflow tokens (no persisted checkout credentials on PR builds), signing secrets scoped to the signing steps only, and the analyzer gate held at zero blocking findings.</li>
+        </ul>
+      </div>
+    </div>
+
     <!-- v4.0.0 -->
     <div class="double-bezel release-card reveal-on-scroll stagger-1">
       <div class="card-inner">
         <div class="release-header">
-          <h2 class="release-version">v4.0.0 (Latest Stable)</h2>
-          <span class="release-tag release-tag-stable">CURRENT STABLE</span>
+          <h2 class="release-version">v4.0.0</h2>
+          <span class="release-tag">PREVIOUS</span>
         </div>
         <ul class="release-list">
           <li><strong>One Front End, Four Projects:</strong> The WinUI 3 preview shell and its view-model assembly are gone &mdash; source, tests, packaging scripts, CI jobs, package pins and every published claim. Deltempo is now one Core engine with the shipped WPF GUI and the headless CLI, and the solution, docs and site describe exactly that.</li>

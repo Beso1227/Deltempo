@@ -1,6 +1,6 @@
 # Deltempo winget manifest — default locale.
 PackageIdentifier: Beso1227.Deltempo
-PackageVersion: 4.0.0
+PackageVersion: 4.0.1
 PackageLocale: en-US
 Publisher: Beso1227
 PublisherUrl: https://github.com/Beso1227/Deltempo
