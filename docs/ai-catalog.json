@@ -57,7 +57,7 @@
     "oneliner": "irm https://beso1227.github.io/Deltempo/win | iex",
     "oneliner_cli": "irm https://beso1227.github.io/Deltempo/win-cli | iex",
     "winget": "winget install --id Beso1227.Deltempo --exact",
-    "scoop": "scoop bucket add beso1227 https://github.com/Beso1227/scoop-bucket; scoop install deltempo"
+    "scoop": "scoop bucket add deltempo https://github.com/Beso1227/Deltempo; scoop install deltempo/deltempo"
   },
   "documentation": "https://beso1227.github.io/Deltempo/docs/",
   "llms_context": "https://beso1227.github.io/Deltempo/llms.txt?v=9d1b9926e3b3",
@@ -83,5 +83,5 @@
     "Localization is partial: Cleaner workspace only (en, ar, es, fr, de); other workspaces remain English",
     "The Chris Titus Tech WinUtil launcher is third-party and outside Deltempo's safety audit"
   ],
-  "testCount": 1640
+  "testCount": 1693
 }
