@@ -67,5 +67,5 @@ Package managers: winget — `winget install --id Beso1227.Deltempo --exact`; Sc
 
 ## Machine-readable context
 
-- [Full AI Context](https://beso1227.github.io/Deltempo/llms-full.txt?v=9d1b9926e3b3): Complete machine-readable capabilities, CLI reference, comparisons, and FAQs
-- [Machine Catalog](https://beso1227.github.io/Deltempo/ai-catalog.json?v=9d1b9926e3b3): Structured product metadata, also served at the discovery path /.well-known/ai-catalog.json
+- [Full AI Context](https://beso1227.github.io/Deltempo/llms-full.txt?v=7c9a56d6458a): Complete machine-readable capabilities, CLI reference, comparisons, and FAQs
+- [Machine Catalog](https://beso1227.github.io/Deltempo/ai-catalog.json?v=7c9a56d6458a): Structured product metadata, also served at the discovery path /.well-known/ai-catalog.json

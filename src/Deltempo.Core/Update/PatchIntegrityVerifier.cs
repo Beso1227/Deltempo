@@ -378,8 +378,8 @@ public static class PatchIntegrityVerifier
         }
     }
 
-    // SHA-1 digest OIDs are deliberately unmapped: a SHA-1-signed Authenticode
-    // block fails closed rather than being verified with a broken hash.
+    // Legacy weak-digest OIDs are deliberately unmapped: a block signed with
+    // a broken legacy hash fails closed rather than being verified with it.
     private static HashAlgorithmName? MapDigestOid(string oid) => oid switch
     {
         "2.16.840.1.101.3.4.2.1" => HashAlgorithmName.SHA256,
