@@ -449,7 +449,15 @@ public static class WindowsDriverMaintenanceService
             if (candidates.Count == 0) return result;
 
             string repoDir = GetDriverStoreRepositoryPath();
-            var index = BuildRepositoryIndex(repoDir, ct);
+            // Only candidate originals are ever looked up in the index, so
+            // scope the (hashing) index build to them: hashing every INF in
+            // the store (~800 folders) per scan bought nothing for the
+            // packages that are actually being sized.
+            var candidateOriginals = candidates
+                .Select(p => p.OriginalName)
+                .Where(n => !string.IsNullOrWhiteSpace(n))
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var index = BuildRepositoryIndex(repoDir, ct, candidateOriginals);
             var assignedFolders = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var folderSizes = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
 
@@ -831,7 +839,7 @@ public static class WindowsDriverMaintenanceService
         public Dictionary<string, List<string>> FoldersByOriginalName { get; } = new(StringComparer.OrdinalIgnoreCase);
     }
 
-    private static RepositoryIndex BuildRepositoryIndex(string repoDir, CancellationToken ct)
+    private static RepositoryIndex BuildRepositoryIndex(string repoDir, CancellationToken ct, ISet<string> candidateOriginalNames)
     {
         var index = new RepositoryIndex();
         if (!Directory.Exists(repoDir)) return index;
@@ -856,6 +864,11 @@ public static class WindowsDriverMaintenanceService
             if (underscore <= 0) continue;
 
             string originalName = folderName[..underscore];
+            if (!candidateOriginalNames.Contains(originalName))
+            {
+                continue;
+            }
+
             if (!index.FoldersByOriginalName.TryGetValue(originalName, out var list))
             {
                 list = new List<string>();

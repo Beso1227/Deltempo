@@ -169,6 +169,11 @@ public static class SystemCacheResolver
             Path.Combine(winDir, "Debug"),
             Path.Combine(winDir, "System32", "LogFiles"),
             Path.Combine(winDir, "tracing"),
+            // Driver-install logs (setupapi.dev.log et al.) live in INF, not
+            // Logs. The whole INF folder is walked but per-file safety
+            // classification keeps the .inf/.pnf driver files protected;
+            // only the .log files surface as junk.
+            Path.Combine(winDir, "INF"),
             Path.Combine(progData, "Microsoft", "Diagnosis", "ETLLogs"),
             Path.Combine(progData, "Microsoft", "Diagnosis", "SoftLanding")
         };
