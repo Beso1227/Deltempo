@@ -118,10 +118,10 @@
   }
 </script>
   <!-- Machine-readable context for AI agents -->
-  <link rel="describedby" href="../llms.txt?v=94dadaa8f321" title="llms.txt - the LLM-readable context for Deltempo">
-  <link rel="alternate" type="text/plain" href="../llms.txt?v=94dadaa8f321" title="llms.txt - LLM context for Deltempo">
-  <link rel="alternate" type="text/plain" href="../llms-full.txt?v=94dadaa8f321" title="llms-full.txt - the complete LLM-readable context for Deltempo">
-  <link rel="alternate" type="application/json" href="../ai-catalog.json?v=94dadaa8f321" title="AI Agent Catalog">
+  <link rel="describedby" href="../llms.txt?v=f00db771ebfd" title="llms.txt - the LLM-readable context for Deltempo">
+  <link rel="alternate" type="text/plain" href="../llms.txt?v=f00db771ebfd" title="llms.txt - LLM context for Deltempo">
+  <link rel="alternate" type="text/plain" href="../llms-full.txt?v=f00db771ebfd" title="llms-full.txt - the complete LLM-readable context for Deltempo">
+  <link rel="alternate" type="application/json" href="../ai-catalog.json?v=f00db771ebfd" title="AI Agent Catalog">
 </head>
 <body>
   <svg class="icon-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false" style="position:absolute;width:0;height:0;overflow:hidden">
@@ -196,12 +196,27 @@
       <p class="section-subtitle">Complete version history, feature additions, and security improvements.</p>
     </div>
 
+    <!-- v4.0.2 -->
+    <div class="double-bezel release-card reveal-on-scroll stagger-1">
+      <div class="card-inner">
+        <div class="release-header">
+          <h2 class="release-version">v4.0.2 (Latest Stable)</h2>
+          <span class="release-tag release-tag-stable">CURRENT STABLE</span>
+        </div>
+        <ul class="release-list">
+          <li><strong>Driver Packages, Correctly Counted:</strong> The cleanup now surfaces superseded driver packages it previously missed &mdash; a parsing flaw treated PnPUtil&rsquo;s ranked matching list as active bindings, hiding outranked duplicates (measured reclaimable: ~2.9 GB of superseded NVIDIA packages on the reference machine). Remote Desktop bitmap cache gained its own scope, setupapi driver-install logs are covered, and chkdsk <code>found.*</code> recovery fragments are enumerated per volume.</li>
+          <li><strong>Driver Metadata Protected:</strong> <code>.inf</code>/<code>.pnf</code>/<code>.cat</code> files are now explicitly protected by the safety engine everywhere, after testing showed they classified as disposable scratch under authorized roots.</li>
+          <li><strong>Faster Driver Scan:</strong> The DriverStore index hashes only candidate packages instead of every INF in the store on every scan.</li>
+        </ul>
+      </div>
+    </div>
+
     <!-- v4.0.1 -->
     <div class="double-bezel release-card reveal-on-scroll stagger-1">
       <div class="card-inner">
         <div class="release-header">
-          <h2 class="release-version">v4.0.1 (Latest Stable)</h2>
-          <span class="release-tag release-tag-stable">CURRENT STABLE</span>
+          <h2 class="release-version">v4.0.1</h2>
+          <span class="release-tag">PREVIOUS</span>
         </div>
         <ul class="release-list">
           <li><strong>Security Audit Hardening:</strong> Thirteen gated batches from a full source-only security audit (1695 automated tests): AI verdicts and CLI consent fail closed, deletion paths re-verify protection policy, junction ancestors and purge-sink block reasons at delete time, process trim/stop actions pin PID-to-name identity, and driver classification fails closed when PnPUtil enumeration fails instead of guessing.</li>
