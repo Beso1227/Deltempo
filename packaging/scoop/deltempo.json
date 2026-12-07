@@ -11,8 +11,8 @@
                 "https://github.com/Beso1227/Deltempo/releases/download/v4.0.2/deltempo_cli.exe"
             ],
             "hash": [
-                "d76ade0e0fda5941c6643d180ae55d7295f2d7b0830837ada7ad413de15b8775",
-                "ac20f91ddfc2e3ecdef4056cff068f226cd6e98459044bcc09e3262fa7137419"
+                "6c791054d159f63f487f31de09d3c422cb681eef0db2cadcdde64412e37af9f9",
+                "ee76b7eacb3780f57ad6233da1db36b78067b4e5f75d3f1194a62f0f0d143c95"
             ]
         },
         "arm64": {
@@ -21,8 +21,8 @@
                 "https://github.com/Beso1227/Deltempo/releases/download/v4.0.2/deltempo_cli-arm64.exe#/deltempo_cli.exe"
             ],
             "hash": [
-                "ab3352da15f7ff170f4a139bf7eb11d7db7f0560c853933bbda397dd207747fb",
-                "30c7bc4ee3e28da7805e6e0d4c03c86590694084626e5f439147f3340bdc6544"
+                "43a4045041ea525921f79f5d7858a7f272462f97b0c4977f595270787441c7a5",
+                "9a121f463c3707d168b796cb414d96ff0e2cf1a1d249526a561dcd957057ac59"
             ]
         }
     },
