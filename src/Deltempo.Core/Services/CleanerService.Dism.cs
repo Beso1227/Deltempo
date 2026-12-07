@@ -304,7 +304,22 @@ public partial class CleanerService
                 using var proc = Process.Start(psi);
                 if (proc == null) return (false, 0, "Could not start vssadmin.exe");
 
-                proc.WaitForExit(30_000);
+                // Poll in slices so caller cancellation and the 30-second bound
+                // are both honored. On either, kill the child tree: disposing
+                // the Process handle does not terminate it, and a detached
+                // vssadmin would keep deleting shadow copies after the caller
+                // has moved on (and ExitCode on a still-running process throws).
+                bool exited = WaitForExitOrKill(proc, TimeSpan.FromSeconds(30), ct, out bool cancelled);
+                if (cancelled)
+                {
+                    logAction?.Invoke("Restore point deletion cancelled; stopped vssadmin.", LogLevel.Warning);
+                    return (false, 0, "Operation cancelled.");
+                }
+                if (!exited)
+                {
+                    logAction?.Invoke("vssadmin did not finish within 30 seconds; stopped it and claiming no reclaimed space.", LogLevel.Warning);
+                    return (false, 0, "vssadmin timed out and was stopped.");
+                }
 
                 var after = QueryShadowStorageInfo();
                 // Report only the measured shadow-storage delta. The previous fallback
@@ -329,5 +344,53 @@ public partial class CleanerService
                 return (false, 0, ex.Message);
             }
         }, ct);
+    }
+
+    /// <summary>
+    /// Waits for <paramref name="proc"/> to exit, polling in slices so caller
+    /// cancellation and the timeout are both observed. On cancellation or
+    /// timeout the process tree is killed. Returns true only when the process
+    /// exited on its own (safe to read ExitCode); <paramref name="cancelled"/>
+    /// distinguishes the two failure exits.
+    /// </summary>
+    private static bool WaitForExitOrKill(Process proc, TimeSpan timeout, CancellationToken ct, out bool cancelled)
+    {
+        cancelled = false;
+        DateTime deadline = DateTime.UtcNow + timeout;
+
+        while (true)
+        {
+            if (ct.IsCancellationRequested)
+            {
+                cancelled = true;
+                break;
+            }
+
+            TimeSpan remaining = deadline - DateTime.UtcNow;
+            if (remaining <= TimeSpan.Zero)
+            {
+                break;
+            }
+
+            int sliceMs = (int)Math.Min(250, Math.Max(1, remaining.TotalMilliseconds));
+            if (proc.WaitForExit(sliceMs))
+            {
+                return true;
+            }
+        }
+
+        try
+        {
+            if (!proc.HasExited)
+            {
+                proc.Kill(entireProcessTree: true);
+            }
+        }
+        catch
+        {
+            // The process may have exited between the check and the kill.
+        }
+
+        return false;
     }
 }

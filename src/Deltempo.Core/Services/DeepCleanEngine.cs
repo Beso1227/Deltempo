@@ -107,25 +107,48 @@ public static class DeepCleanEngine
 
             // pnputil package removals are real deletions but not filesystem actions,
             // so the planner above cannot see them. Project the read-only driver scan
-            // too, otherwise a dry run understates what the live clean would do.
-            try
+            // too, otherwise a dry run understates what the live clean would do — but
+            // only under the same conditions the live path runs it: the
+            // DeviceDriverPackages scope must be in the planned set and the caller
+            // must be elevated (the live CleanFolder gate). Projecting it otherwise
+            // would overstate a live run that would skip pnputil entirely.
+            bool pnputilProjected = plannedTargets.Any(t => t.Id == "DeviceDriverPackages") &&
+                                    ElevationService.IsRunAsAdmin();
+            if (pnputilProjected)
             {
-                var driverScan = await WindowsDriverMaintenanceService
-                    .ScanSupersededDriverPackagesAsync(ct).ConfigureAwait(false);
-                if (driverScan.SupersededPackageCount > 0)
+                try
                 {
-                    result.DiskFreedBytes += driverScan.TotalSupersededBytes;
-                    result.FilesDeleted += driverScan.SupersededPackageCount;
-                    result.SummaryHighlights.Add(
-                        $"DRY RUN: {driverScan.SupersededPackageCount} superseded driver package(s) " +
-                        $"(~{TargetFolderInfo.FormatBytes(driverScan.TotalSupersededBytes)}) would be removed with pnputil; no driver was touched.");
+                    var driverScan = await WindowsDriverMaintenanceService
+                        .ScanSupersededDriverPackagesAsync(ct).ConfigureAwait(false);
+                    if (driverScan.SupersededPackageCount > 0)
+                    {
+                        result.DiskFreedBytes += driverScan.TotalSupersededBytes;
+                        result.FilesDeleted += driverScan.SupersededPackageCount;
+                        result.SummaryHighlights.Add(
+                            $"DRY RUN: {driverScan.SupersededPackageCount} superseded driver package(s) " +
+                            $"(~{TargetFolderInfo.FormatBytes(driverScan.TotalSupersededBytes)}) would be removed with pnputil; no driver was touched.");
+                    }
+                }
+                catch (Exception ex)
+                {
+                    result.SummaryHighlights.Add($"DRY RUN: driver package scan unavailable ({ex.Message}).");
                 }
             }
-            catch (Exception ex)
+            else
             {
-                result.SummaryHighlights.Add($"DRY RUN: driver package scan unavailable ({ex.Message}).");
+                result.SummaryHighlights.Add(
+                    "DRY RUN: pnputil driver removals not projected (DeviceDriverPackages scope not in the " +
+                    "planned set or not elevated; a live run would skip them too).");
             }
 
+            result.SummaryHighlights.Add(
+                "Not projected — a live run would also attempt: RAM working-set flush; " +
+                (skipDism
+                    ? "DISM component cleanup (excluded here only because skipDism was requested); "
+                    : "DISM StartComponentCleanup; ") +
+                (purgeAllRestorePoints
+                    ? "deletion of ALL shadow copies/restore points (--purge-all-restore-points was set)."
+                    : "deletion of the oldest shadow copy/restore point."));
             result.SummaryHighlights.Add("DRY RUN — projection only. No files were deleted, no memory was flushed and no system repair was run.");
             result.Duration = sw.Elapsed;
             return result;

@@ -477,6 +477,8 @@ public partial class AppUninstallModal : UserControl
             $"Deep Uninstall will:\n" +
             $"1. Terminate running processes for {app.DisplayName}\n" +
             $"2. Run the official uninstaller ({app.UninstallEngine})\n" +
+            $"   Command: {app.UninstallCommandDisplay}\n" +
+            $"   Source: {app.RegistryKeyPathDisplay}\n" +
             $"3. Scan for leftover traces so you can review and purge them\n\n" +
             rpText + "\n" +
             $"Proceed with uninstallation?",

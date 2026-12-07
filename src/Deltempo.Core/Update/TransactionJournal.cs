@@ -74,6 +74,24 @@ public class TransactionJournal
     [JsonPropertyName("expectedSha256")]
     public string ExpectedSha256 { get; set; } = string.Empty;
 
+    /// <summary>
+    /// SHA-256 of the previous executable recorded when the backup copy is
+    /// made. Rollback paths verify the backup bytes against this digest
+    /// before restoring them over the target. Empty on legacy journals
+    /// written before this field existed.
+    /// </summary>
+    [JsonPropertyName("backupSha256")]
+    public string BackupSha256 { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Per-transaction secret echoed by the launched binary in its
+    /// health.signal file ("OK:{nonce}:..."). The coordinator only accepts a
+    /// signal carrying this nonce, so a planted health.signal written without
+    /// reading the journal cannot force a commit. Empty on legacy journals.
+    /// </summary>
+    [JsonPropertyName("healthNonce")]
+    public string HealthNonce { get; set; } = string.Empty;
+
     [JsonPropertyName("expectedSizeBytes")]
     public long ExpectedSizeBytes { get; set; }
 
@@ -162,6 +180,16 @@ public class TransactionJournal
 
     public static TransactionJournal? Load(string transactionId, string? storageRoot = null)
     {
+        // The txId becomes a path segment below the store root. Reject anything that
+        // is not a plain directory name so a crafted argument cannot traverse out
+        // of the Updates store (legitimate ids are Guid "N" values).
+        if (string.IsNullOrWhiteSpace(transactionId) ||
+            transactionId.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 ||
+            !string.Equals(Path.GetFileName(transactionId), transactionId, StringComparison.Ordinal))
+        {
+            return null;
+        }
+
         string baseDir = GetStorageRoot(storageRoot);
         string journalPath = Path.Combine(baseDir, transactionId, "transaction.json");
 
@@ -176,6 +204,13 @@ public class TransactionJournal
                 using var reader = new StreamReader(fs);
                 string json = reader.ReadToEnd();
                 TransactionJournal? journal = JsonSerializer.Deserialize<TransactionJournal>(json, JsonOptions);
+                if (journal != null &&
+                    !string.Equals(journal.TransactionId, transactionId, StringComparison.OrdinalIgnoreCase))
+                {
+                    // The journal body must belong to the directory it was loaded
+                    // from; a mismatched identity means planted or corrupted state.
+                    return null;
+                }
                 if (journal != null) journal.StorageRoot = baseDir;
                 return journal;
             }

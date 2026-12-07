@@ -121,8 +121,30 @@ public static partial class CliRunner
     private static async Task<int> ToggleStartupAppAsync(string name, bool enable)
     {
         var items = await StartupManagerService.GetStartupItemsAsync();
-        var match = items.FirstOrDefault(i => i.Name.Equals(name, StringComparison.OrdinalIgnoreCase) ||
-                                              i.Name.Contains(name, StringComparison.OrdinalIgnoreCase));
+
+        // Exact matches take priority over substring matches: a single FirstOrDefault
+        // with Equals-or-Contains lets an earlier-sorting substring collision beat the
+        // item the operator actually named. Ambiguous substring hits are refused
+        // instead of silently toggling whichever happens to sort first.
+        var match = items.FirstOrDefault(i => i.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+        if (match == null)
+        {
+            var substringMatches = items
+                .Where(i => i.Name.Contains(name, StringComparison.OrdinalIgnoreCase))
+                .ToList();
+            if (substringMatches.Count > 1)
+            {
+                Console.ForegroundColor = ConsoleColor.Yellow;
+                Console.WriteLine($"  ⚠️ Startup name '{name}' is ambiguous; it matches {substringMatches.Count} items. Refusing to guess — be more specific:");
+                foreach (var candidate in substringMatches)
+                {
+                    Console.WriteLine($"    • {candidate.Name} ({candidate.Location})");
+                }
+                Console.ResetColor();
+                return 1;
+            }
+            match = substringMatches.FirstOrDefault();
+        }
 
         if (match == null)
         {
@@ -251,7 +273,8 @@ public static partial class CliRunner
                     progress,
                     expectedSha256: !string.IsNullOrWhiteSpace(release.Sha256) ? release.Sha256 : null,
                     manifestUrl: release.ManifestUrl,
-                    releaseChecksumUrl: string.IsNullOrWhiteSpace(release.ChecksumUrl) ? null : release.ChecksumUrl);
+                    releaseChecksumUrl: string.IsNullOrWhiteSpace(release.ChecksumUrl) ? null : release.ChecksumUrl,
+                    expectedVersionTag: release.TagName);
 
                 Console.ForegroundColor = ConsoleColor.Green;
                 Console.WriteLine("\n  ✓ Update verified and staged successfully. Deltempo will now restart.");

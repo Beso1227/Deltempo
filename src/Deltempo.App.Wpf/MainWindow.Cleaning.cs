@@ -683,6 +683,17 @@ public partial class MainWindow
         var desktopPath = Environment.GetFolderPath(Environment.SpecialFolder.Desktop);
         var filePath = Path.Combine(desktopPath, $"Deltempo_Audit_{DateTime.Now:yyyyMMdd_HHmmss}.txt");
 
+        // The Desktop is writable by same-session medium-integrity processes and the
+        // filename is predictable to the second. Refuse to write through any planted
+        // junction/symlink component instead of truncating its target elevated.
+        if (WinTempCleaner.Core.Safety.PathSecurity.HasReparsePointComponent(filePath))
+        {
+            MessageBox.Show(
+                "Refusing to export the audit report: the export path or its Desktop folder is a symbolic link or junction.",
+                "Export Refused", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
         try
         {
             File.WriteAllText(filePath, report);

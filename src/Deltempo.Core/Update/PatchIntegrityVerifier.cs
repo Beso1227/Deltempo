@@ -1,4 +1,7 @@
+using System.Collections.Generic;
+using System.Formats.Asn1;
 using System.IO;
+using System.Linq;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 
@@ -93,53 +96,473 @@ public static class PatchIntegrityVerifier
         }
     }
 
-    private static int ReadExact(FileStream fs, byte[] buffer, int count)
+    private static int ReadExact(FileStream fs, Span<byte> buffer, int count)
     {
         int totalRead = 0;
         while (totalRead < count)
         {
-            int read = fs.Read(buffer, totalRead, count - totalRead);
+            int read = fs.Read(buffer.Slice(totalRead, count - totalRead));
             if (read == 0) break;
             totalRead += read;
         }
         return totalRead;
     }
 
+    // ------------------------------------------------------------------
+    // Authenticode verification.
+    //
+    // This is a binding verification, not a certificate-presence check: the
+    // PKCS#7 signature embedded in the PE certificate table must (a) commit to
+    // an SPC indirect-data digest that equals the Authenticode hash computed
+    // over this exact file, (b) carry a messageDigest attribute matching the
+    // encapsulated content, and (c) verify cryptographically with the signer
+    // certificate's public key. Only then is the signer certificate chain
+    // built (code-signing EKU required) and its subject reported.
+    //
+    // WinVerifyTrust is deliberately not used: the run-1 audit required byte
+    // binding, and manual verification gives identical guarantees without
+    // depending on provider registration state on the host.
+    // ------------------------------------------------------------------
+
+    private const int MaxCertificateTableBytes = 16 * 1024 * 1024;
+    private const string CodeSigningOid = "1.3.6.1.5.5.7.3.3";
+    private const string SpcIndirectDataOid = "1.3.6.1.4.1.311.2.1.4";
+    private const string MessageDigestOid = "1.2.840.113549.1.9.4";
+
     /// <summary>
-    /// Verifies Authenticode signature using X509Certificate2 chain validation.
-    /// Returns true only if the file is signed AND the certificate chain is trusted.
+    /// Verifies the embedded Authenticode signature over the file bytes and,
+    /// on success, reports the signer certificate subject.
     /// </summary>
     public static bool TryVerifyAuthenticode(string filePath, out string publisherSubject)
     {
         publisherSubject = string.Empty;
         if (!File.Exists(filePath)) return false;
 
+        var embeddedCerts = new List<X509Certificate2>();
         try
         {
-            // Try loading as a signed assembly (Authenticode PKCS#7)
-            // X509CertificateLoader handles certificate extraction from signed PE files
-            using var signedCert = X509CertificateLoader.LoadCertificateFromFile(filePath);
-            if (signedCert == null) return false;
+            using var fs = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.Read);
+            long fileSize = fs.Length;
+            if (fileSize < 0x40) return false;
 
-            using var cert = new X509Certificate2(signedCert);
-            publisherSubject = cert.Subject;
+            // --- Locate PE headers and the certificate table. ---
+            if (!TryReadUInt32At(fs, 0x3C, out uint peOffsetU) || peOffsetU == 0 || peOffsetU > fileSize - 24)
+            {
+                return false;
+            }
+            long peOffset = peOffsetU;
+
+            Span<byte> sig = stackalloc byte[4];
+            fs.Seek(peOffset, SeekOrigin.Begin);
+            if (ReadExact(fs, sig, 4) != 4 || sig[0] != 0x50 || sig[1] != 0x45 || sig[2] != 0x00 || sig[3] != 0x00)
+            {
+                return false;
+            }
+
+            long coff = peOffset + 4;
+            if (!TryReadUInt16At(fs, coff + 16, out ushort optSize) || optSize == 0) return false;
+            long opt = coff + 20;
+            long optEnd = opt + optSize;
+            if (optEnd > fileSize) return false;
+
+            if (!TryReadUInt16At(fs, opt, out ushort magic)) return false;
+            bool isPlus;
+            if (magic == 0x20B) isPlus = true;
+            else if (magic == 0x10B) isPlus = false;
+            else return false;
+
+            long checksumOffset = opt + 64;
+            if (!TryReadUInt32At(fs, opt + (isPlus ? 108 : 92), out uint numRvaAndSizes) || numRvaAndSizes <= 4)
+            {
+                return false;
+            }
+            long securityEntryOffset = opt + (isPlus ? 112 : 96) + 4 * 8;
+            if (securityEntryOffset + 8 > optEnd) return false;
+
+            if (!TryReadUInt32At(fs, opt + 60, out uint sizeOfHeaders) || sizeOfHeaders == 0) return false;
+            if (!TryReadUInt32At(fs, securityEntryOffset, out uint certVirtualAddress) ||
+                !TryReadUInt32At(fs, securityEntryOffset + 4, out uint certTableSize))
+            {
+                return false;
+            }
+            if (certTableSize == 0 || certVirtualAddress == 0) return false; // unsigned
+            if (certTableSize > MaxCertificateTableBytes) return false;
+
+            long certOffset = certVirtualAddress;
+            if (certOffset < 0 || certOffset + certTableSize > fileSize) return false;
+
+            byte[] certBytes = new byte[certTableSize];
+            fs.Seek(certOffset, SeekOrigin.Begin);
+            if (ReadExact(fs, certBytes, (int)certTableSize) != (int)certTableSize) return false;
+
+            uint winCertLength = BitConverter.ToUInt32(certBytes, 0);
+            ushort certType = BitConverter.ToUInt16(certBytes, 6);
+            if (certType != 2) return false; // WIN_CERT_TYPE_PKCS_SIGNED_DATA
+            if (winCertLength < 8) return false;
+            int pkcs7Length = (int)Math.Min(winCertLength, certTableSize) - 8;
+            if (pkcs7Length <= 0) return false;
+            byte[] pkcs7 = certBytes.AsSpan(8, pkcs7Length).ToArray();
+
+            // --- Parse the PKCS#7 SignedData. ---
+            var top = new AsnReader(pkcs7, AsnEncodingRules.DER);
+            var contentInfo = top.ReadSequence();
+            if (contentInfo.ReadObjectIdentifier() != "1.2.840.113549.1.7.2") return false; // signedData
+
+            var explicitTag = new Asn1Tag(TagClass.ContextSpecific, 0, true);
+            var signedDataOuter = contentInfo.ReadSequence(explicitTag);
+            var signedData = signedDataOuter.ReadSequence();
+            signedData.ReadEncodedValue(); // version
+            signedData.ReadEncodedValue(); // digestAlgorithms
+
+            var encapContentInfo = signedData.ReadSequence();
+            if (encapContentInfo.ReadObjectIdentifier() != SpcIndirectDataOid) return false;
+
+            var eContentReader = encapContentInfo.ReadSequence(explicitTag);
+            ReadOnlyMemory<byte> eContentTlv = eContentReader.ReadEncodedValue();
+            if (eContentTlv.Length == 0) return false;
+
+            // Authenticode quirk: the encapsulated content is the
+            // SpcIndirectDataContent SEQUENCE directly, not an OCTET STRING
+            // wrapping. Handle both encodings; the messageDigest hash input is
+            // the encoding's contents octets either way.
+            byte[] spcBytes = eContentTlv.Span[0] == 0x04
+                ? new AsnReader(eContentTlv, AsnEncodingRules.DER).ReadOctetString()
+                : eContentTlv.ToArray();
+            byte[] contentOctets = StripDerHeader(eContentTlv.ToArray());
+
+            // SPC indirect data digest (algorithm + expected PE digest).
+            var spc = new AsnReader(spcBytes, AsnEncodingRules.DER);
+            var spcSequence = spc.ReadSequence();
+            spcSequence.ReadEncodedValue(); // data (SpcAttributeTypeAndOptionalValue)
+            var peDigestInfo = spcSequence.ReadSequence();
+            var peAlgId = peDigestInfo.ReadSequence();
+            HashAlgorithmName? peHashAlgorithm = MapDigestOid(peAlgId.ReadObjectIdentifier());
+            if (peHashAlgorithm == null) return false;
+            byte[] expectedPeDigest = peDigestInfo.ReadOctetString();
+            if (expectedPeDigest.Length == 0) return false;
+
+            // --- Bind signature to this file's bytes via the Authenticode hash. ---
+            byte[]? actualPeDigest = ComputeAuthenticodeHash(
+                fs, fileSize, checksumOffset, securityEntryOffset,
+                sizeOfHeaders, certOffset, certTableSize, peHashAlgorithm.Value);
+            if (actualPeDigest == null) return false;
+            if (!CryptographicOperations.FixedTimeEquals(actualPeDigest, expectedPeDigest)) return false;
+
+            // --- Embedded certificates. ---
+            if (signedData.HasData && signedData.PeekTag() == explicitTag)
+            {
+                var certSet = signedData.ReadSequence(explicitTag);
+                while (certSet.HasData)
+                {
+                    ReadOnlyMemory<byte> encoded = certSet.ReadEncodedValue();
+                    if (encoded.Length > 0 && encoded.Span[0] == 0x30)
+                    {
+                        X509Certificate2? cert = X509CertificateLoader.LoadCertificate(encoded.Span);
+                        if (cert != null) embeddedCerts.Add(cert);
+                    }
+                }
+            }
+            if (embeddedCerts.Count == 0) return false;
+
+            // --- Verify every signer: messageDigest + signature. ---
+            var signerInfos = signedData.ReadSetOf();
+            X509Certificate2? primarySigner = null;
+            while (signerInfos.HasData)
+            {
+                var signerInfo = signerInfos.ReadSequence();
+                signerInfo.ReadEncodedValue(); // version
+
+                byte[]? issuerRaw = null;
+                byte[]? serialBytes = null;
+                byte[]? subjectKeyId = null;
+                Asn1Tag sidTag = signerInfo.PeekTag();
+                if (sidTag.TagClass == TagClass.Universal && sidTag.TagValue == (int)UniversalTagNumber.Sequence)
+                {
+                    var sid = signerInfo.ReadSequence();
+                    issuerRaw = sid.ReadEncodedValue().ToArray();
+                    serialBytes = sid.ReadIntegerBytes().ToArray();
+                }
+                else
+                {
+                    subjectKeyId = signerInfo.ReadOctetString();
+                }
+
+                var digestAlgSeq = signerInfo.ReadSequence();
+                HashAlgorithmName? signerHashAlgorithm = MapDigestOid(digestAlgSeq.ReadObjectIdentifier());
+                if (signerHashAlgorithm == null) return false;
+
+                List<byte[]>? authAttrRaws = null;
+                byte[]? messageDigest = null;
+                if (signerInfo.HasData && signerInfo.PeekTag() == explicitTag)
+                {
+                    authAttrRaws = new List<byte[]>();
+                    var attrs = signerInfo.ReadSequence(explicitTag);
+                    while (attrs.HasData)
+                    {
+                        byte[] rawAttr = attrs.ReadEncodedValue().ToArray();
+                        authAttrRaws.Add(rawAttr);
+
+                        var attrReader = new AsnReader(rawAttr, AsnEncodingRules.DER);
+                        var attrSeq = attrReader.ReadSequence();
+                        if (attrSeq.ReadObjectIdentifier() == MessageDigestOid)
+                        {
+                            var values = attrSeq.ReadSetOf();
+                            messageDigest = values.ReadOctetString();
+                        }
+                    }
+                }
+
+                signerInfo.ReadSequence(); // signatureAlgorithm (OID checked implicitly by key type below)
+                byte[] signature = signerInfo.ReadOctetString();
+
+                X509Certificate2? signerCert = FindSignerCertificate(embeddedCerts, issuerRaw, serialBytes, subjectKeyId);
+                if (signerCert == null) return false;
+                primarySigner ??= signerCert;
+
+                if (messageDigest != null)
+                {
+                    byte[] contentHash = HashBytes(signerHashAlgorithm.Value, contentOctets);
+                    if (!CryptographicOperations.FixedTimeEquals(contentHash, messageDigest)) return false;
+                }
+
+                byte[] dataToVerify;
+                if (authAttrRaws != null)
+                {
+                    if (messageDigest == null) return false;
+                    using var ms = new MemoryStream();
+                    byte[] body = authAttrRaws.SelectMany(a => a).ToArray();
+                    ms.WriteByte(0x31); // SET OF tag (authenticated attributes are signed as a SET)
+                    WriteDerLength(ms, body.Length);
+                    ms.Write(body, 0, body.Length);
+                    dataToVerify = ms.ToArray();
+                }
+                else
+                {
+                    dataToVerify = contentOctets;
+                }
+
+                if (!VerifySignerSignature(signerCert, dataToVerify, signature, signerHashAlgorithm.Value))
+                {
+                    return false;
+                }
+            }
+            if (primarySigner == null) return false;
+
+            // --- Publisher identity: code-signing EKU and a trusted chain. ---
+            var eku = primarySigner.Extensions["2.5.29.37"] as X509EnhancedKeyUsageExtension;
+            if (eku == null) return false;
+            if (!eku.EnhancedKeyUsages.OfType<Oid>().Any(o => o.Value == CodeSigningOid)) return false;
 
             using var chain = new X509Chain();
             chain.ChainPolicy.RevocationMode = X509RevocationMode.Online;
             chain.ChainPolicy.RevocationFlag = X509RevocationFlag.EntireChain;
             chain.ChainPolicy.VerificationFlags = X509VerificationFlags.NoFlag;
+            chain.ChainPolicy.ApplicationPolicy.Add(new Oid(CodeSigningOid));
+            if (!chain.Build(primarySigner)) return false;
 
-            return chain.Build(cert);
-        }
-        catch (CryptographicException)
-        {
-            // File is unsigned or certificate cannot be extracted
-            return false;
+            publisherSubject = primarySigner.Subject;
+            return true;
         }
         catch
         {
+            // Unsigned, tampered, malformed, or any verification failure fails closed.
+            publisherSubject = string.Empty;
             return false;
         }
+        finally
+        {
+            foreach (X509Certificate2 cert in embeddedCerts)
+            {
+                cert.Dispose();
+            }
+        }
+    }
+
+    private static HashAlgorithmName? MapDigestOid(string oid) => oid switch
+    {
+        "2.16.840.1.101.3.4.2.1" => HashAlgorithmName.SHA256,
+        "2.16.840.1.101.3.4.2.2" => HashAlgorithmName.SHA384,
+        "2.16.840.1.101.3.4.2.3" => HashAlgorithmName.SHA512,
+        "1.3.14.3.2.26" => HashAlgorithmName.SHA1,
+        _ => null
+    };
+
+    private static X509Certificate2? FindSignerCertificate(
+        List<X509Certificate2> certs, byte[]? issuerRaw, byte[]? serialBytes, byte[]? subjectKeyId)
+    {
+        foreach (X509Certificate2 cert in certs)
+        {
+            if (subjectKeyId != null)
+            {
+                var ski = cert.Extensions["2.5.29.14"] as X509SubjectKeyIdentifierExtension;
+                if (ski != null && ski.SubjectKeyIdentifierBytes.Span.SequenceEqual(subjectKeyId))
+                {
+                    return cert;
+                }
+            }
+            else if (issuerRaw != null && serialBytes != null)
+            {
+                if (!cert.IssuerName.RawData.AsSpan().SequenceEqual(issuerRaw)) continue;
+                string sidHex = Convert.ToHexString(TrimLeadingZeros(serialBytes));
+                if (string.Equals(sidHex, cert.SerialNumber, StringComparison.OrdinalIgnoreCase))
+                {
+                    return cert;
+                }
+            }
+        }
+        return null;
+    }
+
+    private static bool VerifySignerSignature(
+        X509Certificate2 cert, byte[] data, byte[] signature, HashAlgorithmName hashAlgorithm)
+    {
+        using RSA? rsa = cert.GetRSAPublicKey();
+        if (rsa != null)
+        {
+            return rsa.VerifyData(data, signature, hashAlgorithm, RSASignaturePadding.Pkcs1);
+        }
+
+        using ECDsa? ecdsa = cert.GetECDsaPublicKey();
+        if (ecdsa != null)
+        {
+            try
+            {
+                var sigReader = new AsnReader(signature, AsnEncodingRules.DER);
+                var sigSeq = sigReader.ReadSequence();
+                byte[] r = TrimLeadingZeros(sigSeq.ReadIntegerBytes().ToArray());
+                byte[] s = TrimLeadingZeros(sigSeq.ReadIntegerBytes().ToArray());
+                int coordinateSize = (ecdsa.KeySize + 7) / 8;
+                if (r.Length > coordinateSize || s.Length > coordinateSize) return false;
+                byte[] p1363 = new byte[coordinateSize * 2];
+                Array.Copy(r, 0, p1363, coordinateSize - r.Length, r.Length);
+                Array.Copy(s, 0, p1363, coordinateSize * 2 - s.Length, s.Length);
+                return ecdsa.VerifyData(
+                    data, p1363, hashAlgorithm, DSASignatureFormat.IeeeP1363FixedFieldConcatenation);
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Computes the Authenticode PE hash: everything except the checksum field,
+    /// the security directory entry, and the certificate table itself.
+    /// </summary>
+    private static byte[]? ComputeAuthenticodeHash(
+        FileStream fs, long fileSize, long checksumOffset, long securityEntryOffset,
+        uint sizeOfHeaders, long certOffset, long certTableSize, HashAlgorithmName hashAlgorithm)
+    {
+        using var hash = IncrementalHash.CreateHash(hashAlgorithm);
+        byte[] buffer = new byte[81920];
+
+        bool HashRange(long start, long length)
+        {
+            if (length < 0 || start < 0 || start + length > fileSize) return false;
+            fs.Seek(start, SeekOrigin.Begin);
+            long remaining = length;
+            while (remaining > 0)
+            {
+                int chunk = (int)Math.Min(buffer.Length, remaining);
+                int read = fs.Read(buffer, 0, chunk);
+                if (read == 0) return false;
+                hash.AppendData(buffer, 0, read);
+                remaining -= read;
+            }
+            return true;
+        }
+
+        if (!HashRange(0, checksumOffset)) return null;
+        if (!HashRange(checksumOffset + 4, securityEntryOffset - (checksumOffset + 4))) return null;
+        if (!HashRange(securityEntryOffset + 8, sizeOfHeaders - (securityEntryOffset + 8))) return null;
+
+        long bytesBeforeCertificate = fileSize - certTableSize;
+        if (sizeOfHeaders > bytesBeforeCertificate) return null;
+        if (!HashRange(sizeOfHeaders, bytesBeforeCertificate - sizeOfHeaders)) return null;
+
+        long certEnd = certOffset + certTableSize;
+        if (fileSize > certEnd)
+        {
+            long extra = fileSize - certEnd;
+            if (!HashRange(certEnd, extra)) return null;
+            hash.AppendData(BitConverter.GetBytes((uint)extra));
+        }
+
+        return hash.GetCurrentHash();
+    }
+
+    private static byte[] HashBytes(HashAlgorithmName hashAlgorithm, byte[] data)
+    {
+        using var hash = IncrementalHash.CreateHash(hashAlgorithm);
+        hash.AppendData(data);
+        return hash.GetCurrentHash();
+    }
+
+    private static bool TryReadUInt16At(FileStream fs, long offset, out ushort value)
+    {
+        value = 0;
+        if (offset < 0 || offset + 2 > fs.Length) return false;
+        Span<byte> bytes = stackalloc byte[2];
+        fs.Seek(offset, SeekOrigin.Begin);
+        if (ReadExact(fs, bytes, 2) != 2) return false;
+        value = BitConverter.ToUInt16(bytes);
+        return true;
+    }
+
+    private static bool TryReadUInt32At(FileStream fs, long offset, out uint value)
+    {
+        value = 0;
+        if (offset < 0 || offset + 4 > fs.Length) return false;
+        Span<byte> bytes = stackalloc byte[4];
+        fs.Seek(offset, SeekOrigin.Begin);
+        if (ReadExact(fs, bytes, 4) != 4) return false;
+        value = BitConverter.ToUInt32(bytes);
+        return true;
+    }
+
+    private static byte[] StripDerHeader(byte[] tlv)
+    {
+        if (tlv.Length < 2) return tlv;
+        int offset = 1;
+        if ((tlv[0] & 0x1F) == 0x1F)
+        {
+            while (offset < tlv.Length && (tlv[offset] & 0x80) != 0) offset++;
+            offset++;
+        }
+        if (offset >= tlv.Length) return [];
+        byte lengthByte = tlv[offset];
+        int headerLength = (lengthByte & 0x80) == 0
+            ? offset + 1
+            : offset + 1 + (lengthByte & 0x7F);
+        if (headerLength >= tlv.Length) return [];
+        return tlv.AsSpan(headerLength).ToArray();
+    }
+
+    private static byte[] TrimLeadingZeros(byte[] bytes)
+    {
+        int i = 0;
+        while (i < bytes.Length - 1 && bytes[i] == 0) i++;
+        return bytes.AsSpan(i).ToArray();
+    }
+
+    private static void WriteDerLength(Stream stream, int length)
+    {
+        if (length < 128)
+        {
+            stream.WriteByte((byte)length);
+            return;
+        }
+
+        byte[] lengthBytes = BitConverter.GetBytes(length);
+        if (BitConverter.IsLittleEndian) Array.Reverse(lengthBytes);
+        int i = 0;
+        while (i < lengthBytes.Length - 1 && lengthBytes[i] == 0) i++;
+        ReadOnlySpan<byte> meaningful = lengthBytes.AsSpan(i);
+        stream.WriteByte((byte)(0x80 | meaningful.Length));
+        stream.Write(meaningful);
     }
 
     public static bool VerifyStagedArtifact(

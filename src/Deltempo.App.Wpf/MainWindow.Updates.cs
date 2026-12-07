@@ -201,7 +201,8 @@ public partial class MainWindow
                 progress,
                 expectedSha256: !string.IsNullOrWhiteSpace(_pendingRelease.Sha256) ? _pendingRelease.Sha256 : null,
                 manifestUrl: _pendingRelease.ManifestUrl,
-                releaseChecksumUrl: string.IsNullOrWhiteSpace(_pendingRelease.ChecksumUrl) ? null : _pendingRelease.ChecksumUrl);
+                releaseChecksumUrl: string.IsNullOrWhiteSpace(_pendingRelease.ChecksumUrl) ? null : _pendingRelease.ChecksumUrl,
+                expectedVersionTag: _pendingRelease.TagName);
         }
         catch (Exception ex)
         {

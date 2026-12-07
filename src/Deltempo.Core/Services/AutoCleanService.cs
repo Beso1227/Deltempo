@@ -117,9 +117,14 @@ public static class AutoCleanService
 
             // Only clean safe targets. IsSafeModeEligible=false marks scopes that require
             // explicit consent (irreversible DISM /ResetBase cleanup, uninstalled-app
-            // folders), which a timer must never decide on the user's behalf.
+            // folders), which a timer must never decide on the user's behalf. Special
+            // shell scopes (Recycle Bin emptying) and restore-point deletion are likewise
+            // irreversible machine-wide actions: IsSafeModeEligible only describes the
+            // 24-hour shield, so an unattended timer must exclude them explicitly even
+            // though they keep the default eligible=true.
             var safeTargets = targets
-                .Where(t => !t.IsOrphanedAppFolder && t.IsSafeModeEligible && t.IsSelected && t.HasAccess)
+                .Where(t => !t.IsOrphanedAppFolder && t.IsSafeModeEligible && t.IsSelected && t.HasAccess
+                            && !t.IsSpecialShellTarget && t.Id != "SystemRestorePoints")
                 .ToList();
             // Previously this CTS was never cancelled, so the token threaded into
             // CleanFolderAsync was inert and a background auto-clean could not be stopped.

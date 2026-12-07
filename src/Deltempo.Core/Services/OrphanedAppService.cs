@@ -182,7 +182,7 @@ public static class OrphanedAppService
     }
 
 
-    public static HashSet<string> GetComprehensiveActiveAppKeywords()
+    public static HashSet<string> GetComprehensiveActiveAppKeywords(CancellationToken ct = default)
     {
         var activeKeywords = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
@@ -240,7 +240,7 @@ public static class OrphanedAppService
         // throwing is swallowed per-task rather than faulting the whole harvest.
         var collectors = new Func<HashSet<string>>[]
         {
-            HarvestShortcutAndPortableIdentities,
+            () => HarvestShortcutAndPortableIdentities(ct),
             HarvestUninstallEntryIdentities,
             HarvestAppPathIdentities,
             HarvestServiceIdentities,
@@ -250,28 +250,41 @@ public static class OrphanedAppService
 
         var collected = new HashSet<string>[collectors.Length];
 
-        Parallel.For(0, collectors.Length, new ParallelOptions
+        try
         {
-            MaxDegreeOfParallelism = Math.Min(Environment.ProcessorCount, 6)
-        }, i =>
+            Parallel.For(0, collectors.Length, new ParallelOptions
+            {
+                MaxDegreeOfParallelism = Math.Min(Environment.ProcessorCount, 6),
+                CancellationToken = ct
+            }, i =>
+            {
+                try
+                {
+                    collected[i] = collectors[i]();
+                }
+                catch (Exception ex)
+                {
+                    // A collector must not be able to take the harvest down with it: the
+                    // degraded-evidence guard exists precisely to reason about partial
+                    // harvests, so partial is a state the code above it already handles.
+                    Trace.WriteLine($"[Deltempo] Evidence source {i} failed: {ex.Message}");
+                    collected[i] = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                }
+            });
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
-            try
-            {
-                collected[i] = collectors[i]();
-            }
-            catch (Exception ex)
-            {
-                // A collector must not be able to take the harvest down with it: the
-                // degraded-evidence guard exists precisely to reason about partial
-                // harvests, so partial is a state the code above it already handles.
-                Trace.WriteLine($"[Deltempo] Evidence source {i} failed: {ex.Message}");
-                collected[i] = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            }
-        });
+            // Caller cancelled (modal closed / load superseded): keep whatever
+            // collectors finished; the union below tolerates null slots.
+            Trace.WriteLine("[Deltempo] Active-app keyword harvest cancelled; using partial evidence.");
+        }
 
         foreach (var set in collected)
         {
-            activeKeywords.UnionWith(set);
+            if (set != null)
+            {
+                activeKeywords.UnionWith(set);
+            }
         }
 
         return activeKeywords;
@@ -280,7 +293,7 @@ public static class OrphanedAppService
     /// <summary>
     /// Step 3. Start Menu &amp; Desktop shortcuts and portable executables.
     /// </summary>
-    private static HashSet<string> HarvestShortcutAndPortableIdentities()
+    private static HashSet<string> HarvestShortcutAndPortableIdentities(CancellationToken ct)
     {
         var keywords = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
@@ -296,8 +309,10 @@ public static class OrphanedAppService
             Path.Combine(userProfile, "OneDrive", "Desktop")
         };
 
+        int filesVisited = 0;
         foreach (var smPath in shortcutRoots)
         {
+            if (ct.IsCancellationRequested) break;
             if (Directory.Exists(smPath))
             {
                 try
@@ -306,6 +321,13 @@ public static class OrphanedAppService
                     var dirInfo = new DirectoryInfo(smPath);
                     foreach (var file in dirInfo.EnumerateFiles("*", opt))
                     {
+                        // Aggregate budget across all roots, mirroring the caps used
+                        // for PATH identities (200) and candidate sizing (5000) in
+                        // this service: a planted filename tree must not make every
+                        // elevated orphan scan enumerate unboundedly.
+                        if (++filesVisited > 50000) break;
+                        if ((filesVisited & 0x3FF) == 0 && ct.IsCancellationRequested) break;
+
                         string ext = file.Extension.ToLowerInvariant();
                         if (ext == ".lnk" || ext == ".exe" || ext == ".url")
                         {
@@ -730,10 +752,17 @@ public static class OrphanedAppService
     /// Scans candidate system roots for verified orphaned application remnants across multi-level directory trees.
     /// Features adaptive modification age shielding, structural residual analysis, and 100% fail-closed safety.
     /// </summary>
-    public static List<TargetFolderInfo> ScanVerifiedOrphanedFolders()
+    public static List<TargetFolderInfo> ScanVerifiedOrphanedFolders(CancellationToken ct = default)
     {
         var orphans = new List<TargetFolderInfo>();
-        var activeApps = GetComprehensiveActiveAppKeywords();
+        var activeApps = GetComprehensiveActiveAppKeywords(ct);
+
+        // Cancelled mid-harvest: the evidence is partial by definition, so
+        // propose nothing rather than classifying against a truncated set.
+        if (ct.IsCancellationRequested)
+        {
+            return orphans;
+        }
 
         // Degraded-evidence guard. A folder is only "orphaned" if nothing points at it, and proving
         // that requires knowing what is installed and running. If the keyword harvest came back

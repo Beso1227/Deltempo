@@ -146,6 +146,13 @@ public static partial class CliRunner
             return 0;
         }
 
+        // Consent must state the keeper rule explicitly: the [KEEP] copy in
+        // each group survives on mtime/path-length criteria alone (author-
+        // settable), so the operator approves knowing which copy is kept.
+        Console.WriteLine($"  Strategy: {strategy} — the [KEEP] copy in each group survives; " +
+                          $"all other non-protected copies ({filesToDelete.Count:N0} files, " +
+                          $"{TargetFolderInfo.FormatBytes(filesToDelete.Sum(f => f.SizeBytes))}) will be recycled.");
+
         if (isDryRun)
         {
             Console.ForegroundColor = ConsoleColor.Cyan;

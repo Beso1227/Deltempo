@@ -45,8 +45,12 @@ public static class ForceDeleteService
         {
             string appData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
             string auditDir = Path.Combine(appData, "Deltempo");
-            Directory.CreateDirectory(auditDir);
             string auditFile = Path.Combine(auditDir, "force-delete-audit.log");
+
+            // Never append through a planted junction/symlink component.
+            if (PathSecurity.HasReparsePointComponent(auditFile)) return;
+
+            Directory.CreateDirectory(auditDir);
 
             using var sw = new StreamWriter(auditFile, append: true);
             foreach (var att in result.Attempts)

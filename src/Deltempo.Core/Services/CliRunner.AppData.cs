@@ -1,7 +1,9 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Text.Json;
+using System.Threading;
 
 namespace WinTempCleaner.Services;
 
@@ -27,7 +29,24 @@ public static partial class CliRunner
             }
         }
 
-        var entries = AppDataFootprintService.Analyze();
+        // Ctrl+C stops the walk instead of leaving it running to completion.
+        using var cts = new CancellationTokenSource();
+        ConsoleCancelEventHandler cancelHandler = (_, _) => cts.Cancel();
+        Console.CancelKeyPress += cancelHandler;
+        List<AppDataFootprintEntry> entries;
+        try
+        {
+            entries = AppDataFootprintService.Analyze(cts.Token);
+        }
+        finally
+        {
+            Console.CancelKeyPress -= cancelHandler;
+        }
+
+        if (cts.IsCancellationRequested && !isJson)
+        {
+            Console.WriteLine("  (report incomplete: cancelled)");
+        }
 
         if (isJson)
         {

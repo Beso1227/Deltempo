@@ -39,15 +39,18 @@ public static partial class CliRunner
             Console.WriteLine();
         }
 
-        if (!yesPrompt && !silent && !isJson && !dryRun)
+        if (!yesPrompt && !dryRun)
         {
+            // Output modes are not consent: --silent/--json only change formatting.
+            // The prompt goes to stderr in those modes so stdout stays machine-readable;
+            // empty/EOF input cancels (fail-closed, like force-delete).
             Console.ForegroundColor = ConsoleColor.Yellow;
-            Console.Write("  Execute autonomous deep clean now? [Y/n]: ");
+            (silent || isJson ? Console.Error : Console.Out).Write("  Execute autonomous deep clean now? [y/N]: ");
             Console.ResetColor();
             var key = Console.ReadLine()?.Trim().ToLowerInvariant();
-            if (!string.IsNullOrEmpty(key) && key != "y" && key != "yes")
+            if (key != "y" && key != "yes")
             {
-                Console.WriteLine("  Cancelled by user.");
+                if (!silent && !isJson) Console.WriteLine("  Cancelled by user.");
                 return 0;
             }
             Console.WriteLine();
@@ -402,18 +405,34 @@ public static partial class CliRunner
         var selectedTargets = allTargets
             .Where(t =>
             {
-                if (!string.IsNullOrWhiteSpace(filter))
+                if (!string.IsNullOrWhiteSpace(filter) && !MatchesFilter(t, filter))
                 {
-                    return MatchesFilter(t, filter);
+                    return false;
                 }
 
-                // An irreversible scope (DISM /ResetBase) must be named explicitly. Without
-                // this, `clean --all` or a plain `clean` would silently remove the ability
-                // to uninstall Windows updates.
-                if (!t.IsSafeModeEligible) return false;
-                if (t.IsOrphanedAppFolder && !cleanAll) return false;
-                if (t.IsSpecialShellTarget && !cleanAll && !emptyRecycleBin) return false;
-                if (t.Id == "SystemRestorePoints" && !cleanAll) return false;
+                if (string.IsNullOrWhiteSpace(filter))
+                {
+                    // No filter: only safe-mode-eligible scopes may run.
+                    if (!t.IsSafeModeEligible) return false;
+                }
+                else
+                {
+                    // A filter may broaden *which* eligible scopes are picked, but it must
+                    // not waive the consent gates below. Only naming a scope exactly (by
+                    // Id or full Name) counts as explicitly requesting that scope: a broad
+                    // substring such as "windows" or "system" must not silently authorize
+                    // the irreversible DISM /ResetBase scope, restore-point pruning, or
+                    // Recycle Bin emptying.
+                    string wanted = filter.Trim();
+                    bool exactNamed =
+                        string.Equals(wanted, t.Id, StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(wanted, t.Name, StringComparison.OrdinalIgnoreCase);
+                    if (!t.IsSafeModeEligible && !exactNamed) return false;
+                    if (t.IsOrphanedAppFolder && !cleanAll && !exactNamed) return false;
+                    if (t.IsSpecialShellTarget && !cleanAll && !emptyRecycleBin && !exactNamed) return false;
+                    if (t.Id == "SystemRestorePoints" && !cleanAll && !exactNamed) return false;
+                }
+
                 if (t.RequiresAdmin && !t.HasAccess) return false;
                 if (smartOnly && (!t.IsSafeModeEligible || t.IsOrphanedAppFolder)) return false;
 
@@ -572,27 +591,36 @@ public static partial class CliRunner
             return dryRunCancelled ? 130 : 0;
         }
 
-        if (!silent && !yesPrompt && !isJson)
+        if (!yesPrompt)
         {
-            Console.ForegroundColor = ConsoleColor.Yellow;
-            Console.WriteLine($"  Selected {selectedTargets.Count} categories for cleanup (Safety Shield: {(safeMode ? "ACTIVE (<24h protected)" : "OFF")}):");
-            Console.ResetColor();
-            foreach (var t in selectedTargets.Take(6))
+            // Consent is fail-closed and is not substituted by output modes: --silent and
+            // --json only change formatting, never authorization (that is what --yes is
+            // for, per the help text). An empty answer or EOF (redirected/closed stdin)
+            // cancels. In silent/JSON mode the prompt goes to stderr so stdout stays
+            // machine-readable.
+            TextWriter promptOut = (silent || isJson) ? Console.Error : Console.Out;
+            if (!silent && !isJson)
             {
-                Console.WriteLine($"    • {t.Name}");
+                Console.ForegroundColor = ConsoleColor.Yellow;
+                promptOut.WriteLine($"  Selected {selectedTargets.Count} categories for cleanup (Safety Shield: {(safeMode ? "ACTIVE (<24h protected)" : "OFF")}):");
+                Console.ResetColor();
+                foreach (var t in selectedTargets.Take(6))
+                {
+                    Console.WriteLine($"    • {t.Name}");
+                }
+                if (selectedTargets.Count > 6)
+                {
+                    Console.WriteLine($"    • ... and {selectedTargets.Count - 6} more categories");
+                }
+                Console.WriteLine();
+                Console.ForegroundColor = ConsoleColor.Yellow;
             }
-            if (selectedTargets.Count > 6)
-            {
-                Console.WriteLine($"    • ... and {selectedTargets.Count - 6} more categories");
-            }
-            Console.WriteLine();
-            Console.ForegroundColor = ConsoleColor.Yellow;
-            Console.Write($"  Proceed with precision clean? [Y/n]: ");
+            promptOut.Write("  Proceed with precision clean? [y/N]: ");
             Console.ResetColor();
             var key = Console.ReadLine()?.Trim().ToLowerInvariant();
-            if (!string.IsNullOrEmpty(key) && key != "y" && key != "yes")
+            if (key != "y" && key != "yes")
             {
-                Console.WriteLine("  • Cleanup cancelled by user.");
+                if (!silent && !isJson) Console.WriteLine("  • Cleanup cancelled by user.");
                 return 0;
             }
             Console.WriteLine();

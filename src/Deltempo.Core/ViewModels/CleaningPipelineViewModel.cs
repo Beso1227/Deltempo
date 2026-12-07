@@ -96,10 +96,15 @@ public sealed class CleaningPipelineViewModel : ObservableObject
 
     /// <summary>
     /// Ticks exactly the scopes Smart Clean / Select Safe may run without further
-    /// consent: safe-mode eligible and not an orphaned app folder. &#34;Safe&#34; must not
-    /// mean &#34;everything that is not an orphan&#34; — the irreversible DISM
-    /// component-store scope reports <see cref="TargetFolderInfo.IsSafeModeEligible"/> =
-    /// false, and a one-click Smart Clean must never opt the user into it.
+    /// consent: safe-mode eligible, not an orphaned app folder, and not an irreversible
+    /// special scope. &#34;Safe&#34; must not mean &#34;everything that is not an orphan&#34; — the
+    /// irreversible DISM component-store scope reports
+    /// <see cref="TargetFolderInfo.IsSafeModeEligible"/> = false, and a one-click Smart
+    /// Clean must never opt the user into it. The Recycle Bin and restore-point scopes
+    /// keep the default eligible=true because that flag describes the 24-hour shield,
+    /// not unattended safety, so they are excluded here explicitly: emptying the
+    /// Recycle Bin and deleting the oldest shadow copy are irreversible actions a
+    /// one-click path must not decide on the user's behalf.
     /// </summary>
     public static void SelectSafeTargets(IEnumerable<TargetFolderInfo> targets)
     {
@@ -107,7 +112,8 @@ public sealed class CleaningPipelineViewModel : ObservableObject
 
         foreach (var target in targets)
         {
-            target.IsSelected = !target.IsOrphanedAppFolder && target.IsSafeModeEligible;
+            target.IsSelected = !target.IsOrphanedAppFolder && target.IsSafeModeEligible
+                                && !target.IsSpecialShellTarget && target.Id != "SystemRestorePoints";
         }
     }
 

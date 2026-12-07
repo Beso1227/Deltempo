@@ -533,7 +533,7 @@ public partial class CleanerService
         {
             try
             {
-                return OrphanedAppService.ScanVerifiedOrphanedFolders();
+                return OrphanedAppService.ScanVerifiedOrphanedFolders(ct);
             }
             catch (Exception ex)
             {
@@ -1297,28 +1297,15 @@ public partial class CleanerService
                                 try
                                 {
                                     var di = new DirectoryInfo(folder.FolderPath);
+                                    var allLockers = new List<WinTempCleaner.Core.Safety.LockingProcessInfo>();
                                     foreach (var file in di.EnumerateFiles("*", residualEnum))
                                     {
-                                        var lockers = WinTempCleaner.Core.Safety.RestartManagerService.GetLockingProcesses(file.FullName);
-                                        foreach (var locker in lockers)
-                                        {
-                                            if (!WinTempCleaner.Core.Safety.RestartManagerService.IsProtectedSystemProcess(locker.ProcessName))
-                                            {
-                                                try
-                                                {
-                                                    using var proc = System.Diagnostics.Process.GetProcessById(locker.ProcessId);
-                                                    proc.Kill(entireProcessTree: true);
-                                                    proc.WaitForExit(1000);
-                                                }
-                                                catch (Exception ex)
-                                                {
-                                                    // Non-fatal: the process may have exited between discovery and kill.
-                                                    System.Diagnostics.Trace.WriteLine(
-                                                        $"[Deltempo] Could not terminate locker {locker.ProcessName} (PID {locker.ProcessId}): {ex.Message}");
-                                                }
-                                            }
-                                        }
+                                        allLockers.AddRange(WinTempCleaner.Core.Safety.RestartManagerService.GetLockingProcesses(file.FullName));
                                     }
+
+                                    // Pinned termination: names are re-verified at
+                                    // kill time so a recycled PID is never tree-killed.
+                                    RootLeftoverPurgeService.TerminateLockersPinned(allLockers);
                                     ok = TryRemoveResidual();
                                 }
                                 catch (Exception ex)
@@ -1713,6 +1700,28 @@ public partial class CleanerService
             {
                 System.Diagnostics.Trace.WriteLine($"[Deltempo] Rulepack root rejected (absolute block): '{canonical}'");
                 continue;
+            }
+
+            // Alias check: the lexical form can spell a protected tree through
+            // an intermediate junction segment or an 8.3 short-name alias,
+            // neither of which the string-prefix checks above can see. Resolve
+            // to the final on-disk path and apply the same gates to that form.
+            string finalForm = WinTempCleaner.Core.Safety.PathSecurity.TryGetFinalPath(canonical);
+            if (!string.Equals(finalForm, canonical, StringComparison.OrdinalIgnoreCase))
+            {
+                if (WinTempCleaner.Core.Safety.ProtectionPolicy.IsProtected(finalForm, out string finalReason))
+                {
+                    System.Diagnostics.Trace.WriteLine(
+                        $"[Deltempo] Rulepack root rejected (aliases into protected tree): '{root}' -> '{finalForm}' - {finalReason}");
+                    continue;
+                }
+
+                if (WinTempCleaner.Core.Safety.ForceDeleteGate.Evaluate(finalForm).Tier == WinTempCleaner.Core.Safety.ForceDeleteTier.AbsoluteBlock)
+                {
+                    System.Diagnostics.Trace.WriteLine(
+                        $"[Deltempo] Rulepack root rejected (aliases into absolute-block tree): '{root}' -> '{finalForm}'");
+                    continue;
+                }
             }
 
             accepted.Add(canonical);

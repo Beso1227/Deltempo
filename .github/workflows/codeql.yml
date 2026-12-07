@@ -21,6 +21,11 @@ jobs:
     steps:
       - name: Checkout Source Code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # PR code is built in this job; never leave the token in .git/config
+          # where a build step could read it. SARIF upload uses the API token
+          # from the environment, not git credentials.
+          persist-credentials: false
 
       - name: Initialize CodeQL
         uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5

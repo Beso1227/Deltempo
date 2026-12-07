@@ -1326,8 +1326,17 @@ public static class RootLeftoverScannerService
         catch { }
     }
 
-    public static long CalculateDirectorySizeSafe(string dirPath)
+    public static long CalculateDirectorySizeSafe(string dirPath) =>
+        CalculateDirectorySizeSafe(dirPath, CancellationToken.None);
+
+    /// <summary>
+    /// Cancellation-aware size walk: polls <paramref name="ct"/> periodically
+    /// during enumeration and returns the size measured so far when cancelled
+    /// (a partial sum the caller must discard when <paramref name="ct"/> fired).
+    /// </summary>
+    public static long CalculateDirectorySizeSafe(string dirPath, CancellationToken ct)
     {
+        if (ct.IsCancellationRequested) return 0;
         if (string.IsNullOrWhiteSpace(dirPath) || !Directory.Exists(dirPath)) return 0;
 
         try
@@ -1336,13 +1345,22 @@ public static class RootLeftoverScannerService
             // Skip reparse points while measuring. A junction to a shared store is otherwise
             // counted once per link, so the same bytes are reported repeatedly across a profile
             // that links one skill store into dozens of agent folders.
-            return dirInfo.EnumerateFiles("*", new EnumerationOptions
+            long total = 0;
+            int examined = 0;
+            foreach (var fi in dirInfo.EnumerateFiles("*", new EnumerationOptions
             {
                 IgnoreInaccessible = true,
                 RecurseSubdirectories = true,
                 AttributesToSkip = FileAttributes.ReparsePoint
-            })
-                          .Sum(fi => fi.Length);
+            }))
+            {
+                total += fi.Length;
+                if ((++examined & 0x3FF) == 0 && ct.IsCancellationRequested)
+                {
+                    break;
+                }
+            }
+            return total;
         }
         catch
         {

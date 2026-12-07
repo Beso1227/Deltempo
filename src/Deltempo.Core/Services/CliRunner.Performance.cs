@@ -207,16 +207,71 @@ public static partial class CliRunner
         }
         else
         {
-            match = procs.FirstOrDefault(p => p.ProcessName.Equals(target, StringComparison.OrdinalIgnoreCase) ||
-                                              p.FriendlyName.Equals(target, StringComparison.OrdinalIgnoreCase) ||
-                                              p.ProcessName.Contains(target, StringComparison.OrdinalIgnoreCase));
+            // Exact name matches take priority over substring matches: a single
+            // memory-ordered FirstOrDefault lets a heavier substring-only group
+            // preempt the exact process the operator named. Ambiguous hits are
+            // refused instead of killing whichever group sorts first. Groups
+            // are now split by image path and session, so even an exact name
+            // can match several distinct groups — that is ambiguous too.
+            var exactMatches = procs
+                .Where(p => p.ProcessName.Equals(target, StringComparison.OrdinalIgnoreCase) ||
+                            p.FriendlyName.Equals(target, StringComparison.OrdinalIgnoreCase))
+                .ToList();
+            if (exactMatches.Count > 1)
+            {
+                Console.ForegroundColor = ConsoleColor.Yellow;
+                Console.WriteLine($"  ⚠️ Process name '{target}' matches {exactMatches.Count} distinct process groups. Refusing to guess — specify a PID:");
+                foreach (var candidate in exactMatches)
+                {
+                    Console.WriteLine($"    • {candidate.DisplayName} ({candidate.FormattedMemory}) — {candidate.ExePath}");
+                }
+                Console.ResetColor();
+                return 1;
+            }
+            match = exactMatches.FirstOrDefault();
+            if (match == null)
+            {
+                var substringMatches = procs
+                    .Where(p => p.ProcessName.Contains(target, StringComparison.OrdinalIgnoreCase))
+                    .ToList();
+                if (substringMatches.Count > 1)
+                {
+                    Console.ForegroundColor = ConsoleColor.Yellow;
+                    Console.WriteLine($"  ⚠️ Process name '{target}' is ambiguous; it matches {substringMatches.Count} process groups. Refusing to guess — be more specific:");
+                    foreach (var candidate in substringMatches)
+                    {
+                        Console.WriteLine($"    • {candidate.DisplayName} ({candidate.FormattedMemory})");
+                    }
+                    Console.ResetColor();
+                    return 1;
+                }
+                match = substringMatches.FirstOrDefault();
+            }
         }
 
         if (match == null)
         {
             if (int.TryParse(target, out int rawPid))
             {
-                bool rawResult = isKill ? ProcessOptimizerService.SafeTerminateProcess(rawPid) : ProcessOptimizerService.TrimProcessMemory(rawPid);
+                // The heavy list did not contain this PID (below the reporting
+                // threshold or just exited). Resolve its current name now and
+                // pin it, so the sink re-verifies identity instead of acting
+                // on a bare PID that may already have been reused.
+                string? rawName = null;
+                try
+                {
+                    using var proc = Process.GetProcessById(rawPid);
+                    rawName = proc.ProcessName;
+                }
+                catch { /* PID gone; the pinned sink calls below will simply fail */ }
+
+                var rawExpectedNames = rawName != null
+                    ? new Dictionary<int, string> { [rawPid] = rawName }
+                    : null;
+                var rawPids = new List<int> { rawPid };
+                bool rawResult = isKill
+                    ? ProcessOptimizerService.SafeTerminateProcess(rawPids, rawExpectedNames)
+                    : ProcessOptimizerService.TrimProcessMemory(rawPids, rawExpectedNames);
                 if (rawResult)
                 {
                     Console.ForegroundColor = ConsoleColor.Green;
@@ -232,8 +287,13 @@ public static partial class CliRunner
             return 1;
         }
 
-        bool ok = isKill ? ProcessOptimizerService.SafeTerminateProcess(match.ProcessIds.Count > 0 ? match.ProcessIds : new List<int> { match.ProcessId })
-                         : ProcessOptimizerService.TrimProcessMemory(match.ProcessIds.Count > 0 ? match.ProcessIds : new List<int> { match.ProcessId });
+        var targetPids = match.ProcessIds.Count > 0 ? match.ProcessIds : new List<int> { match.ProcessId };
+        // Pin every PID to the name it was enumerated under, exactly as the GUI
+        // terminate path does, so a PID reused between enumeration and kill is
+        // refused instead of tree-killing an unrelated process.
+        var expectedNames = targetPids.ToDictionary(pid => pid, _ => match.ProcessName);
+        bool ok = isKill ? ProcessOptimizerService.SafeTerminateProcess(targetPids, expectedNames)
+                         : ProcessOptimizerService.TrimProcessMemory(targetPids, expectedNames);
 
         if (ok)
         {

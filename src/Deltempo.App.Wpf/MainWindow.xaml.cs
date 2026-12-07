@@ -878,6 +878,21 @@ public partial class MainWindow : Window
     private void HeroWinUtilBtn_Click(object sender, RoutedEventArgs e)
     {
         SoundService.PlayClickSound();
+
+        // Confirmation gate: this downloads and immediately executes a
+        // third-party script with administrator rights (irm | iex). The user
+        // must see the URL and the execution consequence before any launch.
+        var confirm = System.Windows.MessageBox.Show(
+            $"This downloads the Chris Titus Tech Windows Utility from {SystemRepairService.ChrisTitusWinUtilUrl} " +
+            "and runs it immediately in an elevated PowerShell window.\n\n" +
+            "The script is third-party, unpinned, and runs with administrator rights. Only continue if you trust its author.\n\nContinue?",
+            "Run CTT WinUtil", System.Windows.MessageBoxButton.YesNo, System.Windows.MessageBoxImage.Warning);
+        if (confirm != System.Windows.MessageBoxResult.Yes)
+        {
+            AddLog("[CTT WinUtil] Launch cancelled by user.", LogLevel.Info);
+            return;
+        }
+
         AddLog("[CTT WinUtil] Launching Chris Titus Tech Windows Utility in an elevated PowerShell session...", LogLevel.Info);
         AddLog($"[CTT WinUtil] Third-party tool by {SystemRepairService.ChrisTitusAuthor} - {SystemRepairService.ChrisTitusWinUtilUrl}", LogLevel.Info);
         bool launched = SystemRepairService.LaunchChrisTitusWinUtil(out string error);

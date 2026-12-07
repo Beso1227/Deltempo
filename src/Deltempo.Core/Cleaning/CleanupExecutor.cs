@@ -641,13 +641,13 @@ public static class CleanupExecutor
         RevalidateBeforeDeletion(filePath, ToRoots(allowedRoot), (long?)null, null, out _, out _, out _);
 
     public static bool RevalidateBeforeDeletion(string filePath, string allowedRoot, out string failureReason) =>
-        RevalidateBeforeDeletion(filePath, ToRoots(allowedRoot), (long?)null, null, out failureReason, out _, out _);
+        RevalidateBeforeDeletion(filePath, ToRoots(allowedRoot), (long?)null, null, out _, out failureReason, out _);
 
     public static bool RevalidateBeforeDeletion(string filePath, string allowedRoot, long expectedSize, out string failureReason) =>
-        RevalidateBeforeDeletion(filePath, ToRoots(allowedRoot), expectedSize, null, out failureReason, out _, out _);
+        RevalidateBeforeDeletion(filePath, ToRoots(allowedRoot), expectedSize, null, out _, out failureReason, out _);
 
     public static bool RevalidateBeforeDeletion(string filePath, IEnumerable<string>? allowedRoots, out string failureReason) =>
-        RevalidateBeforeDeletion(filePath, allowedRoots, (long?)null, null, out failureReason, out _, out _);
+        RevalidateBeforeDeletion(filePath, allowedRoots, (long?)null, null, out _, out failureReason, out _);
 
     private static IEnumerable<string>? ToRoots(string allowedRoot) =>
         string.IsNullOrEmpty(allowedRoot) ? null : new[] { allowedRoot };
@@ -674,8 +674,10 @@ public static class CleanupExecutor
     /// <remarks>
     /// The <paramref name="validatedPath"/> out-parameter is not cosmetic. Revalidation
     /// canonicalizes the caller's path, and PathSecurity.NormalizeCanonicalPath rewrites
-    /// 8.3 short names, "..\" segments, extended-length prefixes and trailing dots/spaces.
-    /// The destructive call previously received the ORIGINAL string, so a path that
+    /// "..\" segments, extended-length prefixes and trailing dots/spaces. It is lexical
+    /// only — it does not resolve junction or 8.3 aliases; those are caught by the
+    /// ancestor-reparse walk in RevalidateCore and final-path checks at validation
+    /// sinks. The destructive call previously received the ORIGINAL string, so a path that
     /// validated as one thing could be deleted as another - while root containment was
     /// checked against the canonical form. Callers must delete <paramref name="validatedPath"/>,
     /// never the raw input.
@@ -737,6 +739,7 @@ public static class CleanupExecutor
 
         // Verify file still strictly resides inside designated cleanup roots.
         // Non-null but empty scope fails closed; null means explicitly unrestricted.
+        string? matchedRoot = null;
         if (canonicalRoots != null)
         {
             if (canonicalRoots.Count == 0)
@@ -751,6 +754,7 @@ public static class CleanupExecutor
             {
                 if (PathSecurity.IsSubpathOfCanonical(canonicalPath, root))
                 {
+                    matchedRoot = root;
                     contained = true;
                     break;
                 }
@@ -807,6 +811,19 @@ public static class CleanupExecutor
         if ((fsi.Attributes & FileAttributes.ReparsePoint) != 0)
         {
             failureReason = "Target is or became an NTFS Reparse Point / Link.";
+            reasonCode = FileCleanupFailureReason.ReparsePointDetected;
+            return false;
+        }
+
+        // Ancestor reparse check: containment above is lexical, and the leaf
+        // check cannot see a junction swapped into a parent directory between
+        // planning and deletion. Such a swap redirects this path outside the
+        // approved root while the leaf itself shows no reparse attribute, so
+        // walk every directory between the matched root (exclusive) and the
+        // leaf. With no designated root, walk to the drive root.
+        if (HasReparseAncestorComponent(canonicalPath, matchedRoot))
+        {
+            failureReason = "An ancestor directory is or became an NTFS Reparse Point / Link.";
             reasonCode = FileCleanupFailureReason.ReparsePointDetected;
             return false;
         }
@@ -870,6 +887,51 @@ public static class CleanupExecutor
         // Hand back exactly what was validated. The caller must delete THIS string.
         validatedPath = canonicalPath;
         return true;
+    }
+
+    /// <summary>
+    /// True when any directory strictly between <paramref name="canonicalPath"/>'s
+    /// parent chain and the approved root (exclusive; to the drive root when no
+    /// root is designated) is a reparse point. An inaccessible ancestor fails
+    /// closed (treated as present) since the delete could not be verified safe.
+    /// </summary>
+    private static bool HasReparseAncestorComponent(string canonicalPath, string? stopAtRoot)
+    {
+        string? dir = Path.GetDirectoryName(canonicalPath);
+        while (!string.IsNullOrEmpty(dir))
+        {
+            if (stopAtRoot != null && !PathSecurity.IsSubpathOfCanonical(dir, stopAtRoot))
+            {
+                break; // walked above the approved root
+            }
+
+            bool isApprovedRoot = stopAtRoot != null &&
+                                  string.Equals(dir, stopAtRoot, StringComparison.OrdinalIgnoreCase);
+            if (!isApprovedRoot)
+            {
+                try
+                {
+                    if ((File.GetAttributes(dir) & FileAttributes.ReparsePoint) != 0)
+                    {
+                        return true;
+                    }
+                }
+                catch
+                {
+                    return true;
+                }
+            }
+
+            string? parent = Path.GetDirectoryName(dir);
+            if (string.IsNullOrEmpty(parent) ||
+                string.Equals(parent, dir, StringComparison.Ordinal))
+            {
+                break;
+            }
+            dir = parent;
+        }
+
+        return false;
     }
 
     /// <summary>

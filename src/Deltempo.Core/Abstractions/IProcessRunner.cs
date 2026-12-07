@@ -155,9 +155,19 @@ public class SystemProcessRunner : IProcessRunner
     /// and bound-the-wait behaviour. <see cref="Run(string,string,TimeSpan,CancellationToken,Encoding)"/>
     /// is preferred wherever the runner can own the whole lifecycle.
     /// </remarks>
-    public static string DrainOutput(Process process, TimeSpan timeout)
+    public static string DrainOutput(Process process, TimeSpan timeout) =>
+        DrainOutputTracked(process, timeout, out _);
+
+    /// <summary>
+    /// Same as <see cref="DrainOutput"/>, but reports whether the timeout fired
+    /// and the child was killed, in which case <paramref name="timedOut"/> is
+    /// true and the returned output is partial and must not be treated as
+    /// authoritative.
+    /// </summary>
+    public static string DrainOutputTracked(Process process, TimeSpan timeout, out bool timedOut)
     {
         ArgumentNullException.ThrowIfNull(process);
+        timedOut = false;
 
         var stdoutTask = ReadAllAsync(process.StandardOutput, CancellationToken.None);
         var stderrTask = ReadAllAsync(process.StandardError, CancellationToken.None);
@@ -171,6 +181,7 @@ public class SystemProcessRunner : IProcessRunner
         }
         catch (OperationCanceledException)
         {
+            timedOut = true;
             KillQuietly(process);
             DrainAfterKillAsync(process).ConfigureAwait(false).GetAwaiter().GetResult();
         }

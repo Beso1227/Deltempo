@@ -727,13 +727,19 @@ public static class StartupManagerService
             else if (item.Location == "Task Scheduler")
             {
                 string action = enable ? "/enable" : "/disable";
+                // ArgumentList (not a hand-quoted Arguments string): the task
+                // name comes from enumeration and must never be able to break
+                // out of its argument via embedded quotes.
                 var psi = new ProcessStartInfo
                 {
                     FileName = "schtasks.exe",
-                    Arguments = $"/change /tn \"{item.Name}\" {action}",
                     CreateNoWindow = true,
                     UseShellExecute = false
                 };
+                psi.ArgumentList.Add("/change");
+                psi.ArgumentList.Add("/tn");
+                psi.ArgumentList.Add(item.Name);
+                psi.ArgumentList.Add(action);
                 using var p = Process.Start(psi);
                 p?.WaitForExit(3000);
                 if (p?.ExitCode == 0)
@@ -804,13 +810,19 @@ public static class StartupManagerService
             }
             else if (item.Location == "Task Scheduler")
             {
+                // ArgumentList (not a hand-quoted Arguments string): the task
+                // name comes from enumeration and must never be able to break
+                // out of its argument via embedded quotes.
                 var psi = new ProcessStartInfo
                 {
                     FileName = "schtasks.exe",
-                    Arguments = $"/delete /tn \"{item.Name}\" /f",
                     CreateNoWindow = true,
                     UseShellExecute = false
                 };
+                psi.ArgumentList.Add("/delete");
+                psi.ArgumentList.Add("/tn");
+                psi.ArgumentList.Add(item.Name);
+                psi.ArgumentList.Add("/f");
                 using var p = Process.Start(psi);
                 p?.WaitForExit(3000);
                 return p?.ExitCode == 0;
@@ -846,6 +858,12 @@ public static class StartupManagerService
         foreach (var item in items)
         {
             if (!item.IsEnabled || item.IsProtected || item.IsFileMissing) continue;
+
+            // The batch path must honor the same verdict enumeration computes: only
+            // items the catalog/AI actually judged SafeToDisable may be batch-disabled.
+            // A DoNotDisable/Caution verdict (synced, peripheral, security-classified)
+            // must never be swept in by impact alone.
+            if (item.DisableVerdict != StartupDisableVerdict.SafeToDisable) continue;
 
             if (item.Impact == BootImpact.High ||
                 (item.Impact == BootImpact.Medium && (item.Name.Contains("Update", StringComparison.OrdinalIgnoreCase) ||
@@ -927,6 +945,13 @@ public static class StartupManagerService
 
             if (stream.Length < 0x4C) return string.Empty;
 
+            // Real Shell Link files are a few KiB at most. Refuse oversized files
+            // outright instead of allocating in proportion to attacker-controlled
+            // file size during every elevated enumeration.
+            const long MaxShortcutFileBytes = 1024 * 1024;
+            const int MaxTargetChars = 4096;
+            if (stream.Length > MaxShortcutFileBytes) return string.Empty;
+
             uint headerSize = reader.ReadUInt32();
             if (headerSize != 0x4C) return string.Empty;
 
@@ -948,17 +973,22 @@ public static class StartupManagerService
             {
                 stream.Seek(linkInfoPos + 0x10, SeekOrigin.Begin);
                 uint localBasePathOffset = reader.ReadUInt32();
-                if (localBasePathOffset > 0)
+                // The offset must land inside the LinkInfo block, which itself must
+                // fit inside the file; otherwise the seek/scan below would read
+                // whatever follows instead of a bounded target string.
+                long targetPos = linkInfoPos + localBasePathOffset;
+                long linkInfoEnd = Math.Min(stream.Length, linkInfoPos + linkInfoSize);
+                if (localBasePathOffset > 0 && targetPos < linkInfoEnd)
                 {
-                    stream.Seek(linkInfoPos + localBasePathOffset, SeekOrigin.Begin);
+                    stream.Seek(targetPos, SeekOrigin.Begin);
                     List<char> chars = [];
-                    while (stream.Position < stream.Length)
+                    while (stream.Position < linkInfoEnd && chars.Count <= MaxTargetChars)
                     {
                         byte b = reader.ReadByte();
                         if (b == 0) break;
                         chars.Add((char)b);
                     }
-                    return new string([.. chars]);
+                    return chars.Count > MaxTargetChars ? string.Empty : new string([.. chars]);
                 }
             }
         }

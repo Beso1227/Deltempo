@@ -152,12 +152,23 @@ public class CleaningPipelineViewModelTests
             IsSafeModeEligible = false
         };
         var orphan = MakeTarget("Orphaned App Data", isOrphanedAppFolder: true);
+        var recycleBin = new TargetFolderInfo
+        {
+            Id = "RecycleBin",
+            Name = "Windows Recycle Bin",
+            IsSelected = true,
+            IsSpecialShellTarget = true
+        };
+        var restorePoints = MakeTarget("Windows Restore Points & Shadow Copies");
+        restorePoints.Id = "SystemRestorePoints";
 
-        CleaningPipelineViewModel.SelectSafeTargets(new[] { deselectedSafe, irreversible, orphan });
+        CleaningPipelineViewModel.SelectSafeTargets(new[] { deselectedSafe, irreversible, orphan, recycleBin, restorePoints });
 
         Assert.True(deselectedSafe.IsSelected);
         Assert.False(irreversible.IsSelected);
         Assert.False(orphan.IsSelected);
+        Assert.False(recycleBin.IsSelected);
+        Assert.False(restorePoints.IsSelected);
     }
 
     [Theory]

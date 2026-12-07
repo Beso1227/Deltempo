@@ -91,6 +91,8 @@ public static partial class CliRunner
         {
             Console.WriteLine($"  Target: {targetApp.DisplayName} {targetApp.DisplayVersion}");
             Console.WriteLine($"  Engine: {targetApp.UninstallEngine}");
+            Console.WriteLine($"  Command: {targetApp.UninstallCommandDisplay}");
+            Console.WriteLine($"  Source:  {targetApp.RegistryKeyPathDisplay}");
             if (!string.IsNullOrEmpty(targetApp.InstallLocation))
             {
                 Console.WriteLine($"  Path:   {targetApp.InstallLocation}");

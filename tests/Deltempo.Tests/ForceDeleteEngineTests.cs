@@ -199,6 +199,44 @@ public class ForceDeleteEngineTests : IDisposable
     }
 
     [Fact]
+    public async Task ForceDelete_OverrideRequiredDescendant_IsShieldedWithoutOverride()
+    {
+        // Regression (run-1 audit): OverrideRequired was enforced only at the root.
+        // A .pem (sensitive extension -> OverrideRequired) nested under an Allowed
+        // root must be shielded unless the operator explicitly confirmed override.
+        string root = Path.Combine(_sandbox, "descendant_tree");
+        Directory.CreateDirectory(root);
+        string plain = Path.Combine(root, "plain.tmp");
+        string secret = Path.Combine(root, "key.pem");
+        File.WriteAllText(plain, "plain");
+        File.WriteAllText(secret, "dummy-not-a-real-key");
+
+        var res = await ForceDeleteEngine.ForceDeleteAsync(
+            new[] { root },
+            new ForceDeleteOptions { StripReadOnlySystemHidden = true });
+
+        Assert.False(File.Exists(plain), "Ordinary descendant should be deleted.");
+        Assert.True(File.Exists(secret), "OverrideRequired descendant must survive without explicit override.");
+        Assert.True(res.ShieldedCount >= 1);
+    }
+
+    [Fact]
+    public async Task ForceDelete_OverrideRequiredDescendant_DeletedWithOverride()
+    {
+        string root = Path.Combine(_sandbox, "descendant_tree_override");
+        Directory.CreateDirectory(root);
+        string secret = Path.Combine(root, "key.pem");
+        File.WriteAllText(secret, "dummy-not-a-real-key");
+
+        var res = await ForceDeleteEngine.ForceDeleteAsync(
+            new[] { root },
+            new ForceDeleteOptions { StripReadOnlySystemHidden = true, ExplicitOverrideConfirmed = true });
+
+        Assert.False(File.Exists(secret), "Explicit override should permit deleting the descendant.");
+        Assert.False(Directory.Exists(root));
+    }
+
+    [Fact]
     public void Profile_IdentifiesReadOnlyAndIssues()
     {
         string roFile = Path.Combine(_sandbox, "profile_test.tmp");

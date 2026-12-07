@@ -19,10 +19,8 @@ jobs:
     runs-on: windows-latest
     name: Build, Sign & Upload Release Assets
 
-    env:
-      SIGNING_CERTIFICATE_PFX: ${{ secrets.SIGNING_CERTIFICATE_PFX }}
-      SIGNING_CERTIFICATE_PASSWORD: ${{ secrets.SIGNING_CERTIFICATE_PASSWORD }}
-
+    # Signing secrets are deliberately NOT job-level env: they are scoped to
+    # the individual signing steps below so build/test steps never see them.
     steps:
       # The tag reaches the shell through the environment, never through the
       # script body. Interpolating `${{ github.event.inputs.tag }}` directly
@@ -54,6 +52,9 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ steps.tag.outputs.value }}
+          # Release uploads pass GH_TOKEN explicitly per step; do not leave
+          # the contents:write token persisted in .git/config during builds.
+          persist-credentials: false
 
       - name: Setup .NET SDK
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
@@ -216,6 +217,7 @@ jobs:
         shell: pwsh
         env:
           REQUIRE_SIGNING: ${{ vars.REQUIRE_SIGNING || 'true' }}
+          SIGNING_CERTIFICATE_PFX: ${{ secrets.SIGNING_CERTIFICATE_PFX }}
         run: |
           $required = $env:REQUIRE_SIGNING -eq 'true'
           $hasCert = -not [string]::IsNullOrWhiteSpace($env:SIGNING_CERTIFICATE_PFX)
@@ -236,6 +238,9 @@ jobs:
       - name: Authenticode Sign Release Binaries
         if: steps.signing.outputs.enabled == 'true'
         shell: pwsh
+        env:
+          SIGNING_CERTIFICATE_PFX: ${{ secrets.SIGNING_CERTIFICATE_PFX }}
+          SIGNING_CERTIFICATE_PASSWORD: ${{ secrets.SIGNING_CERTIFICATE_PASSWORD }}
         run: |
           $pfxPath = Join-Path $env:RUNNER_TEMP "deltempo_signing.pfx"
           [IO.File]::WriteAllBytes($pfxPath, [Convert]::FromBase64String($env:SIGNING_CERTIFICATE_PFX))
@@ -379,6 +384,7 @@ jobs:
         if: steps.signing.outputs.enabled == 'true'
         shell: pwsh
         env:
+          SIGNING_CERTIFICATE_PFX: ${{ secrets.SIGNING_CERTIFICATE_PFX }}
           SIGNING_CERTIFICATE_PASSWORD: ${{ secrets.SIGNING_CERTIFICATE_PASSWORD }}
         run: |
           $pfxPath = $null

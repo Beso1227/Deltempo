@@ -433,8 +433,7 @@ public static class InstalledAppService
             item.SafetyVerdict = cached.SafetyVerdict;
             item.IsAiEnriched = true;
             item.AiProviderUsed = cached.ProviderUsed;
-            item.IsCoreRuntime = cached.SafetyVerdict.Contains("Core", StringComparison.OrdinalIgnoreCase) ||
-                                 cached.SafetyVerdict.Contains("Keep", StringComparison.OrdinalIgnoreCase);
+            item.IsCoreRuntime = cached.IsCoreRuntime;
             return;
         }
 
@@ -920,15 +919,37 @@ public static class InstalledAppService
     {
         var procs = GetRunningProcesses(app);
         int count = 0;
+        int selfPid = Environment.ProcessId;
         foreach (var p in procs)
         {
+            int pid;
+            string? processName;
             try
             {
-                p.Kill(entireProcessTree: true);
-                p.WaitForExit(1500);
+                pid = p.Id;
+                processName = p.ProcessName;
+            }
+            catch
+            {
+                continue;
+            }
+            finally
+            {
+                p.Dispose();
+            }
+
+            if (pid == selfPid) continue;
+            if (string.IsNullOrWhiteSpace(processName)) continue;
+
+            // Pin the name observed at enumeration. SafeTerminateProcess
+            // re-verifies it at kill time (PID-reuse defense) and applies the
+            // protected-process refusal, so a loosely matched system process
+            // is never tree-killed by the uninstall path.
+            var expected = new Dictionary<int, string> { [pid] = processName };
+            if (ProcessOptimizerService.SafeTerminateProcess(new[] { pid }, expected))
+            {
                 count++;
             }
-            catch { }
         }
         return count;
     }
@@ -940,10 +961,15 @@ public static class InstalledAppService
             try
             {
                 string script = $"Remove-AppxPackage -Package '{packageFullName.Replace("'", "''")}' -ErrorAction Stop";
+                // -EncodedCommand (Base64 UTF-16LE) instead of a double-quoted
+                // -Command string: a package name containing quotes or $()
+                // must not be able to break out of the quoting layer. The
+                // single-quote escaping above covers the script layer itself.
+                string encodedScript = Convert.ToBase64String(System.Text.Encoding.Unicode.GetBytes(script));
                 var psi = new ProcessStartInfo
                 {
                     FileName = "powershell.exe",
-                    Arguments = $"-NoProfile -NonInteractive -ExecutionPolicy Bypass -Command \"{script}\"",
+                    Arguments = $"-NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand {encodedScript}",
                     UseShellExecute = false,
                     CreateNoWindow = true,
                     RedirectStandardOutput = true,
@@ -1000,6 +1026,18 @@ public static class InstalledAppService
 
                     if (!acc.ContainsKey(displayName))
                     {
+                        // The stored uninstall command embeds the package name
+                        // inside a double-quoted -Command string that is later
+                        // launched as a command line. Only build it when the
+                        // name uses the safe AppX full-name charset; anything
+                        // else could break out of the quoting when executed.
+                        // The direct UninstallAppxPackageAsync path (encoded
+                        // command, escaped) remains available regardless.
+                        bool pkgNameSafe = pkgName.All(c => char.IsLetterOrDigit(c) || c == '.' || c == '_' || c == '-');
+                        string appxUninstallCommand = pkgNameSafe
+                            ? $"powershell.exe -NoProfile -NonInteractive -Command \"Remove-AppxPackage -Package {pkgName}\""
+                            : string.Empty;
+
                         var appItem = new InstalledAppItem
                         {
                             DisplayName = displayName,
@@ -1009,8 +1047,8 @@ public static class InstalledAppService
                             PackageFullName = pkgName,
                             IsSystemComponent = false,
                             IsWindowsStoreApp = true,
-                            UninstallString = $"powershell.exe -NoProfile -NonInteractive -Command \"Remove-AppxPackage -Package {pkgName}\"",
-                            QuietUninstallString = $"powershell.exe -NoProfile -NonInteractive -Command \"Remove-AppxPackage -Package {pkgName}\"",
+                            UninstallString = appxUninstallCommand,
+                            QuietUninstallString = appxUninstallCommand,
                             Category = "Utilities"
                         };
 
@@ -1063,8 +1101,21 @@ public static class AppIconService
 {
     private static readonly ConcurrentDictionary<string, byte[]?> Cache = new(StringComparer.OrdinalIgnoreCase);
 
+    // The cache is process-lifetime and keyed by registry-supplied strings,
+    // so it needs a hard bound: without one, distinct minted keys (each with
+    // up to MaxDirectImageBytes of icon data) accumulate until OOM.
+    private const int MaxCacheEntries = 2048;
+    private const long MaxCacheBytes = 256L * 1024 * 1024;
+    private static long _cacheBytes;
+
+    private const int MaxDirectImageBytes = 4 * 1024 * 1024;
+    private const uint DriveRemote = 4;
+
     [DllImport("shell32.dll", CharSet = CharSet.Unicode, EntryPoint = "ExtractIconExW")]
     private static extern uint ExtractIconEx(string szFileName, int nIconIndex, IntPtr[]? phiconLarge, IntPtr[]? phiconSmall, uint nIcons);
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern uint GetDriveType(string lpRootPathName);
 
     [DllImport("user32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
@@ -1080,7 +1131,45 @@ public static class AppIconService
 
         byte[]? icon = ExtractIconInternal(displayIcon, installLocation, displayName);
         Cache[rawKey] = icon;
+
+        long iconBytes = icon?.Length ?? 0;
+        long totalBytes = Interlocked.Add(ref _cacheBytes, iconBytes);
+        if (Cache.Count > MaxCacheEntries || totalBytes > MaxCacheBytes)
+        {
+            Cache.Clear();
+            Interlocked.Exchange(ref _cacheBytes, iconBytes);
+            Cache[rawKey] = icon;
+        }
+
         return icon;
+    }
+
+    /// <summary>
+    /// True for UNC, device, and network-drive paths. DisplayIcon and
+    /// InstallLocation come from registry values an unprivileged same-user
+    /// process can write (HKCU); following them in this elevated process
+    /// would attempt SMB authentication to an attacker server and hand
+    /// attacker content to the icon parsers. Local paths only.
+    /// </summary>
+    private static bool IsRemoteOrDevicePath(string? path)
+    {
+        if (string.IsNullOrWhiteSpace(path)) return true;
+
+        string trimmed = path.Trim();
+        if (trimmed.StartsWith(@"\\", StringComparison.Ordinal)) return true;
+
+        string? root = Path.GetPathRoot(trimmed);
+        if (string.IsNullOrEmpty(root)) return false;
+        if (root.StartsWith(@"\\", StringComparison.Ordinal)) return true;
+
+        try
+        {
+            return GetDriveType(root) == DriveRemote;
+        }
+        catch
+        {
+            return false;
+        }
     }
 
     private static byte[]? ExtractIconInternal(string displayIcon, string installLocation, string displayName)
@@ -1091,7 +1180,7 @@ public static class AppIconService
             if (!string.IsNullOrWhiteSpace(displayIcon))
             {
                 var (filePath, index) = ParseIconPath(displayIcon);
-                if (!string.IsNullOrWhiteSpace(filePath) && File.Exists(filePath))
+                if (!string.IsNullOrWhiteSpace(filePath) && !IsRemoteOrDevicePath(filePath) && File.Exists(filePath))
                 {
                     var img = ExtractFromFile(filePath, index);
                     if (img != null) return img;
@@ -1102,7 +1191,7 @@ public static class AppIconService
             if (!string.IsNullOrWhiteSpace(installLocation))
             {
                 string expLocation = Environment.ExpandEnvironmentVariables(installLocation.Trim('\"', '\''));
-                if (Directory.Exists(expLocation))
+                if (!IsRemoteOrDevicePath(expLocation) && Directory.Exists(expLocation))
                 {
                     // Check for standalone .ico or .png files in the root folder
                     try
@@ -1167,6 +1256,7 @@ public static class AppIconService
     private static byte[]? ExtractFromFile(string filePath, int index)
     {
         if (string.IsNullOrWhiteSpace(filePath)) return null;
+        if (IsRemoteOrDevicePath(filePath)) return null;
 
         if (filePath.EndsWith(".png", StringComparison.OrdinalIgnoreCase))
         {
@@ -1251,13 +1341,18 @@ public static class AppIconService
     }
 
     /// <summary>
-    /// Returns a PNG file's bytes verbatim.
+    /// Returns a PNG file's bytes verbatim, capped: the path is
+    /// registry-supplied, so an unbounded read would let a planted huge
+    /// "icon" exhaust the elevated process (and then sit in the cache).
     /// </summary>
     private static byte[]? LoadDirectImage(string filePath)
     {
         try
         {
-            if (!File.Exists(filePath)) return null;
+            if (IsRemoteOrDevicePath(filePath)) return null;
+
+            var info = new FileInfo(filePath);
+            if (!info.Exists || info.Length == 0 || info.Length > MaxDirectImageBytes) return null;
             return File.ReadAllBytes(filePath);
         }
         catch

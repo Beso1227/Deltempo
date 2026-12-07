@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.IO;
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
@@ -130,6 +131,31 @@ public static class AiProviderClient
             new ProductInfoHeaderValue("Deltempo-Guardian", "1.6.0"));
     }
 
+    private const int MaxResponseBytes = 16 * 1024 * 1024;
+
+    /// <summary>
+    /// Reads a provider response body with a hard byte cap, aborting the stream the
+    /// moment the cap is exceeded. Timeouts bound duration, not bytes: a fast or
+    /// misbehaving origin could otherwise force unbounded allocation before parsing.
+    /// </summary>
+    private static async Task<string> ReadBoundedStringAsync(HttpResponseMessage response, CancellationToken ct)
+    {
+        await using Stream stream = await response.Content.ReadAsStreamAsync(ct);
+        using var buffer = new MemoryStream();
+        byte[] chunk = new byte[81920];
+        int read;
+        while ((read = await stream.ReadAsync(chunk, ct)) > 0)
+        {
+            if (buffer.Length + read > MaxResponseBytes)
+            {
+                throw new AiProviderException(AiFailureKind.MalformedResponse,
+                    "The AI provider response exceeded the maximum allowed size.");
+            }
+            buffer.Write(chunk, 0, read);
+        }
+        return Encoding.UTF8.GetString(buffer.ToArray());
+    }
+
     /// <summary>Sends a chat request and returns the model's raw text output.</summary>
     /// <exception cref="AiProviderException">Always, for any provider-level failure.</exception>
     public static async Task<string> CompleteAsync(AiChatRequest request, CancellationToken ct)
@@ -156,7 +182,7 @@ public static class AiProviderClient
                 _ => await SendOpenAiCompatibleAsync(request, linked.Token),
             };
 
-            string body = await response.Content.ReadAsStringAsync(linked.Token);
+            string body = await ReadBoundedStringAsync(response, linked.Token);
 
             // A 400 that names response_format means the model does not implement
             // OpenAI's structured-output flag. The rest of the request is valid, so retry
@@ -165,7 +191,7 @@ public static class AiProviderClient
             {
                 response.Dispose();
                 response = await SendOpenAiCompatibleAsync(request, linked.Token, jsonMode: false);
-                body = await response.Content.ReadAsStringAsync(linked.Token);
+                body = await ReadBoundedStringAsync(response, linked.Token);
             }
 
             if (!response.IsSuccessStatusCode)
@@ -413,7 +439,7 @@ public static class AiProviderClient
             request.Headers.Add("X-Title", "Deltempo");
 
             using var response = await HttpClient.SendAsync(request, linked.Token);
-            string body = await response.Content.ReadAsStringAsync(linked.Token);
+            string body = await ReadBoundedStringAsync(response, linked.Token);
             if (!response.IsSuccessStatusCode)
             {
                 var ex = ClassifyFailure(response.StatusCode, body, "OpenRouter");
@@ -495,7 +521,7 @@ public static class AiProviderClient
                 _ => await GetOpenAiModelsAsync(provider, apiKey, linked.Token),
             };
 
-            string body = await response.Content.ReadAsStringAsync(linked.Token);
+            string body = await ReadBoundedStringAsync(response, linked.Token);
             if (!response.IsSuccessStatusCode)
             {
                 throw ClassifyFailure(response.StatusCode, body, provider);

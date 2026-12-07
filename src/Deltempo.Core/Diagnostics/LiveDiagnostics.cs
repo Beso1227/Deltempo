@@ -6,6 +6,9 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using WinTempCleaner.Services;
 
+using WinTempCleaner.Core.Diagnostics;
+using WinTempCleaner.Core.Safety;
+
 namespace WinTempCleaner.Core.Diagnostics;
 
 /// <summary>
@@ -37,6 +40,18 @@ public static class LiveDiagnostics
         RegexOptions.Compiled);
     private static readonly Regex ApiToken = new(
         @"\bsk-[A-Za-z0-9._\-]{8,}",
+        RegexOptions.Compiled);
+    private static readonly Regex QueryKeyToken = new(
+        @"(?i)([?&]key=)[^&\s""']+",
+        RegexOptions.Compiled);
+    private static readonly Regex GoogleApiKey = new(
+        @"\bAIza[A-Za-z0-9_\-]{10,}",
+        RegexOptions.Compiled);
+    private static readonly Regex OtherUserProfile = new(
+        @"(?i)([A-Z]:\\Users\\)[^\\/\s""]+",
+        RegexOptions.Compiled);
+    private static readonly Regex OtherUserProfileEscaped = new(
+        @"(?i)([A-Z]:\\\\Users\\\\)[^\\/\s""]+",
         RegexOptions.Compiled);
 
     /// <summary>
@@ -114,6 +129,11 @@ public static class LiveDiagnostics
 
         lock (Gate)
         {
+            // Never append or rotate through a planted junction/symlink component:
+            // the elevated process would otherwise write (and move/delete) attacker-
+            // chosen targets with its token.
+            if (PathSecurity.HasReparsePointComponent(path)) return;
+
             RotateIfNeeded(path);
             EnsureWriter(path);
             _writer!.WriteLine(Redact(line));
@@ -176,6 +196,8 @@ public static class LiveDiagnostics
         string result = SecretAssignment.Replace(text, "$1=<REDACTED>");
         result = BearerToken.Replace(result, "Bearer <REDACTED>");
         result = ApiToken.Replace(result, "<REDACTED>");
+        result = QueryKeyToken.Replace(result, "$1<REDACTED>");
+        result = GoogleApiKey.Replace(result, "<REDACTED>");
 
         // JSON escapes backslashes, so mask both the raw and the escaped home path.
         string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
@@ -184,6 +206,11 @@ public static class LiveDiagnostics
             result = result.Replace(home.Replace("\\", "\\\\"), "%USERPROFILE%", StringComparison.OrdinalIgnoreCase);
             result = result.Replace(home, "%USERPROFILE%", StringComparison.OrdinalIgnoreCase);
         }
+
+        // Any remaining C:\Users\<name> segment belongs to another profile (or a
+        // relocated home): a username is identifying even when it is not ours.
+        result = OtherUserProfile.Replace(result, "${1}[USER]");
+        result = OtherUserProfileEscaped.Replace(result, "${1}[USER]");
 
         return result;
     }

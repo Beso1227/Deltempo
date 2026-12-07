@@ -446,6 +446,7 @@ public static class ForceDeleteEngine
     private static bool IsDescendantApproved(
         string candidatePath,
         string approvedRoot,
+        ForceDeleteOptions options,
         ForceDeleteResult result,
         Action<string, LogLevel>? log)
     {
@@ -475,6 +476,17 @@ public static class ForceDeleteEngine
             return false;
         }
 
+        if (decision.Tier == ForceDeleteTier.OverrideRequired && !options.ExplicitOverrideConfirmed)
+        {
+            // OverrideRequired at the root demands explicit confirmation; descendants
+            // must not inherit blanket approval from an Allowed root. This mirrors
+            // the root check in ExecuteSingleTarget.
+            result.ShieldedCount++;
+            result.Attempts.Add(new ForceDeleteAttempt(normalized, ForceDeleteStage.Shielded, false, 0, "Explicit override confirmation required."));
+            log?.Invoke($"[Shield] Descendant requires explicit override confirmation: {normalized}", LogLevel.Warning);
+            return false;
+        }
+
         return true;
     }
 
@@ -489,7 +501,7 @@ public static class ForceDeleteEngine
         // can legitimately contain a subpath the gate blocks (a linked system hive, a
         // restore-point store, a Windows directory), and ForceDeleteGate.Evaluate was
         // previously called ONCE on the root - so everything below it was deleted on trust.
-        if (!IsDescendantApproved(dirPath, approvedRoot, result, log))
+        if (!IsDescendantApproved(dirPath, approvedRoot, options, result, log))
         {
             return;
         }
@@ -531,7 +543,7 @@ public static class ForceDeleteEngine
                 }
                 else
                 {
-                    if (IsDescendantApproved(fi.FullName, approvedRoot, result, log))
+                    if (IsDescendantApproved(fi.FullName, approvedRoot, options, result, log))
                     {
                         DeleteFileWithEscalation(fi.FullName, options, result, log);
                     }

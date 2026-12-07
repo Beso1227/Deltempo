@@ -22,9 +22,7 @@ public class CleanupExecutorEdgeTests
         bool ok = CleanupExecutor.RevalidateBeforeDeletion(filePath!, @"C:\Somewhere", out string reason);
 
         Assert.False(ok);
-        // The convenience overloads refuse a null/whitespace path immediately and do
-        // not surface a reason; only the fail-closed boolean is asserted here.
-        Assert.True(string.IsNullOrEmpty(reason), $"unexpected reason: '{reason}'");
+        Assert.Equal("Path is null or whitespace.", reason);
     }
 
     [Theory]
@@ -37,7 +35,7 @@ public class CleanupExecutorEdgeTests
         bool ok = CleanupExecutor.RevalidateBeforeDeletion(filePath!, roots, out string reason);
 
         Assert.False(ok);
-        Assert.True(string.IsNullOrEmpty(reason), $"unexpected reason: '{reason}'");
+        Assert.Equal("Path is null or whitespace.", reason);
     }
 
     [Fact]

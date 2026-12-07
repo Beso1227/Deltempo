@@ -3,6 +3,7 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Windows;
+using WinTempCleaner.Core.Safety;
 using WinTempCleaner.Core.Update;
 using WinTempCleaner.Services;
 
@@ -112,8 +113,11 @@ public partial class App : System.Windows.Application
             try
             {
                 var logFile = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Deltempo", "crash.log");
-                Directory.CreateDirectory(Path.GetDirectoryName(logFile)!);
-                File.AppendAllText(logFile, $"[{DateTime.Now}] Crash: {args.Exception}\n");
+                if (!PathSecurity.HasReparsePointComponent(logFile))
+                {
+                    Directory.CreateDirectory(Path.GetDirectoryName(logFile)!);
+                    File.AppendAllText(logFile, $"[{DateTime.Now}] Crash: {args.Exception}\n");
+                }
             }
             catch (Exception ex)
             {
@@ -232,7 +236,14 @@ public partial class App : System.Windows.Application
             string line = $"[{DateTime.UtcNow:O}] {msg}";
             Console.WriteLine(line);
             Trace.WriteLine(line);
-            try { File.AppendAllText(logFile, line + Environment.NewLine); } catch { }
+            try
+            {
+                if (!PathSecurity.HasReparsePointComponent(logFile))
+                {
+                    File.AppendAllText(logFile, line + Environment.NewLine);
+                }
+            }
+            catch { }
         }
 
         Log("Deltempo Embedded Updater starting...");
@@ -367,13 +378,21 @@ public partial class App : System.Windows.Application
 
             string healthSignalPath = Path.Combine(updatesDir, "health.signal");
 
+            // Echo the per-transaction nonce from the journal so the updater
+            // can distinguish this signal from a planted health.signal file.
+            string? healthNonce = null;
+            try { healthNonce = TransactionJournal.Load(txId)?.HealthNonce; } catch { }
+            string signalText = !string.IsNullOrWhiteSpace(healthNonce)
+                ? $"OK:{healthNonce}:{DateTime.UtcNow:O}"
+                : $"OK:{DateTime.UtcNow:O}";
+
             // Wait for essential initialization (MainWindow loaded, tray icon ready)
             Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ApplicationIdle, new Action(() =>
             {
                 try
                 {
                     // Write health signal file
-                    File.WriteAllText(healthSignalPath, $"OK:{DateTime.UtcNow:O}");
+                    File.WriteAllText(healthSignalPath, signalText);
 
                     // Signal the EventWaitHandle
                     string eventName = $"Local\\Deltempo_Health_{txId}";

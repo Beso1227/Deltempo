@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using WinTempCleaner.Core.Diagnostics;
+using WinTempCleaner.Core.Safety;
 using WinTempCleaner.Models;
 
 namespace WinTempCleaner.Services;
@@ -38,6 +39,41 @@ public static class ProcessSmartCleanService
     internal static Func<IReadOnlyList<int>, (bool Ok, long FreedBytes)>? TrimOverride { get; set; }
     internal static Func<IReadOnlyList<int>, IReadOnlyDictionary<int, string>, bool>? TerminateOverride { get; set; }
 
+    // Install roots only an administrator can write to. A stoppable helper
+    // name is necessary but not sufficient: a same-named impostor planted in
+    // a user-writable folder (Temp, Downloads, per-user AppData) must never
+    // be tree-killed by Smart Clean.
+    private static readonly string[] TrustedUpdaterRoots =
+    [
+        PathSecurity.NormalizeCanonicalPath(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles)),
+        PathSecurity.NormalizeCanonicalPath(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86)),
+        PathSecurity.NormalizeCanonicalPath(Environment.GetFolderPath(Environment.SpecialFolder.Windows))
+    ];
+
+    /// <summary>
+    /// True when <paramref name="exePath"/> lives under a protected install
+    /// root (Program Files, Program Files (x86), or Windows). Anything else —
+    /// including an unreadable path — is not a Smart Clean stop candidate.
+    /// Internal for tests.
+    /// </summary>
+    internal static bool IsTrustedUpdaterPath(string? exePath)
+    {
+        if (string.IsNullOrWhiteSpace(exePath)) return false;
+
+        string canonical = PathSecurity.NormalizeCanonicalPath(exePath);
+        if (string.IsNullOrEmpty(canonical)) return false;
+
+        foreach (string root in TrustedUpdaterRoots)
+        {
+            if (!string.IsNullOrEmpty(root) && PathSecurity.IsSubpathOfCanonical(canonical, root))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     private static string Normalize(string name) =>
         name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? name[..^4] : name;
 
@@ -65,19 +101,24 @@ public static class ProcessSmartCleanService
 
             try
             {
+                // PID-reuse defence: pin each PID to the name we inspected, for
+                // both the trim and any stop below.
+                var expected = pids.ToDictionary(pid => pid, _ => app.ProcessName);
+
                 var (ok, bytes) = TrimOverride != null
                     ? TrimOverride(pids)
-                    : ProcessOptimizerService.TrimProcessMemoryEx(pids);
+                    : ProcessOptimizerService.TrimProcessMemoryEx(pids, expected);
                 if (ok)
                 {
                     trimmed++;
                     freed += Math.Max(0, bytes);
                 }
 
-                if (!IsSmartStopCandidate(app.ProcessName)) continue;
+                // Name allowlist AND protected install location: a same-named
+                // impostor in a user-writable folder is trimmed like any app
+                // but never stopped.
+                if (!IsSmartStopCandidate(app.ProcessName) || !IsTrustedUpdaterPath(app.ExePath)) continue;
 
-                // PID-reuse defence: pin each PID to the name we inspected.
-                var expected = pids.ToDictionary(pid => pid, _ => app.ProcessName);
                 bool stoppedOk = TerminateOverride != null
                     ? TerminateOverride(pids, expected)
                     : ProcessOptimizerService.SafeTerminateProcess(pids, expected);

@@ -42,7 +42,15 @@ public static class CleanupPlanner
             string canonicalDir = PathSecurity.NormalizeCanonicalPath(dir);
             if (string.IsNullOrEmpty(canonicalDir)) continue;
 
-            if (PathSecurity.IsReparsePointOrLink(canonicalDir)) continue;
+            // A reparse check on the whole path only sees the leaf: a real
+            // subfolder reached through an intermediate junction carries no
+            // ReparsePoint bit. Check every component so aliased roots are
+            // skipped instead of enumerated through the link.
+            if (PathSecurity.IsReparsePointOrLink(canonicalDir) ||
+                PathSecurity.HasReparsePointComponent(canonicalDir))
+            {
+                continue;
+            }
 
             canonicalDirectories.Add(canonicalDir);
         }

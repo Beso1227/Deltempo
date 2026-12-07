@@ -42,7 +42,14 @@ public static class GameBoostService
         "EpicGamesLauncher"
     ];
 
-    private static readonly Dictionary<int, ProcessPriorityClass> SavedPriorities = new();
+    // Identity captured at throttle time, so restore only applies to the same
+    // process instance. A bare PID is reusable: without name/start-time/session
+    // binding, restore would reprioritize whatever unrelated process later
+    // inherits a throttled process's PID.
+    private readonly record struct SavedPriority(
+        ProcessPriorityClass Priority, string ProcessName, DateTime StartTimeUtc, int SessionId);
+
+    private static readonly Dictionary<int, SavedPriority> SavedPriorities = new();
     private static readonly object SyncLock = new();
 
     public static bool IsBoostActive { get; private set; }
@@ -218,7 +225,16 @@ public static class GameBoostService
                         {
                             if (!SavedPriorities.ContainsKey(proc.Id))
                             {
-                                SavedPriorities[proc.Id] = proc.PriorityClass;
+                                DateTime startTimeUtc = DateTime.MinValue;
+                                try { startTimeUtc = proc.StartTime.ToUniversalTime(); }
+                                catch { /* start time unavailable (exited/privileged): name+session still bind */ }
+
+                                int sessionId = -1;
+                                try { sessionId = proc.SessionId; }
+                                catch { /* session unavailable: name+start-time still bind */ }
+
+                                SavedPriorities[proc.Id] = new SavedPriority(
+                                    proc.PriorityClass, proc.ProcessName, startTimeUtc, sessionId);
                             }
                             proc.PriorityClass = ProcessPriorityClass.Idle;
                             count++;
@@ -247,7 +263,31 @@ public static class GameBoostService
                 try
                 {
                     var proc = Process.GetProcessById(kvp.Key);
-                    proc.PriorityClass = kvp.Value;
+
+                    // Re-verify identity before touching priority: if the PID was
+                    // reused after the throttled process exited, this is a different
+                    // process and must be left alone.
+                    SavedPriority saved = kvp.Value;
+                    if (!string.Equals(proc.ProcessName, saved.ProcessName, StringComparison.OrdinalIgnoreCase))
+                    {
+                        continue;
+                    }
+                    if (saved.SessionId >= 0)
+                    {
+                        int currentSession;
+                        try { currentSession = proc.SessionId; }
+                        catch { continue; }
+                        if (currentSession != saved.SessionId) continue;
+                    }
+                    if (saved.StartTimeUtc != DateTime.MinValue)
+                    {
+                        DateTime currentStartUtc;
+                        try { currentStartUtc = proc.StartTime.ToUniversalTime(); }
+                        catch { continue; }
+                        if (currentStartUtc != saved.StartTimeUtc) continue;
+                    }
+
+                    proc.PriorityClass = saved.Priority;
                 }
                 catch
                 {

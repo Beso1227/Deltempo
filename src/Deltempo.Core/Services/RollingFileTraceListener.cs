@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.IO;
 using System.Text;
+using WinTempCleaner.Core.Diagnostics;
 
 namespace WinTempCleaner.Services;
 
@@ -25,6 +26,10 @@ internal sealed class RollingFileTraceListener : TextWriterTraceListener
     {
         try
         {
+            // Refuse to create/append through a planted junction or symlink anywhere
+            // along the path: this listener runs in the elevated GUI process.
+            if (WinTempCleaner.Core.Safety.PathSecurity.HasReparsePointComponent(path)) return null;
+
             string? dir = Path.GetDirectoryName(path);
             if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
 
@@ -66,17 +71,24 @@ internal sealed class RollingFileTraceListener : TextWriterTraceListener
 
     public override void Write(string? message)
     {
+        // The rolling trace log must honor the same controls as the NDJSON stream:
+        // when diagnostics are disabled it records nothing, and what it does record
+        // passes through the central redactor.
+        if (!LiveDiagnostics.IsEnabled) return;
+
         lock (_gate)
         {
-            base.Write($"{DateTime.UtcNow:O} {message}");
+            base.Write($"{DateTime.UtcNow:O} {LiveDiagnostics.Redact(message ?? string.Empty)}");
         }
     }
 
     public override void WriteLine(string? message)
     {
+        if (!LiveDiagnostics.IsEnabled) return;
+
         lock (_gate)
         {
-            base.WriteLine($"{DateTime.UtcNow:O} {message}");
+            base.WriteLine($"{DateTime.UtcNow:O} {LiveDiagnostics.Redact(message ?? string.Empty)}");
         }
     }
 

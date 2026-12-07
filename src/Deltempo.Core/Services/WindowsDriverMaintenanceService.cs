@@ -194,12 +194,19 @@ public static class WindowsDriverMaintenanceService
     /// <summary>
     /// Queries active devices to retrieve all published INF names currently bound to hardware.
     /// Used as a hard guardrail to never target an active device driver for deletion.
+    /// Returns null when the enumeration itself failed (pnputil missing, process
+    /// never started, timeout with partial output, or an exception): a failed
+    /// enumeration must never masquerade as an authoritative empty set.
     /// </summary>
-    public static HashSet<string> GetActiveDeviceDriverInfs()
+    public static HashSet<string>? GetActiveDeviceDriverInfs()
     {
         var activeInfs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         string pnpUtil = GetPnpUtilPath();
-        if (!File.Exists(pnpUtil)) return activeInfs;
+        if (!File.Exists(pnpUtil))
+        {
+            Trace.WriteLine("[Deltempo] GetActiveDeviceDriverInfs: pnputil not found; bindings unknown.");
+            return null;
+        }
 
         try
         {
@@ -214,9 +221,14 @@ public static class WindowsDriverMaintenanceService
             };
 
             using var proc = Process.Start(psi);
-            if (proc == null) return activeInfs;
+            if (proc == null) return null;
 
-            string output = SystemProcessRunner.DrainOutput(proc, TimeSpan.FromSeconds(30));
+            string output = SystemProcessRunner.DrainOutputTracked(proc, TimeSpan.FromSeconds(30), out bool timedOut);
+            if (timedOut)
+            {
+                Trace.WriteLine("[Deltempo] GetActiveDeviceDriverInfs: pnputil timed out; bindings unknown.");
+                return null;
+            }
 
             using var reader = new StringReader(output);
             string? line;
@@ -236,6 +248,7 @@ public static class WindowsDriverMaintenanceService
         catch (Exception ex)
         {
             Trace.WriteLine($"[Deltempo] GetActiveDeviceDriverInfs error: {ex.Message}");
+            return null;
         }
 
         return activeInfs;
@@ -244,14 +257,20 @@ public static class WindowsDriverMaintenanceService
     /// <summary>
     /// Published packages that still have an oem*.inf copy in %WinDir%\INF, i.e. Windows
     /// considers them installed even when no device is bound to them right now.
+    /// Returns null when the INF directory cannot be enumerated; a failed
+    /// enumeration must never masquerade as "nothing is installed".
     /// </summary>
-    public static HashSet<string> GetInstalledOemInfNames()
+    public static HashSet<string>? GetInstalledOemInfNames()
     {
         var installed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         try
         {
             string infDir = GetInfDirectoryPath();
-            if (!Directory.Exists(infDir)) return installed;
+            if (!Directory.Exists(infDir))
+            {
+                Trace.WriteLine("[Deltempo] GetInstalledOemInfNames: INF directory missing; installed set unknown.");
+                return null;
+            }
 
             foreach (string file in Directory.EnumerateFiles(infDir, "oem*.inf", SearchOption.TopDirectoryOnly))
             {
@@ -261,6 +280,7 @@ public static class WindowsDriverMaintenanceService
         catch (Exception ex)
         {
             Trace.WriteLine($"[Deltempo] GetInstalledOemInfNames error: {ex.Message}");
+            return null;
         }
 
         return installed;
@@ -274,15 +294,18 @@ public static class WindowsDriverMaintenanceService
     /// for connected hardware is never acceptable. Only then is superseded-ness and
     /// installation state consulted. A package whose device is merely unplugged stays
     /// <see cref="DriverPackageState.Installed"/> and is retained.
+    ///
+    /// A null <paramref name="activeInfs"/> means the binding enumeration failed:
+    /// nothing can be proven unbound, so every package is kept as Installed.
+    /// A null <paramref name="installedInfs"/> means the installed set is unknown:
+    /// no package may be classified Staged (never installed) on that evidence.
     /// </remarks>
     public static List<SupersededDriverPackage> ClassifyDriverPackages(
         IEnumerable<SupersededDriverPackage> packages,
-        ISet<string> activeInfs,
-        ISet<string> installedInfs)
+        ISet<string>? activeInfs,
+        ISet<string>? installedInfs)
     {
         ArgumentNullException.ThrowIfNull(packages);
-        ArgumentNullException.ThrowIfNull(activeInfs);
-        ArgumentNullException.ThrowIfNull(installedInfs);
 
         var list = packages.ToList();
         var groups = list
@@ -293,6 +316,14 @@ public static class WindowsDriverMaintenanceService
         foreach (var package in list)
         {
             if (string.IsNullOrWhiteSpace(package.PublishedName))
+            {
+                package.State = DriverPackageState.Installed;
+                continue;
+            }
+
+            // Bindings unknown (enumeration failed): nothing is provably
+            // unbound, so keep everything. Fail closed.
+            if (activeInfs == null)
             {
                 package.State = DriverPackageState.Installed;
                 continue;
@@ -312,9 +343,11 @@ public static class WindowsDriverMaintenanceService
                 continue;
             }
 
-            package.State = installedInfs.Contains(package.PublishedName)
-                ? DriverPackageState.Installed
-                : DriverPackageState.Staged;
+            // Installed set unknown (enumeration failed): a package cannot be
+            // proven never-installed, so Staged is unavailable. Fail closed.
+            package.State = installedInfs != null && !installedInfs.Contains(package.PublishedName)
+                ? DriverPackageState.Staged
+                : DriverPackageState.Installed;
         }
 
         return list;
@@ -367,7 +400,15 @@ public static class WindowsDriverMaintenanceService
             using var proc = Process.Start(psi);
             if (proc == null) return result;
 
-            string output = SystemProcessRunner.DrainOutput(proc, TimeSpan.FromSeconds(45));
+            string output = SystemProcessRunner.DrainOutputTracked(proc, TimeSpan.FromSeconds(45), out bool enumTimedOut);
+            if (enumTimedOut)
+            {
+                // Partial inventory after a timeout is not authoritative: a
+                // package missing from it simply vanishes from the scan, and
+                // a partial list could misclassify the rest. Fail closed.
+                Trace.WriteLine("[Deltempo] ScanSupersededDriverPackagesAsync: pnputil enum-drivers timed out; returning empty scan.");
+                return result;
+            }
 
             if (ct.IsCancellationRequested) return result;
 
@@ -472,16 +513,33 @@ public static class WindowsDriverMaintenanceService
 
                 // Re-read bindings immediately before deletion: a device could have been
                 // connected between the scan and now, which would make a candidate live.
+                // If either re-read fails, the guard state is unknown and no
+                // deletion may proceed on it. Fail closed.
                 var activeDeviceInfs = GetActiveDeviceDriverInfs();
+                var installedDeviceInfs = GetInstalledOemInfNames();
+                bool bindingsVerified = activeDeviceInfs != null && installedDeviceInfs != null;
+                if (!bindingsVerified)
+                {
+                    logAction?.Invoke("Preserved all driver packages: binding/installation re-check failed, refusing to delete on unverified state.", LogLevel.Warning);
+                }
 
                 foreach (var pkg in scan.SupersededPackages)
                 {
+                    if (!bindingsVerified) break;
                     if (ct.IsCancellationRequested) break;
                     if (string.IsNullOrWhiteSpace(pkg.PublishedName)) continue;
 
-                    if (activeDeviceInfs.Contains(pkg.PublishedName))
+                    if (activeDeviceInfs!.Contains(pkg.PublishedName))
                     {
                         logAction?.Invoke($"Preserved active hardware driver {pkg.PublishedName} ({pkg.OriginalName}): bound to current device", LogLevel.Info);
+                        continue;
+                    }
+
+                    // A package classified Staged at scan time may have been
+                    // installed since; re-check before deleting it.
+                    if (pkg.State == DriverPackageState.Staged && installedDeviceInfs!.Contains(pkg.PublishedName))
+                    {
+                        logAction?.Invoke($"Preserved driver package {pkg.PublishedName} ({pkg.OriginalName}): installed since the scan", LogLevel.Info);
                         continue;
                     }
 
@@ -593,6 +651,60 @@ public static class WindowsDriverMaintenanceService
         return string.Empty;
     }
 
+    /// <summary>
+    /// Iterative deep scan for any reparse point beneath <paramref name="root"/>
+    /// (the root itself excluded). Never descends into a link, so junction
+    /// cycles cannot hang it.
+    /// </summary>
+    private static bool ContainsReparsePoint(string root)
+    {
+        var pending = new Stack<string>();
+        pending.Push(root);
+
+        var opts = new EnumerationOptions
+        {
+            IgnoreInaccessible = true,
+            RecurseSubdirectories = false,
+            AttributesToSkip = 0
+        };
+
+        while (pending.Count > 0)
+        {
+            var current = pending.Pop();
+
+            IEnumerable<FileSystemInfo> entries;
+            try
+            {
+                entries = new DirectoryInfo(current).EnumerateFileSystemInfos("*", opts);
+            }
+            catch
+            {
+                continue;
+            }
+
+            foreach (var entry in entries)
+            {
+                try
+                {
+                    if ((entry.Attributes & FileAttributes.ReparsePoint) != 0)
+                    {
+                        return true;
+                    }
+                    if (entry is DirectoryInfo)
+                    {
+                        pending.Push(entry.FullName);
+                    }
+                }
+                catch
+                {
+                    // Best effort per entry; a vanished entry is not a link.
+                }
+            }
+        }
+
+        return false;
+    }
+
     private static long PurgeDriverStagingDirectories(Action<string, LogLevel>? logAction, CancellationToken ct)
     {
         long freedBytes = 0;
@@ -653,6 +765,15 @@ public static class WindowsDriverMaintenanceService
                     if (PathSecurity.IsReparsePointOrLink(subDir.FullName))
                     {
                         logAction?.Invoke($"Safety shield kept '{subDir.FullName}': junction or symbolic link.", LogLevel.Warning);
+                        continue;
+                    }
+
+                    // A junction nested deeper in the subtree would make the
+                    // recursive delete remove the target tree's contents, so
+                    // scan the whole subtree before Delete(true).
+                    if (ContainsReparsePoint(subDir.FullName))
+                    {
+                        logAction?.Invoke($"Safety shield kept '{subDir.FullName}': contains a junction or symbolic link.", LogLevel.Warning);
                         continue;
                     }
 
@@ -754,14 +875,14 @@ public static class WindowsDriverMaintenanceService
         SupersededDriverPackage package,
         string repoDir,
         RepositoryIndex index,
-        ISet<string> installedInfs,
+        ISet<string>? installedInfs,
         ISet<string> assignedFolders,
         CancellationToken ct)
     {
         if (!Directory.Exists(repoDir)) return null;
 
         // 1. Installed package: hash the oemNN.inf copy Windows keeps for uninstall/repair.
-        if (installedInfs.Contains(package.PublishedName))
+        if (installedInfs != null && installedInfs.Contains(package.PublishedName))
         {
             string oemInf = Path.Combine(GetInfDirectoryPath(), package.PublishedName);
             string? hash = TryHashFile(oemInf);

@@ -194,6 +194,17 @@ public static class SettingsService
                 string rawKey = loaded.AiApiKey;
                 bool legacyPlaintextKey = !string.IsNullOrEmpty(rawKey) &&
                                           !SettingsSecretProtector.IsProtected(rawKey);
+                if (!legacyPlaintextKey && loaded.AiApiKeys != null)
+                {
+                    foreach (string value in loaded.AiApiKeys.Values)
+                    {
+                        if (!string.IsNullOrEmpty(value) && !SettingsSecretProtector.IsProtected(value))
+                        {
+                            legacyPlaintextKey = true;
+                            break;
+                        }
+                    }
+                }
                 loaded.AiApiKey = SettingsSecretProtector.Unprotect(rawKey);
                 loaded.AiApiKeys = UnprotectAiKeys(loaded.AiApiKeys);
                 MigrateLegacyAiKey(loaded);

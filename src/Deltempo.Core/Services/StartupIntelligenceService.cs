@@ -113,7 +113,11 @@ public static class StartupIntelligenceService
 
     public static string GetCacheKey(string name, string exePath)
     {
-        return $"{name?.Trim()}::{Path.GetFileName(exePath)?.Trim()}".ToLowerInvariant();
+        // Identity is the entry name PLUS the full executable path: two entries that
+        // share a name and executable filename in different directories (or different
+        // command locations) are different startup items and must not inherit each
+        // other's verdict.
+        return $"{name?.Trim()}::{exePath?.Trim()}".ToLowerInvariant();
     }
 
     public static StartupAiReport? GetCachedReport(StartupItem item)
@@ -292,53 +296,85 @@ Boot Impact: {item.ImpactText}";
     }
 
 
-    private static StartupAiReport ParseStructuredAiResponse(string rawJson, string provider)
+    internal static StartupAiReport ParseStructuredAiResponse(string rawJson, string provider)
     {
+        if (string.IsNullOrWhiteSpace(rawJson))
+        {
+            throw new AiProviderException(AiFailureKind.MalformedResponse,
+                "The AI provider returned an empty response.");
+        }
+
+        JsonDocument document;
         try
         {
-            using var doc = JsonDocument.Parse(rawJson);
-            var root = doc.RootElement;
+            document = JsonDocument.Parse(rawJson);
+        }
+        catch (JsonException ex)
+        {
+            throw new AiProviderException(AiFailureKind.MalformedResponse,
+                "The AI provider returned malformed JSON.", ex);
+        }
 
-            string whatIsIt = root.TryGetProperty("what_is_it", out var w) ? w.GetString() ?? "" : "";
-            string verdictStr = root.TryGetProperty("disable_verdict", out var v) ? v.GetString() ?? "SafeToDisable" : "SafeToDisable";
-            string impact = root.TryGetProperty("impact_if_disabled", out var imp) ? imp.GetString() ?? "" : "";
-            string rec = root.TryGetProperty("recommendation", out var r) ? r.GetString() ?? "" : "";
+        using (document)
+        {
+            var root = document.RootElement;
+            if (root.ValueKind != JsonValueKind.Object)
+            {
+                throw new AiProviderException(AiFailureKind.MalformedResponse,
+                    "The AI provider returned JSON that is not an object.");
+            }
 
-            var verdict = StartupDisableVerdict.SafeToDisable;
-            if (verdictStr.Contains("DoNotDisable", StringComparison.OrdinalIgnoreCase) ||
-                verdictStr.Contains("Critical", StringComparison.OrdinalIgnoreCase) ||
-                verdictStr.Contains("Essential", StringComparison.OrdinalIgnoreCase))
+            string whatIsIt = ReadStringProperty(root, "what_is_it");
+            string verdictRaw = ReadStringProperty(root, "disable_verdict").Trim();
+            string impact = ReadStringProperty(root, "impact_if_disabled");
+            string rec = ReadStringProperty(root, "recommendation");
+
+            if (string.IsNullOrWhiteSpace(whatIsIt))
+            {
+                throw new AiProviderException(AiFailureKind.MalformedResponse,
+                    "The AI response did not identify the startup item (missing 'what_is_it').");
+            }
+
+            StartupDisableVerdict verdict;
+            if (string.Equals(verdictRaw, "SafeToDisable", StringComparison.OrdinalIgnoreCase))
+            {
+                verdict = StartupDisableVerdict.SafeToDisable;
+            }
+            else if (string.Equals(verdictRaw, "Caution", StringComparison.OrdinalIgnoreCase) ||
+                     string.Equals(verdictRaw, "Warning", StringComparison.OrdinalIgnoreCase))
+            {
+                verdict = StartupDisableVerdict.Caution;
+            }
+            else if (string.Equals(verdictRaw, "DoNotDisable", StringComparison.OrdinalIgnoreCase) ||
+                     string.Equals(verdictRaw, "Critical", StringComparison.OrdinalIgnoreCase) ||
+                     string.Equals(verdictRaw, "Essential", StringComparison.OrdinalIgnoreCase))
             {
                 verdict = StartupDisableVerdict.DoNotDisable;
             }
-            else if (verdictStr.Contains("Caution", StringComparison.OrdinalIgnoreCase) ||
-                     verdictStr.Contains("Warning", StringComparison.OrdinalIgnoreCase))
+            else
             {
-                verdict = StartupDisableVerdict.Caution;
+                throw new AiProviderException(AiFailureKind.MalformedResponse,
+                    "The AI provider returned a missing or unrecognised disable verdict.");
             }
 
             var report = new StartupAiReport
             {
-                WhatIsIt = whatIsIt,
+                WhatIsIt = whatIsIt.Trim(),
                 Verdict = verdict,
-                ImpactIfDisabled = impact,
-                Recommendation = rec,
+                ImpactIfDisabled = impact.Trim(),
+                Recommendation = rec.Trim(),
                 ProviderUsed = provider
             };
             report.ApplyBadgeColors();
             return report;
         }
-        catch
-        {
-            return new StartupAiReport
-            {
-                WhatIsIt = "Windows startup entry.",
-                Verdict = StartupDisableVerdict.SafeToDisable,
-                ImpactIfDisabled = "Nothing will go wrong. The application won't launch at boot, but will function normally when opened.",
-                Recommendation = "Safe to disable.",
-                ProviderUsed = $"{provider} (Parsed Fallback)"
-            };
-        }
+    }
+
+    private static string ReadStringProperty(JsonElement root, string propertyName)
+    {
+        return root.TryGetProperty(propertyName, out var value) && value.ValueKind == JsonValueKind.String
+            ? value.GetString() ?? string.Empty
+            : string.Empty;
     }
 
     #endregion
@@ -350,15 +386,32 @@ Boot Impact: {item.ImpactText}";
         try
         {
             if (!File.Exists(CacheFile)) return;
+            if (new FileInfo(CacheFile).Length > 32 * 1024 * 1024) return;
 
             string json = File.ReadAllText(CacheFile, Encoding.UTF8);
+
+            // Current format: dictionary keyed by the full prefixed cache key, so the
+            // provider/model provenance survives a restart. Fall back to the legacy
+            // bare-list format (values only), re-keying with the current settings so
+            // old entries at least land under a computable prefixed key.
+            var byKey = JsonSerializer.Deserialize<Dictionary<string, StartupAiReport>>(json);
+            if (byKey != null)
+            {
+                foreach (var (k, v) in byKey)
+                {
+                    v.ApplyBadgeColors();
+                    MemoryCache[k] = v;
+                }
+                return;
+            }
+
             var list = JsonSerializer.Deserialize<List<StartupAiReport>>(json);
             if (list == null) return;
 
             foreach (var r in list)
             {
                 r.ApplyBadgeColors();
-                string key = GetCacheKey(r.ItemName, r.ExePath);
+                string key = GetCacheKey(r.ItemName, r.ExePath, SettingsService.Current);
                 MemoryCache[key] = r;
             }
         }
@@ -381,8 +434,8 @@ Boot Impact: {item.ImpactText}";
                     Directory.CreateDirectory(dir);
                 }
 
-                var list = new List<StartupAiReport>(MemoryCache.Values);
-                string json = JsonSerializer.Serialize(list, new JsonSerializerOptions { WriteIndented = true });
+                var byKey = new Dictionary<string, StartupAiReport>(MemoryCache);
+                string json = JsonSerializer.Serialize(byKey, new JsonSerializerOptions { WriteIndented = true });
                 File.WriteAllText(CacheFile, json, Encoding.UTF8);
             }
             finally

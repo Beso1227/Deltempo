@@ -674,28 +674,29 @@ public class UpdateTransactionCoordinatorTests
     public async Task ExecuteAsync_BackupFails_DueToMissingTarget()
     {
         string txId = Guid.NewGuid().ToString("N");
-        string updatesDir = Path.Combine(Path.GetTempPath(), "DeltempoTests", txId);
-        Directory.CreateDirectory(updatesDir);
+        string rootDir = Path.Combine(Path.GetTempPath(), "DeltempoTests", Guid.NewGuid().ToString("N"));
+        string txDir = Path.Combine(rootDir, txId);
+        Directory.CreateDirectory(txDir);
 
         try
         {
-            string stagedPath = Path.Combine(updatesDir, "staged.exe");
+            string stagedPath = Path.Combine(txDir, "staged.exe");
             File.WriteAllBytes(stagedPath, CreateFakePeExecutable());
 
             // Target doesn't exist — backup will have nothing to copy
-            string targetPath = Path.Combine(updatesDir, "nonexistent_target.exe");
+            string targetPath = Path.Combine(rootDir, "nonexistent_target.exe");
 
             var journal = new TransactionJournal
             {
                 TransactionId = txId,
-                StorageRoot = updatesDir,
+                StorageRoot = rootDir,
                 Channel = "test",
                 Version = "1.0.0",
                 TargetPath = targetPath,
-                BackupPath = Path.Combine(updatesDir, "backup.exe"),
+                BackupPath = Path.Combine(txDir, "backup.exe"),
                 StagedPath = stagedPath,
                 CallerPid = 0, // No caller to wait for
-                ExpectedSha256 = "",
+                ExpectedSha256 = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(stagedPath))).ToLowerInvariant(),
                 ExpectedSizeBytes = new FileInfo(stagedPath).Length
             };
             journal.TransitionTo(TransactionState.Downloaded);
@@ -730,7 +731,7 @@ public class UpdateTransactionCoordinatorTests
         }
         finally
         {
-            try { Directory.Delete(updatesDir, true); } catch { }
+            try { Directory.Delete(rootDir, true); } catch { }
         }
     }
 
@@ -738,13 +739,14 @@ public class UpdateTransactionCoordinatorTests
     public async Task ExecuteAsync_RenamesTargetToLocalOldAndStagesCopy()
     {
         string txId = Guid.NewGuid().ToString("N");
-        string updatesDir = Path.Combine(Path.GetTempPath(), "DeltempoTests", txId);
-        Directory.CreateDirectory(updatesDir);
+        string rootDir = Path.Combine(Path.GetTempPath(), "DeltempoTests", Guid.NewGuid().ToString("N"));
+        string txDir = Path.Combine(rootDir, txId);
+        Directory.CreateDirectory(txDir);
 
         try
         {
-            string targetPath = Path.Combine(updatesDir, "target.exe");
-            string stagedPath = Path.Combine(updatesDir, "staged.exe");
+            string targetPath = Path.Combine(rootDir, "target.exe");
+            string stagedPath = Path.Combine(txDir, "staged.exe");
 
             File.WriteAllText(targetPath, "OLD_BINARY_CONTENT");
             byte[] stagedContent = CreateFakePeExecutable();
@@ -753,14 +755,14 @@ public class UpdateTransactionCoordinatorTests
             var journal = new TransactionJournal
             {
                 TransactionId = txId,
-                StorageRoot = updatesDir,
+                StorageRoot = rootDir,
                 Channel = "test",
                 Version = "1.0.0",
                 TargetPath = targetPath,
-                BackupPath = Path.Combine(updatesDir, "backup.exe"),
+                BackupPath = Path.Combine(txDir, "backup.exe"),
                 StagedPath = stagedPath,
                 CallerPid = 0,
-                ExpectedSha256 = "",
+                ExpectedSha256 = Convert.ToHexString(SHA256.HashData(stagedContent)).ToLowerInvariant(),
                 ExpectedSizeBytes = new FileInfo(stagedPath).Length
             };
             journal.TransitionTo(TransactionState.Downloaded);
@@ -806,7 +808,7 @@ public class UpdateTransactionCoordinatorTests
         }
         finally
         {
-            try { Directory.Delete(updatesDir, true); } catch { }
+            try { Directory.Delete(rootDir, true); } catch { }
         }
     }
 

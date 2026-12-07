@@ -103,10 +103,15 @@ public static class SystemRestorePointService
             try
             {
                 string script = $"Checkpoint-Computer -Description '{description.Replace("'", "''")}' -RestorePointType APPLICATION_UNINSTALL -ErrorAction Stop";
+                // -EncodedCommand (Base64 UTF-16LE) instead of a double-quoted
+                // -Command string: a description containing quotes or $()
+                // must not be able to break out of the quoting layer. The
+                // single-quote escaping above covers the script layer itself.
+                string encodedScript = Convert.ToBase64String(System.Text.Encoding.Unicode.GetBytes(script));
                 var psi = new ProcessStartInfo
                 {
                     FileName = "powershell.exe",
-                    Arguments = $"-NoProfile -NonInteractive -ExecutionPolicy Bypass -Command \"{script}\"",
+                    Arguments = $"-NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand {encodedScript}",
                     UseShellExecute = false,
                     CreateNoWindow = true,
                     RedirectStandardOutput = true,

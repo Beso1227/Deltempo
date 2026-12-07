@@ -1,5 +1,6 @@
 using System.Collections.Frozen;
 using System.IO;
+using System.Linq;
 
 namespace WinTempCleaner.Core.Safety;
 
@@ -855,11 +856,18 @@ public static class ProtectionPolicy
             IEnumerable<string> children;
             try
             {
-                children = Directory.EnumerateDirectories(current);
+                // Materialize inside the try: EnumerateDirectories is lazy, so an
+                // access-denied failure would otherwise surface during the foreach
+                // below, outside this catch, and escape the fail-closed handling.
+                children = Directory.EnumerateDirectories(current).ToList();
             }
             catch
             {
-                continue; // unreadable directory: cannot prove it is safe, but cannot prove otherwise either
+                // Fail closed, exactly like the scan-cap branch below: a subtree we
+                // could not enumerate may hide durable state, and an incomplete scan
+                // must never authorize a recursive delete over it.
+                matchedSubtree = current;
+                return true;
             }
 
             foreach (string child in children)
@@ -891,7 +899,10 @@ public static class ProtectionPolicy
                 }
                 catch
                 {
-                    continue;
+                    // Same fail-closed rule as the enumeration catch above: a child we
+                    // could not evaluate may hide durable state beneath it.
+                    matchedSubtree = child;
+                    return true;
                 }
             }
         }

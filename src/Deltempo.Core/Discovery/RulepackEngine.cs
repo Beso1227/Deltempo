@@ -98,6 +98,12 @@ public static class RulepackEngine
 
             var currentCandidates = new List<string> { root.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar };
 
+            // Hard cap on intermediate candidates: a multi-segment wildcard template
+            // multiplies directory matches per segment, and the downstream 512-root
+            // consumption cap only applies much later. 4096 is far above any legit
+            // cache tree shape and bounds enumeration + memory during load.
+            const int MaxWildcardCandidates = 4096;
+
             foreach (var segment in segments)
             {
                 var nextCandidates = new List<string>();
@@ -123,9 +129,13 @@ public static class RulepackEngine
                             nextCandidates.Add(combined);
                         }
                     }
+
+                    if (nextCandidates.Count > MaxWildcardCandidates) break;
                 }
 
-                currentCandidates = nextCandidates;
+                currentCandidates = nextCandidates.Count > MaxWildcardCandidates
+                    ? nextCandidates.GetRange(0, MaxWildcardCandidates)
+                    : nextCandidates;
                 if (currentCandidates.Count == 0) break;
             }
 
@@ -274,10 +284,16 @@ public static class RulepackEngine
         try
         {
             var options = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
+            int filesSeen = 0;
             foreach (var file in Directory.EnumerateFiles(rulesDirectory, "*.json"))
             {
+                // Bound total work: a rules directory is a handful of small files in
+                // practice. Cap both the file count and each file's size so a planted
+                // pile of oversized JSON cannot force unbounded allocation at load.
+                if (++filesSeen > 512) break;
                 try
                 {
+                    if (new FileInfo(file).Length > 4 * 1024 * 1024) continue;
                     string json = File.ReadAllText(file);
                     var def = JsonSerializer.Deserialize<RulepackDefinition>(json, options);
                     if (def != null && !string.IsNullOrWhiteSpace(def.Id))

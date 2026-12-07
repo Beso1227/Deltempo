@@ -7,9 +7,11 @@ using System.Security;
 using System.Security.AccessControl;
 using System.Security.Cryptography;
 using System.Security.Principal;
+using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Windows;
+using WinTempCleaner.Core.Safety;
 using WinTempCleaner.Core.Update;
 using WinTempCleaner.Models;
 
@@ -57,6 +59,32 @@ public static class UpdateService
         ApiHttpClient.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/vnd.github.v3+json"));
 
         DownloadHttpClient.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("Deltempo-Downloader", "1.0"));
+    }
+
+    private const int MaxMetadataResponseBytes = 16 * 1024 * 1024;
+
+    /// <summary>
+    /// Reads a metadata/manifest response body with a hard byte cap. Release JSON,
+    /// checksums and the signed manifest are all small; anything past the cap is a
+    /// substitution or malfunction, and must fail before allocation-before-validation
+    /// can exhaust the (elevated) process. Mirrors UpdateDownloader's bounded reads.
+    /// </summary>
+    private static async Task<string> ReadBoundedStringAsync(HttpResponseMessage response, CancellationToken ct)
+    {
+        await using Stream stream = await response.Content.ReadAsStreamAsync(ct);
+        using var buffer = new MemoryStream();
+        byte[] chunk = new byte[81920];
+        int read;
+        while ((read = await stream.ReadAsync(chunk, ct)) > 0)
+        {
+            if (buffer.Length + read > MaxMetadataResponseBytes)
+            {
+                throw new InvalidOperationException(
+                    "The update server response exceeded the maximum allowed size.");
+            }
+            buffer.Write(chunk, 0, read);
+        }
+        return Encoding.UTF8.GetString(buffer.ToArray());
     }
 
     public static Version CurrentVersion =>
@@ -182,7 +210,7 @@ public static class UpdateService
                     return new ReleaseInfo { CheckSucceeded = false, StatusMessage = "Could not reach GitHub Releases server." };
                 }
 
-                string json = await response.Content.ReadAsStringAsync(ct);
+                string json = await ReadBoundedStringAsync(response, ct);
                 using var doc = JsonDocument.Parse(json);
                 if (doc.RootElement.ValueKind != JsonValueKind.Array || doc.RootElement.GetArrayLength() == 0)
                 {
@@ -243,7 +271,7 @@ public static class UpdateService
                                 using var cResp = await ApiHttpClient.GetAsync(chkUrl, ct);
                                 if (cResp.IsSuccessStatusCode)
                                 {
-                                    string cText = await cResp.Content.ReadAsStringAsync(ct);
+                                    string cText = await ReadBoundedStringAsync(cResp, ct);
                                     parsedSha = ParseSha256FromChecksums(cText, "Deltempo.exe");
                                     if (string.IsNullOrEmpty(parsedSha))
                                         parsedSha = ParseSha256FromChecksums(cText, "WinTempCleaner.exe");
@@ -293,7 +321,7 @@ public static class UpdateService
                     return new ReleaseInfo { CheckSucceeded = false, StatusMessage = "Could not reach GitHub Releases server." };
                 }
 
-                string json = await response.Content.ReadAsStringAsync(ct);
+                string json = await ReadBoundedStringAsync(response, ct);
                 using var doc = JsonDocument.Parse(json);
                 var root = doc.RootElement;
 
@@ -341,7 +369,7 @@ public static class UpdateService
                         using var cResp = await ApiHttpClient.GetAsync(checksumUrl, ct);
                         if (cResp.IsSuccessStatusCode)
                         {
-                            string cText = await cResp.Content.ReadAsStringAsync(ct);
+                            string cText = await ReadBoundedStringAsync(cResp, ct);
                             parsedSha = ParseSha256FromChecksums(cText, "Deltempo.exe");
                             if (string.IsNullOrEmpty(parsedSha))
                                 parsedSha = ParseSha256FromChecksums(cText, "WinTempCleaner.exe");
@@ -409,7 +437,7 @@ public static class UpdateService
             using var response = await ApiHttpClient.GetAsync(url, ct);
             if (!response.IsSuccessStatusCode) return null;
 
-            string json = await response.Content.ReadAsStringAsync(ct);
+            string json = await ReadBoundedStringAsync(response, ct);
             using var doc = JsonDocument.Parse(json);
             var root = doc.RootElement;
 
@@ -449,7 +477,7 @@ public static class UpdateService
             using (var cResp = await ApiHttpClient.GetAsync(manifestUrl, ct))
             {
                 if (!cResp.IsSuccessStatusCode) return null;
-                manifest = await cResp.Content.ReadAsStringAsync(ct);
+                manifest = await ReadBoundedStringAsync(cResp, ct);
             }
 
             string sha = ParseSha256FromChecksums(manifest, CliProvisioningService.CliFileName);
@@ -497,6 +525,7 @@ public static class UpdateService
         string? manifestUrl = null,
         string? manifestKeyId = null,
         string? releaseChecksumUrl = null,
+        string? expectedVersionTag = null,
         CancellationToken ct = default)
     {
         // 0. Mutual Exclusion: Acquire cross-process update lock
@@ -520,6 +549,20 @@ public static class UpdateService
         // Authenticode + HTTPS + size checks remain its defense layers.
         EnsurePublishedChecksumAvailable(releaseChecksumUrl, expectedSha256, manifestUrl);
 
+        // 1.2 Fallback-branch anti-downgrade. The manifest branch performs its own
+        // version check against the signed manifest below; when no manifest is
+        // present the caller's known release tag is the only version evidence, and
+        // it must still refuse anything not newer than the running version.
+        if (string.IsNullOrWhiteSpace(manifestUrl) && !string.IsNullOrWhiteSpace(expectedVersionTag))
+        {
+            Version releaseVersion = NormalizeVersion(ParseReleaseVersion(expectedVersionTag));
+            if (releaseVersion <= NormalizeVersion(CurrentVersion))
+            {
+                throw new SecurityException(
+                    $"Refusing update: version '{expectedVersionTag}' is not newer than the running version {CurrentVersion}.");
+            }
+        }
+
         // 2. If a manifest is provided, authenticate it before trusting any hash or URL.
         string? manifestExpectedSha256 = expectedSha256;
         long? manifestExpectedSize = null;
@@ -540,7 +583,7 @@ public static class UpdateService
                 {
                     throw new SecurityException($"Failed to fetch update manifest: HTTP {(int)manifestResp.StatusCode}.");
                 }
-                manifestJson = await manifestResp.Content.ReadAsStringAsync(ct);
+                manifestJson = await ReadBoundedStringAsync(manifestResp, ct);
             }
 
             // Fail closed if no trusted key is configured.
@@ -614,6 +657,7 @@ public static class UpdateService
             BackupPath = Path.Combine(updatesDir, "Deltempo.previous.exe"),
             ExpectedSha256 = manifestExpectedSha256 ?? expectedSha256 ?? "",
             ExpectedSizeBytes = manifestExpectedSize ?? 0,
+            HealthNonce = Guid.NewGuid().ToString("N"),
             CallerPid = Environment.ProcessId
         };
         journal.Save();
@@ -766,26 +810,52 @@ public static class UpdateService
     }
 
     /// <summary>
-    /// Publisher trust policy. Only Deltempo's known publisher subject strings are trusted.
-    /// This is checked after Authenticode chain validation succeeds.
+    /// Publisher trust policy. Only Deltempo's known signer CN values are trusted,
+    /// compared as the exact CN component of the subject DN — never as a substring,
+    /// so an unrelated subject that merely mentions a trusted name cannot pass.
+    /// Checked after Authenticode verification has bound the signature to the file bytes.
     /// </summary>
     private static bool IsTrustedPublisher(string publisherSubject)
     {
         if (string.IsNullOrWhiteSpace(publisherSubject))
             return false;
 
-        // Trusted publisher subjects for Deltempo releases. These are the certificate
-        // subject names observed on signed Deltempo release binaries.
-        string[] trustedSubjects =
-        [
-            "CN=Deltempo",
-            "CN=Beso1227",
-            "CN=Deltempo Project",
-        ];
+        string[] trustedCommonNames = ["Deltempo", "Beso1227", "Deltempo Project"];
 
-        return trustedSubjects.Any(t =>
-            publisherSubject.Equals(t, StringComparison.OrdinalIgnoreCase) ||
-            publisherSubject.Contains(t, StringComparison.OrdinalIgnoreCase));
+        foreach (string component in publisherSubject.Split(','))
+        {
+            string trimmed = component.Trim();
+            if (trimmed.StartsWith("CN=", StringComparison.OrdinalIgnoreCase))
+            {
+                string cn = trimmed[3..].Trim();
+                return trustedCommonNames.Any(t => string.Equals(cn, t, StringComparison.OrdinalIgnoreCase));
+            }
+        }
+
+        return false;
+    }
+
+    private static bool TreeContainsReparsePoint(string root)
+    {
+        try
+        {
+            var options = new EnumerationOptions
+            {
+                RecurseSubdirectories = true,
+                IgnoreInaccessible = true,
+                AttributesToSkip = 0
+            };
+            foreach (FileSystemInfo entry in new DirectoryInfo(root).EnumerateFileSystemInfos("*", options))
+            {
+                if (PathSecurity.IsReparsePointOrLink(entry)) return true;
+            }
+            return false;
+        }
+        catch
+        {
+            // Cannot prove the tree is link-free: refuse the recursive delete.
+            return true;
+        }
     }
 
     public static void CleanupPendingUpdateArtifacts()
@@ -808,8 +878,21 @@ public static class UpdateService
                     {
                         try
                         {
-                            File.Move(backupPath, currentExePath, overwrite: true);
-                            System.Diagnostics.Trace.WriteLine("[Deltempo] Recovered main binary from .old backup on startup.");
+                            // The .old file sits beside the exe, outside the restricted
+                            // staging store. Never install it unverified: it must be a
+                            // structurally valid PE (sibling rollback paths check MZ),
+                            // and neither path may traverse a planted reparse point.
+                            if (!PathSecurity.HasReparsePointComponent(backupPath) &&
+                                !PathSecurity.HasReparsePointComponent(currentExePath) &&
+                                PatchIntegrityVerifier.VerifyPeHeader(backupPath, out _))
+                            {
+                                File.Move(backupPath, currentExePath, overwrite: true);
+                                System.Diagnostics.Trace.WriteLine("[Deltempo] Recovered main binary from .old backup on startup.");
+                            }
+                            else
+                            {
+                                System.Diagnostics.Trace.WriteLine("[Deltempo] Refused unverified or reparse-point .old backup restore on startup.");
+                            }
                         }
                         catch { }
                     }
@@ -838,6 +921,8 @@ public static class UpdateService
                                 var journal = TransactionJournal.Load(Path.GetFileName(d));
                                 if (journal != null && journal.State is TransactionState.Committed or TransactionState.RolledBack or TransactionState.Failed)
                                 {
+                                    if (TreeContainsReparsePoint(d)) continue;
+
                                     for (int retry = 0; retry < 3; retry++)
                                     {
                                         try
@@ -859,7 +944,7 @@ public static class UpdateService
                             }
 
                             var di = new DirectoryInfo(d);
-                            if (di.LastWriteTimeUtc < threshold)
+                            if (di.LastWriteTimeUtc < threshold && !TreeContainsReparsePoint(d))
                             {
                                 Directory.Delete(d, true);
                             }

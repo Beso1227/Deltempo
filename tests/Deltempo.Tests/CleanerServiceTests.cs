@@ -248,9 +248,14 @@ Signer Name:        Microsoft Windows Hardware Compatibility Publisher
     public void WindowsDriverMaintenanceService_GetActiveDeviceDriverInfs_ExecutesSafely()
     {
         var activeInfs = WindowsDriverMaintenanceService.GetActiveDeviceDriverInfs();
-        Assert.NotNull(activeInfs);
-        // All collected INFs should start with "oem"
-        Assert.All(activeInfs, inf => Assert.StartsWith("oem", inf, StringComparison.OrdinalIgnoreCase));
+        // Null is the fail-closed signal for a failed enumeration (classification
+        // then keeps every package); only a successfully collected set is
+        // asserted here.
+        if (activeInfs != null)
+        {
+            // All collected INFs should start with "oem"
+            Assert.All(activeInfs, inf => Assert.StartsWith("oem", inf, StringComparison.OrdinalIgnoreCase));
+        }
     }
 
     [Theory]

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Text;
@@ -39,7 +40,7 @@ public class AppAiReport
     public bool IsAiGenerated => !string.Equals(ProviderUsed, "Built-in Catalog", StringComparison.OrdinalIgnoreCase) &&
                                  !string.Equals(ProviderUsed, "Heuristic Classifier", StringComparison.OrdinalIgnoreCase) &&
                                  !string.Equals(ProviderUsed, "Offline Catalog", StringComparison.OrdinalIgnoreCase) &&
-                                 !string.Equals(ProviderUsed, "Local Intelligence (Fallback)", StringComparison.OrdinalIgnoreCase);
+                                 !(ProviderUsed ?? string.Empty).Contains("(Fallback", StringComparison.Ordinal);
 
     public void ApplyBadgeColors()
     {
@@ -62,11 +63,19 @@ public class AppAiReport
             BadgeBackground = "#0C2329";
             BadgeBorder = "#06B6D4";
         }
-        else
+        else if (verdict.Contains("safe to remove"))
         {
             BadgeColor = "#10B981";       // Emerald Green
             BadgeBackground = "#0D2818";
             BadgeBorder = "#10B981";
+        }
+        else
+        {
+            // Unknown or missing verdicts must not render as safe. Fail closed to amber;
+            // only an explicit allowlisted "Safe to Remove" earns the green badge.
+            BadgeColor = "#F59E0B";       // Warning Amber
+            BadgeBackground = "#2A1E0D";
+            BadgeBorder = "#F59E0B";
         }
     }
 }
@@ -117,11 +126,27 @@ public static class AppIntelligenceService
         return $"{provider}|{model}|{GetCacheKey(publisher, displayName)}";
     }
 
+    /// <summary>
+    /// Full install identity: publisher + display name + version + install location.
+    /// A verdict cached for one build must not be inherited by a different build of
+    /// the same publisher/name after an upgrade or reinstall.
+    /// </summary>
+    public static string GetCacheKey(InstalledAppItem app, AppSettings settings)
+    {
+        ArgumentNullException.ThrowIfNull(app);
+        ArgumentNullException.ThrowIfNull(settings);
+
+        string provider = string.IsNullOrWhiteSpace(settings.AiProvider) ? "BuiltIn" : settings.AiProvider;
+        string model = AiModelCatalog.ResolveModelId(settings.AiProvider, settings.AiModelName);
+        string identity = $"{app.Publisher?.Trim()}::{app.DisplayName?.Trim()}::{app.DisplayVersion?.Trim()}::{app.InstallLocation?.Trim()}".ToLowerInvariant();
+        return $"{provider}|{model}|{identity}";
+    }
+
     public static AppAiReport? GetCachedReport(InstalledAppItem app)
     {
         ArgumentNullException.ThrowIfNull(app);
 
-        string key = GetCacheKey(app.Publisher, app.DisplayName, SettingsService.Current);
+        string key = GetCacheKey(app, SettingsService.Current);
         return MemoryCache.TryGetValue(key, out var report) ? report : null;
     }
 
@@ -130,7 +155,7 @@ public static class AppIntelligenceService
         ArgumentNullException.ThrowIfNull(app);
 
         var settings = SettingsService.Current;
-        string cacheKey = GetCacheKey(app.Publisher, app.DisplayName, settings);
+        string cacheKey = GetCacheKey(app, settings);
 
         AppAiReport report;
         bool fromCache = false;
@@ -306,30 +331,63 @@ public static class AppIntelligenceService
         return sb.ToString();
     }
 
-    private static AppAiReport ParseAiStructuredJson(string rawJson, InstalledAppItem app)
+    private static readonly string[] AllowedVerdicts =
     {
+        "Safe to Remove",
+        "Core Runtime / Driver - Keep",
+        "Caution - Shared Tool",
+        "Potential Bloatware"
+    };
+
+    internal static AppAiReport ParseAiStructuredJson(string rawJson, InstalledAppItem app)
+    {
+        if (string.IsNullOrWhiteSpace(rawJson))
+        {
+            throw new AiProviderException(AiFailureKind.MalformedResponse,
+                "The AI provider returned an empty response.");
+        }
+
+        int start = rawJson.IndexOf('{');
+        int end = rawJson.LastIndexOf('}');
+        string json = (start >= 0 && end > start) ? rawJson.Substring(start, end - start + 1) : rawJson;
+
+        JsonDocument document;
         try
         {
-            int start = rawJson.IndexOf('{');
-            int end = rawJson.LastIndexOf('}');
-            if (start >= 0 && end > start)
+            document = JsonDocument.Parse(json);
+        }
+        catch (JsonException ex)
+        {
+            throw new AiProviderException(AiFailureKind.MalformedResponse,
+                "The AI provider returned malformed JSON.", ex);
+        }
+
+        using (document)
+        {
+            var root = document.RootElement;
+            if (root.ValueKind != JsonValueKind.Object)
             {
-                rawJson = rawJson.Substring(start, end - start + 1);
+                throw new AiProviderException(AiFailureKind.MalformedResponse,
+                    "The AI provider returned JSON that is not an object.");
             }
 
-            using var doc = JsonDocument.Parse(rawJson);
-            var root = doc.RootElement;
-
-            string whatIsIt = root.TryGetProperty("whatIsIt", out var w) ? w.GetString() ?? "" : "";
-            string category = root.TryGetProperty("category", out var c) ? c.GetString() ?? "General" : "General";
-            string verdict = root.TryGetProperty("safetyVerdict", out var v) ? v.GetString() ?? "Safe to Remove" : "Safe to Remove";
-            string impact = root.TryGetProperty("removalImpact", out var i) ? i.GetString() ?? "" : "";
+            string whatIsIt = ReadStringProperty(root, "whatIsIt");
+            string category = ReadStringProperty(root, "category");
+            string verdictRaw = ReadStringProperty(root, "safetyVerdict");
+            string impact = ReadStringProperty(root, "removalImpact");
 
             if (string.IsNullOrWhiteSpace(whatIsIt))
             {
-                var fallback = GenerateLocalIntelligenceReport(app);
-                whatIsIt = fallback.WhatIsIt;
-                category = fallback.Category;
+                throw new AiProviderException(AiFailureKind.MalformedResponse,
+                    "The AI response did not identify the app (missing 'whatIsIt').");
+            }
+
+            string? verdict = AllowedVerdicts.FirstOrDefault(
+                allowed => string.Equals(allowed, verdictRaw.Trim(), StringComparison.OrdinalIgnoreCase));
+            if (verdict is null)
+            {
+                throw new AiProviderException(AiFailureKind.MalformedResponse,
+                    "The AI provider returned a missing or unrecognised safety verdict.");
             }
 
             return new AppAiReport
@@ -337,16 +395,19 @@ public static class AppIntelligenceService
                 AppName = app.DisplayName,
                 Publisher = app.Publisher,
                 DisplayVersion = app.DisplayVersion,
-                WhatIsIt = whatIsIt,
-                Category = category,
+                WhatIsIt = whatIsIt.Trim(),
+                Category = string.IsNullOrWhiteSpace(category) ? "General" : category.Trim(),
                 SafetyVerdict = verdict,
-                RemovalImpact = impact
+                RemovalImpact = impact.Trim()
             };
         }
-        catch
-        {
-            return GenerateLocalIntelligenceReport(app);
-        }
+    }
+
+    private static string ReadStringProperty(JsonElement root, string propertyName)
+    {
+        return root.TryGetProperty(propertyName, out var value) && value.ValueKind == JsonValueKind.String
+            ? value.GetString() ?? string.Empty
+            : string.Empty;
     }
 
     #endregion
@@ -358,6 +419,7 @@ public static class AppIntelligenceService
         try
         {
             if (!File.Exists(CacheFile)) return;
+            if (new FileInfo(CacheFile).Length > 32 * 1024 * 1024) return;
 
             string json = File.ReadAllText(CacheFile);
             var loaded = JsonSerializer.Deserialize<Dictionary<string, AppAiReport>>(json);

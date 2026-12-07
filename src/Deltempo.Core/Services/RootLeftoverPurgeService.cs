@@ -77,6 +77,18 @@ public static class RootLeftoverPurgeService
                         continue;
                     }
 
+                    // Sink-time block recheck: a caller's preflight (when one ran
+                    // at all) may be stale by purge time, and the modal/CLI purge
+                    // paths never run it. Re-derive the block decision here so
+                    // every caller enforces the same invariant at delete time.
+                    string? blockReason = GetBlockReason(item, app);
+                    if (blockReason != null)
+                    {
+                        result.ErrorsCount++;
+                        result.ErrorMessages.Add($"Safety shield blocked '{item.PathOrKey}': {blockReason}");
+                        continue;
+                    }
+
                     switch (item.Type)
                     {
                         case LeftoverType.File:
@@ -207,12 +219,39 @@ public static class RootLeftoverPurgeService
 
         if (item.Type is LeftoverType.File or LeftoverType.Shortcut)
         {
-            if (ProtectionPolicy.IsProtected(item.PathOrKey, out string policyReason))
-                return policyReason;
-            if (!InstalledAppService.IsSafeToDeleteResidual(item.PathOrKey))
-                return "Windows marks this item as protected application state.";
+            string? fileBlock = GetFileShieldBlockReason(item.PathOrKey);
+            if (fileBlock != null)
+                return fileBlock;
         }
 
+        if (item.Type is LeftoverType.Service or LeftoverType.ScheduledTask)
+        {
+            // These names are interpolated into quoted sc.exe/schtasks arguments
+            // at purge time; an embedded quote would break out of the argument.
+            if (item.PathOrKey.Contains('"'))
+                return "The service or task name contains a quote character and cannot be passed safely.";
+        }
+
+        if (item.Type is LeftoverType.RegistryKey or LeftoverType.RegistryValue)
+        {
+            var (_, subKey) = ParseRegistryHive(item.PathOrKey);
+            if (string.IsNullOrWhiteSpace(subKey))
+                return "The registry path has no subkey and does not identify a deletable key.";
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Sink-time shield check for a single file path, shared by preflight
+    /// (<see cref="GetBlockReason"/>) and the purge sinks themselves.
+    /// </summary>
+    private static string? GetFileShieldBlockReason(string path)
+    {
+        if (ProtectionPolicy.IsProtected(path, out string policyReason))
+            return policyReason;
+        if (!InstalledAppService.IsSafeToDeleteResidual(path))
+            return "Windows marks this item as protected application state.";
         return null;
     }
 
@@ -236,6 +275,28 @@ public static class RootLeftoverPurgeService
         // Files / LocalAppData\Programs it is ordinary vendor cleanup.
         return !parentIsInstallOrAncestor ||
                InstallLocationOwnership.IsUnderStandardInstallRoot(parentPath);
+    }
+
+    /// <summary>
+    /// Terminates locker processes pinned to the names Restart Manager
+    /// observed, skipping protected system names. Routing through
+    /// SafeTerminateProcess adds the PID-reuse check (and its own protected
+    /// refusal): a PID recycled since the Restart Manager query is refused
+    /// instead of tree-killed by mistake. Returns true when at least one
+    /// locker was terminated.
+    /// </summary>
+    internal static bool TerminateLockersPinned(IEnumerable<LockingProcessInfo> lockers)
+    {
+        var pids = new List<int>();
+        var expectedNames = new Dictionary<int, string>();
+        foreach (var locker in lockers)
+        {
+            if (ProtectedSystemProcessNames.Contains(locker.ProcessName)) continue;
+            pids.Add(locker.ProcessId);
+            expectedNames[locker.ProcessId] = locker.ProcessName;
+        }
+
+        return pids.Count > 0 && ProcessOptimizerService.SafeTerminateProcess(pids, expectedNames);
     }
 
     private static void PurgeFile(LeftoverItem item, PurgeResult res)
@@ -266,26 +327,17 @@ public static class RootLeftoverPurgeService
             try
             {
                 var lockers = RestartManagerService.GetLockingProcesses(item.PathOrKey);
-                foreach (var locker in lockers)
-                {
-                    if (!ProtectedSystemProcessNames.Contains(locker.ProcessName))
-                    {
-                        try
-                        {
-                            using var proc = Process.GetProcessById(locker.ProcessId);
-                            proc.Kill(entireProcessTree: true);
-                            proc.WaitForExit(1000);
-                        }
-                        catch (Exception killEx)
-                        {
-                            // Non-fatal: the process may have already exited (harmless race).
-                            System.Diagnostics.Trace.WriteLine($"[RootPurge] Could not kill locker {locker.ProcessName} (PID {locker.ProcessId}): {killEx.GetType().Name}");
-                        }
-                    }
-                }
+                TerminateLockersPinned(lockers);
 
                 if (lockers.Count > 0)
                 {
+                    // Re-verify the shield immediately before the retry delete:
+                    // locker termination took time, and the file may have been
+                    // replaced meanwhile.
+                    string? retryBlock = GetFileShieldBlockReason(item.PathOrKey);
+                    if (retryBlock != null)
+                        throw new InvalidOperationException($"Safety shield blocked retry delete of '{item.PathOrKey}': {retryBlock}");
+
                     File.SetAttributes(item.PathOrKey, FileAttributes.Normal);
                     File.Delete(item.PathOrKey);
                     if (File.Exists(item.PathOrKey))
@@ -304,7 +356,10 @@ public static class RootLeftoverPurgeService
 
             if (!resolved)
             {
-                bool scheduled = RestartManagerService.ScheduleRebootDeletion(item.PathOrKey);
+                // Never schedule a shielded file for reboot deletion either.
+                string? shieldReason = GetFileShieldBlockReason(item.PathOrKey);
+                bool scheduled = shieldReason == null &&
+                                 RestartManagerService.ScheduleRebootDeletion(item.PathOrKey);
                 if (scheduled)
                 {
                     res.RebootScheduledCount++;
@@ -313,7 +368,9 @@ public static class RootLeftoverPurgeService
                 else
                 {
                     res.ErrorsCount++;
-                    res.ErrorMessages.Add($"File delete failed: {item.PathOrKey} ({ex.Message})");
+                    res.ErrorMessages.Add(shieldReason != null
+                        ? $"Safety shield blocked '{item.PathOrKey}': {shieldReason}"
+                        : $"File delete failed: {item.PathOrKey} ({ex.Message})");
                 }
             }
         }
@@ -479,29 +536,13 @@ public static class RootLeftoverPurgeService
             bool unlockedAny = false;
             try
             {
+                var allLockers = new List<LockingProcessInfo>();
                 var di = new DirectoryInfo(item.PathOrKey);
                 foreach (var f in di.EnumerateFiles("*", SearchOption.AllDirectories))
                 {
-                    var lockers = RestartManagerService.GetLockingProcesses(f.FullName);
-                    foreach (var locker in lockers)
-                    {
-                        if (!ProtectedSystemProcessNames.Contains(locker.ProcessName))
-                        {
-                            try
-                            {
-                                using var proc = Process.GetProcessById(locker.ProcessId);
-                                proc.Kill(entireProcessTree: true);
-                                proc.WaitForExit(1000);
-                                unlockedAny = true;
-                            }
-                            catch (Exception ex)
-                            {
-                                // Non-fatal: the process may have already exited (harmless race).
-                                System.Diagnostics.Trace.WriteLine($"[RootPurge] Could not kill locker {locker.ProcessName} (PID {locker.ProcessId}): {ex.GetType().Name}");
-                            }
-                        }
-                    }
+                    allLockers.AddRange(RestartManagerService.GetLockingProcesses(f.FullName));
                 }
+                unlockedAny = TerminateLockersPinned(allLockers);
             }
             catch (Exception ex)
             {
@@ -513,6 +554,20 @@ public static class RootLeftoverPurgeService
             {
                 try
                 {
+                    // Re-verify guards before the retry delete: locker
+                    // termination took time, and protected data or a junction
+                    // may have appeared in the tree meanwhile. The first pass
+                    // checked these; the retry must check again.
+                    string retryProtected = string.Empty;
+                    if (!InstalledAppService.IsSafeToDeleteResidual(item.PathOrKey) ||
+                        ProtectionPolicy.TryGetProtectedDescendant(item.PathOrKey, out retryProtected) ||
+                        FindNestedReparsePoints(item.PathOrKey).Count > 0)
+                    {
+                        throw new InvalidOperationException(
+                            $"Retry blocked for '{item.PathOrKey}': shield recheck failed" +
+                            (string.IsNullOrEmpty(retryProtected) ? "." : $" (protected data: '{retryProtected}')."));
+                    }
+
                     long size = RootLeftoverScannerService.CalculateDirectorySizeSafe(item.PathOrKey);
                     Directory.Delete(item.PathOrKey, recursive: true);
                     if (Directory.Exists(item.PathOrKey))
@@ -527,6 +582,22 @@ public static class RootLeftoverPurgeService
                     // Non-fatal: the reboot-scheduling fallback below still applies.
                     System.Diagnostics.Trace.WriteLine($"[RootPurge] Retry delete failed for '{item.PathOrKey}': {ex.Message}");
                 }
+            }
+
+            // The reboot fallback enumerates with AllDirectories, which would
+            // follow any junction now present in the tree: re-verify before
+            // scheduling anything for boot-time deletion.
+            string fallbackProtected = string.Empty;
+            if (!InstalledAppService.IsSafeToDeleteResidual(item.PathOrKey) ||
+                ProtectionPolicy.TryGetProtectedDescendant(item.PathOrKey, out fallbackProtected) ||
+                FindNestedReparsePoints(item.PathOrKey).Count > 0)
+            {
+                res.ErrorsCount++;
+                res.ErrorMessages.Add(
+                    $"Safety shield blocked reboot scheduling for '{item.PathOrKey}': the tree changed " +
+                    "since the first check (protected data or a junction/symlink is now present)." +
+                    (string.IsNullOrEmpty(fallbackProtected) ? string.Empty : $" Protected data: '{fallbackProtected}'."));
+                return;
             }
 
             // Fallback: schedule remaining files and directory for reboot deletion via MoveFileEx
@@ -570,7 +641,7 @@ public static class RootLeftoverPurgeService
         try
         {
             (RegistryKey rootKey, string subKey) = ParseRegistryHive(item.PathOrKey);
-            if (rootKey == null) return;
+            if (rootKey == null || string.IsNullOrWhiteSpace(subKey)) return;
 
             using (rootKey)
             using (var key = rootKey.OpenSubKey(subKey, writable: true))
@@ -594,7 +665,7 @@ public static class RootLeftoverPurgeService
         try
         {
             (RegistryKey rootKey, string subKey) = ParseRegistryHive(item.PathOrKey);
-            if (rootKey == null) return;
+            if (rootKey == null || string.IsNullOrWhiteSpace(subKey)) return;
 
             using (rootKey)
             {
@@ -630,6 +701,15 @@ public static class RootLeftoverPurgeService
         try
         {
             string svcName = item.PathOrKey;
+            // The name is interpolated into quoted sc.exe arguments below; an
+            // embedded quote would break out of the argument.
+            if (svcName.Contains('"'))
+            {
+                res.ErrorsCount++;
+                res.ErrorMessages.Add($"Safety shield blocked service purge: name contains a quote character: {svcName}");
+                return;
+            }
+
             // Stop service first
             RunProcessHidden("sc.exe", $"stop \"{svcName}\"");
             Thread.Sleep(200);
@@ -658,6 +738,15 @@ public static class RootLeftoverPurgeService
         try
         {
             string taskName = item.PathOrKey;
+            // The name is interpolated into a quoted schtasks argument below;
+            // an embedded quote would break out of the argument.
+            if (taskName.Contains('"'))
+            {
+                res.ErrorsCount++;
+                res.ErrorMessages.Add($"Safety shield blocked task purge: name contains a quote character: {taskName}");
+                return;
+            }
+
             var procRes = RunProcessHidden("schtasks.exe", $"/delete /f /tn \"{taskName}\"");
             if (procRes == 0)
             {

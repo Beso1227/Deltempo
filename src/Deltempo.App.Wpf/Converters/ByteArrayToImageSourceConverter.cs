@@ -20,9 +20,20 @@ namespace WinTempCleaner.Converters;
 /// </summary>
 public sealed class ByteArrayToImageSourceConverter : IValueConverter
 {
+    // Icon bytes ultimately originate from registry-supplied paths. Cap both
+    // the encoded size accepted and the decoded pixel width so a hostile or
+    // corrupt "icon" cannot force a huge allocation in the elevated GUI.
+    private const int MaxIconBytes = 4 * 1024 * 1024;
+    private const int MaxDecodePixelWidth = 512;
+
     public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
     {
         if (value is not byte[] { Length: > 0 } bytes)
+        {
+            return null;
+        }
+
+        if (bytes.Length > MaxIconBytes)
         {
             return null;
         }
@@ -32,6 +43,7 @@ public sealed class ByteArrayToImageSourceConverter : IValueConverter
             var image = new BitmapImage();
             image.BeginInit();
             image.CacheOption = BitmapCacheOption.OnLoad;
+            image.DecodePixelWidth = MaxDecodePixelWidth;
             image.StreamSource = new MemoryStream(bytes, writable: false);
             image.EndInit();
             image.Freeze();

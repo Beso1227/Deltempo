@@ -429,6 +429,21 @@ public partial class SystemRepairModal : UserControl
     private void RunChrisTitusWinUtil_Click(object sender, RoutedEventArgs e)
     {
         SoundService.PlayClickSound();
+
+        // Confirmation gate: this downloads and immediately executes a
+        // third-party script with administrator rights (irm | iex). The user
+        // must see the URL and the execution consequence before any launch,
+        // matching the confirm-first pattern used by the network reset above.
+        if (MessageBox.Show(
+                $"This downloads the Chris Titus Tech Windows Utility from {SystemRepairService.ChrisTitusWinUtilUrl} " +
+                "and runs it immediately in an elevated PowerShell window.\n\n" +
+                "The script is third-party, unpinned, and runs with administrator rights. Only continue if you trust its author.\n\nContinue?",
+                "Run CTT WinUtil", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
+        {
+            AppendSystemRepairTerminal("[CTT WinUtil] Launch cancelled by user.");
+            return;
+        }
+
         AppendSystemRepairTerminal($"\n>>> [{DateTime.Now:HH:mm:ss}] Launching Chris Titus Tech Windows Utility (CTT WinUtil)...");
         AppendSystemRepairTerminal($"    {SystemRepairService.ChrisTitusCreditLine}");
         LogRequested?.Invoke("[CTT WinUtil] Launching Chris Titus Tech WinUtil in elevated PowerShell...", LogLevel.Info);

@@ -1151,7 +1151,7 @@ VERDICT RULES:
         try
         {
             Dictionary<string, OnlineSafetyReport>? loaded = null;
-            if (File.Exists(CacheFile))
+            if (File.Exists(CacheFile) && new FileInfo(CacheFile).Length <= 32 * 1024 * 1024)
             {
                 string json = File.ReadAllText(CacheFile);
                 loaded = JsonSerializer.Deserialize<Dictionary<string, OnlineSafetyReport>>(json);

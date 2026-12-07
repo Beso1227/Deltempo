@@ -1,7 +1,9 @@
 using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
+using System.Security.Cryptography;
 using WinTempCleaner.Core.Diagnostics;
+using WinTempCleaner.Core.Safety;
 using WinTempCleaner.Core.Update;
 
 namespace WinTempCleaner.Core.Update;
@@ -95,6 +97,30 @@ public class UpdateTransactionCoordinator
                 return false;
             }
 
+            // Containment: the staged file must live under this transaction's own
+            // directory. A journal pointing outside the store is planted state, not
+            // a staged update, and must never be copied over the installed binary.
+            string txDirCanonical = PathSecurity.NormalizeCanonicalPath(_journal.GetDirectoryPath());
+            string stagedCanonical = PathSecurity.NormalizeCanonicalPath(_journal.StagedPath);
+            if (string.IsNullOrEmpty(txDirCanonical) || string.IsNullOrEmpty(stagedCanonical) ||
+                !PathSecurity.IsSubpathOf(stagedCanonical, txDirCanonical))
+            {
+                Log($"Staged file is outside the transaction directory: {_journal.StagedPath}");
+                _journal.TransitionTo(TransactionState.Failed, "Staged file outside transaction directory.");
+                return false;
+            }
+
+            // Hash binding: the journal handed to the elevated helper must carry the
+            // expected digest recorded at staging time, and the bytes must match it.
+            // An absent digest is a forged or truncated journal, not a valid update.
+            if (string.IsNullOrWhiteSpace(_journal.ExpectedSha256) ||
+                !PatchIntegrityVerifier.VerifySha256(_journal.StagedPath, _journal.ExpectedSha256, out _))
+            {
+                Log("Staged file SHA-256 verification failed against the journal digest.");
+                _journal.TransitionTo(TransactionState.Failed, "Staged file SHA-256 mismatch.");
+                return false;
+            }
+
             var stagedInfo = new FileInfo(_journal.StagedPath);
             if (_journal.ExpectedSizeBytes > 0 && Math.Abs(stagedInfo.Length - _journal.ExpectedSizeBytes) > 1024)
             {
@@ -125,6 +151,16 @@ public class UpdateTransactionCoordinator
                             File.Delete(_journal.BackupPath);
                         File.Copy(_journal.TargetPath, _journal.BackupPath, true);
                     });
+
+                    // Record the backup digest so rollback (here and in startup
+                    // recovery) can verify the backup bytes before restoring
+                    // them over the target.
+                    using (var sha = SHA256.Create())
+                    using (var backupStream = new FileStream(_journal.BackupPath, FileMode.Open, FileAccess.Read, FileShare.Read))
+                    {
+                        _journal.BackupSha256 = Convert.ToHexString(sha.ComputeHash(backupStream)).ToLowerInvariant();
+                    }
+                    _journal.Save();
 
                     // Rename TargetPath to TargetPath.old in same directory (frees TargetPath name immediately)
                     bool renamed = RetryFileAction(() =>
@@ -204,8 +240,24 @@ public class UpdateTransactionCoordinator
                 return false;
             }
 
+            if (!PatchIntegrityVerifier.VerifySha256(_journal.TargetPath, _journal.ExpectedSha256, out _))
+            {
+                Log("Installed file SHA-256 verification failed after replacement.");
+                await RollbackAsync(null);
+                return false;
+            }
+
             _journal.TransitionTo(TransactionState.Installed);
             Log("Binary installed successfully.");
+
+            // Per-transaction health nonce: the launched binary must echo it
+            // in health.signal, so a planted signal file (written without
+            // reading the journal) cannot force a commit.
+            if (string.IsNullOrWhiteSpace(_journal.HealthNonce))
+            {
+                _journal.HealthNonce = Guid.NewGuid().ToString("N");
+                _journal.Save();
+            }
 
             // Create health handshake named event BEFORE launching updated binary
             string eventName = $"Local\\Deltempo_Health_{_journal.TransactionId}";
@@ -376,7 +428,7 @@ public class UpdateTransactionCoordinator
             }
 
             // 2. Check for health.signal file
-            if (File.Exists(healthSignalPath))
+            if (IsValidHealthSignalFile(healthSignalPath, _journal.HealthNonce))
             {
                 Log("Health signal file detected.");
                 return true;
@@ -390,7 +442,7 @@ public class UpdateTransactionCoordinator
                     if (launchedProc.HasExited)
                     {
                         // Check one final time if file signal exists
-                        if (File.Exists(healthSignalPath))
+                        if (IsValidHealthSignalFile(healthSignalPath, _journal.HealthNonce))
                         {
                             Log("Health signal file detected upon process exit.");
                             return true;
@@ -419,6 +471,28 @@ public class UpdateTransactionCoordinator
         }
 
         return false;
+    }
+
+    /// <summary>
+    /// Validates a health.signal file against the transaction nonce. With a
+    /// nonce recorded, the file must echo it ("OK:{nonce}:..."); a merely
+    /// existing file is a planted signal and is rejected. Legacy journals
+    /// without a nonce fall back to existence. Internal for tests.
+    /// </summary>
+    internal static bool IsValidHealthSignalFile(string path, string? expectedNonce)
+    {
+        try
+        {
+            if (!File.Exists(path)) return false;
+            if (string.IsNullOrWhiteSpace(expectedNonce)) return true;
+
+            string content = File.ReadAllText(path).Trim();
+            return content.StartsWith($"OK:{expectedNonce}:", StringComparison.Ordinal);
+        }
+        catch
+        {
+            return false;
+        }
     }
 
     public Task RollbackAsync() => RollbackAsync(null);
@@ -453,6 +527,18 @@ public class UpdateTransactionCoordinator
         if (string.IsNullOrEmpty(sourceBackup))
         {
             Log("No backup available for rollback.");
+            return Task.CompletedTask;
+        }
+
+        // Verify the backup bytes before restoring them over the target. The
+        // recorded digest binds rollback to the executable backed up in Stage 10
+        // (the .old rename holds identical bytes). Legacy journals without a
+        // recorded digest skip this check.
+        if (!string.IsNullOrWhiteSpace(_journal.BackupSha256) &&
+            !PatchIntegrityVerifier.VerifySha256(sourceBackup, _journal.BackupSha256, out _))
+        {
+            Log($"CRITICAL: Backup SHA-256 verification failed for {sourceBackup}; refusing rollback restore.");
+            _journal.TransitionTo(TransactionState.Failed, "Backup SHA-256 mismatch; rollback refused.");
             return Task.CompletedTask;
         }
 

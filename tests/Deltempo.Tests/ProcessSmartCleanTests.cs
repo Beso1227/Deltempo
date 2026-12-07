@@ -45,7 +45,18 @@ public class ProcessSmartCleanTests
             var candidates = new List<ProcessMemoryInfo>
             {
                 new() { ProcessId = 10, ProcessName = "chrome", FriendlyName = "Chrome" },
-                new() { ProcessId = 20, ProcessName = "GoogleUpdate", FriendlyName = "Google Updater" },
+                // A stoppable helper must also run from a protected install
+                // root (Smart Clean path binding); GoogleUpdate lives in
+                // Program Files (x86)\Google\Update on real machines.
+                new()
+                {
+                    ProcessId = 20,
+                    ProcessName = "GoogleUpdate",
+                    FriendlyName = "Google Updater",
+                    ExePath = System.IO.Path.Combine(
+                        Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86),
+                        "Google", "Update", "GoogleUpdate.exe")
+                },
                 new() { ProcessId = 30, ProcessName = "svchost", FriendlyName = "System" }
             };
 

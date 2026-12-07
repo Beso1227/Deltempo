@@ -46,6 +46,11 @@ public static class OrphanEvidenceClassifier
 
     private static HashSet<string>? s_references;
 
+    // Set when the shortcut harvest exceeds its aggregate budget: the index is then
+    // known-incomplete, so HasLiveReference must fail closed (treat every folder as
+    // live) rather than reasoning from partial evidence.
+    private static volatile bool s_referencesTruncated;
+
     /// <summary>
     /// Lowest reference count that indicates evidence collection actually succeeded. Even a bare
     /// Windows install yields hundreds of registered service paths plus the system directories on
@@ -55,14 +60,21 @@ public static class OrphanEvidenceClassifier
     private const int MinimumPlausibleReferenceCount = 8;
 
     /// <summary>Test hook: forces the reference index to be rebuilt on next use.</summary>
-    internal static void ResetCache() => Interlocked.Exchange(ref s_references, null);
+    internal static void ResetCache()
+    {
+        s_referencesTruncated = false;
+        Interlocked.Exchange(ref s_references, null);
+    }
 
     /// <summary>
     /// Test hook: substitutes the reference index so the degraded-evidence path can be exercised
     /// deterministically without needing a genuinely locked-down machine.
     /// </summary>
-    internal static void OverrideReferencesForTest(HashSet<string>? references) =>
+    internal static void OverrideReferencesForTest(HashSet<string>? references)
+    {
+        s_referencesTruncated = false;
         Interlocked.Exchange(ref s_references, references);
+    }
 
     private static HashSet<string> References =>
         s_references ??= BuildLiveReferences();
@@ -140,6 +152,10 @@ public static class OrphanEvidenceClassifier
             // would report "no live reference anywhere" for every folder and orphan detection would
             // propose live application data wholesale. Absence of evidence is not evidence of
             // absence: refuse to call anything orphaned while the index is implausibly small.
+            // Known-incomplete index (harvest budget exceeded): absence of evidence
+            // is not evidence of absence, so nothing may be called orphaned.
+            if (s_referencesTruncated) return true;
+
             if (References.Count < MinimumPlausibleReferenceCount) return true;
 
             foreach (string reference in References)
@@ -405,6 +421,7 @@ public static class OrphanEvidenceClassifier
         }
 
         // 5. Shortcut targets (Start Menu, Desktop, Startup)
+        int shortcutFilesParsed = 0;
         string[] shortcutRoots =
         {
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.StartMenu), "Programs"),
@@ -417,6 +434,12 @@ public static class OrphanEvidenceClassifier
 
         foreach (string root in shortcutRoots)
         {
+            // Aggregate budget across all roots: legitimate shortcut trees number in
+            // the hundreds. Past the cap the index is marked truncated (fail closed
+            // in HasLiveReference) instead of enumerating an attacker-planted tree
+            // without bound during elevated orphan scans.
+            if (s_referencesTruncated) break;
+
             try
             {
                 if (!Directory.Exists(root)) continue;
@@ -430,6 +453,12 @@ public static class OrphanEvidenceClassifier
 
                 foreach (var lnk in new DirectoryInfo(root).EnumerateFiles("*.lnk", opt))
                 {
+                    if (++shortcutFilesParsed > 10000)
+                    {
+                        s_referencesTruncated = true;
+                        break;
+                    }
+
                     try
                     {
                         string target = StartupManagerService.ResolveShortcutTarget(lnk.FullName);

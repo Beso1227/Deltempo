@@ -3,6 +3,7 @@ using System.IO;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using WinTempCleaner.Core.Safety;
 
 namespace WinTempCleaner.Services;
 
@@ -115,6 +116,15 @@ internal static class SettingsFileStore
         string tmpPath = settingsPath + ".tmp";
         string bakPath = settingsPath + ".bak";
 
+        // The settings directory is same-user writable while saves run from the
+        // elevated GUI. Refuse to write/replace through any planted junction or
+        // symlink component (leaf or ancestor) instead of following it.
+        if (PathSecurity.HasReparsePointComponent(tmpPath) ||
+            PathSecurity.HasReparsePointComponent(settingsPath))
+        {
+            throw new IOException("Refusing to write settings through a reparse point.");
+        }
+
         File.WriteAllText(tmpPath, json);
 
         if (File.Exists(settingsPath))
@@ -157,6 +167,16 @@ internal static class SettingsFileStore
         try
         {
             if (!File.Exists(path)) return null;
+
+            // Settings are a few KiB in practice. Refuse to allocate an arbitrarily
+            // large profile file whole: an oversized file is treated as missing so
+            // the .bak candidate (and ultimately built-in defaults) take over.
+            if (new FileInfo(path).Length > 4 * 1024 * 1024)
+            {
+                Trace.WriteLine($"[Settings] Refusing oversized settings file '{path}'.");
+                return null;
+            }
+
             string content = File.ReadAllText(path);
             return content.Length == 0 ? null : content;
         }

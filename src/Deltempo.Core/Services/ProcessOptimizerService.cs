@@ -219,14 +219,29 @@ public static class ProcessOptimizerService
                     }
                     catch { }
 
-                    string key = pName.ToLowerInvariant();
-
                     string exePath = string.Empty;
                     try
                     {
                         exePath = p.MainModule?.FileName ?? string.Empty;
                     }
                     catch { }
+
+                    int sessionId;
+                    try
+                    {
+                        sessionId = p.SessionId;
+                    }
+                    catch
+                    {
+                        sessionId = -1;
+                    }
+
+                    // Group by name AND image path AND session: same-named
+                    // processes from different paths (or sessions) are
+                    // different software contexts, and a trim/stop action on
+                    // one group must never reach the other. Instances of the
+                    // same executable in the same session still aggregate.
+                    string key = BuildProcessGroupKey(pName, exePath, sessionId);
 
                     if (!groups.TryGetValue(key, out var info))
                     {
@@ -278,6 +293,13 @@ public static class ProcessOptimizerService
         });
     }
 
+    /// <summary>
+    /// Grouping identity for heavy-process aggregation: process name, image
+    /// path, and session. Internal for tests.
+    /// </summary>
+    internal static string BuildProcessGroupKey(string processName, string? exePath, int sessionId) =>
+        $"{processName.ToLowerInvariant()}|{(exePath ?? string.Empty).ToLowerInvariant()}|{sessionId}";
+
     private static (string FriendlyName, string Category, string Icon) ResolveMetadata(Process p, string processName)
     {
         if (KnownApps.TryGetValue(processName, out var known))
@@ -303,13 +325,19 @@ public static class ProcessOptimizerService
         return TrimProcessMemory(new List<int> { pid });
     }
 
-    public static bool TrimProcessMemory(IEnumerable<int> pids)
+    public static bool TrimProcessMemory(IEnumerable<int> pids, IReadOnlyDictionary<int, string>? expectedNames = null)
     {
-        var (success, _) = TrimProcessMemoryEx(pids);
+        var (success, _) = TrimProcessMemoryEx(pids, expectedNames);
         return success;
     }
 
-    public static (bool Success, long FreedBytes) TrimProcessMemoryEx(IEnumerable<int> pids)
+    /// <summary>
+    /// Trims working sets by PID. When expectedNames are provided, verifies
+    /// the process name matches before trimming, mirroring the PID-reuse
+    /// defense in <see cref="SafeTerminateProcess"/>.
+    /// </summary>
+    public static (bool Success, long FreedBytes) TrimProcessMemoryEx(
+        IEnumerable<int> pids, IReadOnlyDictionary<int, string>? expectedNames = null)
     {
         ArgumentNullException.ThrowIfNull(pids);
 
@@ -326,6 +354,16 @@ public static class ProcessOptimizerService
                 using var p = Process.GetProcessById(pid);
                 if (p != null && !IsProtectedProcess(p.ProcessName))
                 {
+                    // PID reuse defense, mirroring SafeTerminateProcess: when the
+                    // caller pinned the name it enumerated, refuse to trim a
+                    // different process that reused the PID.
+                    if (expectedNames != null && expectedNames.TryGetValue(pid, out string? expectedName) &&
+                        !string.Equals(p.ProcessName, expectedName, StringComparison.OrdinalIgnoreCase))
+                    {
+                        Trace.WriteLine($"[Deltempo] PID reuse detected on trim: PID {pid} was '{expectedName}' but is now '{p.ProcessName}'. Skipping.");
+                        continue;
+                    }
+
                     long before = 0;
                     try { before = p.WorkingSet64; } catch { }
 

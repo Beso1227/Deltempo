@@ -117,4 +117,41 @@ public class DriverPackageClassificationTests
         Assert.Equal(DriverPackageState.Superseded, classified.Single(p => p.PublishedName == "oem21.inf").State);
         Assert.Equal(DriverPackageState.Superseded, classified.Single(p => p.PublishedName == "oem22.inf").State);
     }
+
+    [Fact]
+    public void ClassifyDriverPackages_NullActiveSet_KeepsEverythingInstalled()
+    {
+        // A failed binding enumeration proves nothing about any package, so
+        // even an older duplicate must not become a deletion candidate.
+        var packages = new[]
+        {
+            Package("oem10.inf", "netwtw08.inf", "24.80.0.2"),
+            Package("oem11.inf", "netwtw08.inf", "24.70.0.3")
+        };
+
+        var classified = WindowsDriverMaintenanceService.ClassifyDriverPackages(
+            packages,
+            activeInfs: null,
+            installedInfs: Set());
+
+        Assert.All(classified, p => Assert.Equal(DriverPackageState.Installed, p.State));
+    }
+
+    [Fact]
+    public void ClassifyDriverPackages_NullInstalledSet_NeverStaged()
+    {
+        // A failed installed-set enumeration cannot prove a package was never
+        // installed, so Staged (a deletion candidate) is unavailable.
+        var packages = new[]
+        {
+            Package("oem90.inf", "rogkb.inf", "1.0.47.0")
+        };
+
+        var classified = WindowsDriverMaintenanceService.ClassifyDriverPackages(
+            packages,
+            activeInfs: Set(),
+            installedInfs: null);
+
+        Assert.Equal(DriverPackageState.Installed, classified[0].State);
+    }
 }

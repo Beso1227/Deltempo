@@ -105,7 +105,11 @@ public static class AppDataFootprintService
                 // in a per-folder size breakdown.
                 if (IsLink(child)) continue;
 
-                entries.Add(MeasureFolder(child, Path.GetFileName(child), label, knownScopes));
+                var entry = MeasureFolder(child, Path.GetFileName(child), label, knownScopes, ct);
+                if (entry != null)
+                {
+                    entries.Add(entry);
+                }
             }
         }
 
@@ -133,13 +137,21 @@ public static class AppDataFootprintService
         }
     }
 
-    private static AppDataFootprintEntry MeasureFolder(
+    private static AppDataFootprintEntry? MeasureFolder(
         string folderPath,
         string name,
         string label,
-        IReadOnlyCollection<string> knownScopes)
+        IReadOnlyCollection<string> knownScopes,
+        CancellationToken ct)
     {
-        long size = RootLeftoverScannerService.CalculateDirectorySizeSafe(folderPath);
+        long size = RootLeftoverScannerService.CalculateDirectorySizeSafe(folderPath, ct);
+
+        // Cancelled mid-walk: the size is a partial sum, so report nothing for
+        // this folder rather than a fabricated smaller footprint.
+        if (ct.IsCancellationRequested)
+        {
+            return null;
+        }
 
         DateTime lastWrite;
         try

@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.IO;
+using WinTempCleaner.Core.Safety;
 
 namespace WinTempCleaner.Core.Update;
 
@@ -132,6 +133,48 @@ public static class UpdateRecoveryHelper
         }
     }
 
+    /// <summary>
+    /// Verifies a rollback backup before it is restored over the installed
+    /// binary: it must live inside the transaction's own directory, traverse
+    /// no reparse points, be a structurally valid PE, and — when the journal
+    /// recorded a digest at backup time — match that digest. Internal so
+    /// tests can pin the checks directly.
+    /// </summary>
+    internal static bool VerifyBackupForRollback(TransactionJournal tx, string backupPath, out string reason)
+    {
+        reason = string.Empty;
+
+        string txDirCanonical = PathSecurity.NormalizeCanonicalPath(tx.GetDirectoryPath());
+        string backupCanonical = PathSecurity.NormalizeCanonicalPath(backupPath);
+        if (string.IsNullOrEmpty(txDirCanonical) || string.IsNullOrEmpty(backupCanonical) ||
+            !PathSecurity.IsSubpathOf(backupCanonical, txDirCanonical))
+        {
+            reason = "Backup path is outside the transaction directory.";
+            return false;
+        }
+
+        if (PathSecurity.HasReparsePointComponent(backupPath))
+        {
+            reason = "Backup path contains a reparse point component.";
+            return false;
+        }
+
+        if (!PatchIntegrityVerifier.VerifyPeHeader(backupPath, out string peError))
+        {
+            reason = $"Backup PE validation failed: {peError}";
+            return false;
+        }
+
+        if (!string.IsNullOrWhiteSpace(tx.BackupSha256) &&
+            !PatchIntegrityVerifier.VerifySha256(backupPath, tx.BackupSha256, out _))
+        {
+            reason = "Backup SHA-256 does not match the journal digest.";
+            return false;
+        }
+
+        return true;
+    }
+
     private static bool AttemptRollback(TransactionJournal tx, Action<string>? logAction)
     {
         try
@@ -145,6 +188,14 @@ public static class UpdateRecoveryHelper
             if (string.IsNullOrEmpty(tx.TargetPath))
             {
                 Log(logAction, "  No target path recorded.");
+                return false;
+            }
+
+            // Verify the backup before moving it over the installed binary:
+            // a planted or corrupted backup must never be restored blindly.
+            if (!VerifyBackupForRollback(tx, tx.BackupPath, out string backupReason))
+            {
+                Log(logAction, $"  Backup verification failed before rollback: {backupReason}");
                 return false;
             }
 

@@ -831,7 +831,9 @@ public static class SystemRepairService
 
     /// <summary>
     /// Canonical landing page for the Chris Titus Tech Windows Utility (CTT WinUtil).
-    /// Deltempo only ever links here; it never downloads or executes this third-party script.
+    /// Deltempo launches this third-party script only behind an explicit
+    /// in-app confirmation presenting the URL and the elevated remote-execution
+    /// consequence (see <see cref="LaunchChrisTitusWinUtil"/>).
     /// </summary>
     public const string ChrisTitusWinUtilUrl = "https://christitus.com/win";
 
@@ -869,6 +871,12 @@ public static class SystemRepairService
     /// <summary>
     /// Launches Chris Titus Tech WinUtil in an elevated PowerShell session.
     /// </summary>
+    /// <remarks>
+    /// Callers must obtain explicit user confirmation presenting
+    /// <see cref="ChrisTitusWinUtilUrl"/> and the fact that an unpinned
+    /// third-party script will be downloaded and executed with administrator
+    /// rights before calling this method. Both GUI entry points do so.
+    /// </remarks>
     /// <param name="error">Out parameter populated with an error description if launch fails.</param>
     /// <returns>True if the process was successfully dispatched; false otherwise.</returns>
     public static bool LaunchChrisTitusWinUtil(out string error)

@@ -2,7 +2,10 @@ using System;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
+using WinTempCleaner.Core.Cleaning;
+using WinTempCleaner.Core.Safety;
 using WinTempCleaner.Models;
 using WinTempCleaner.Services;
 using Xunit;
@@ -149,6 +152,66 @@ public class JunctionSafetyTests : IDisposable
     // Invariant 2: a tree CONTAINING a junction is refused as a unit,
     // and the shared store it points at survives untouched.
     // ------------------------------------------------------------------
+
+    // ------------------------------------------------------------------
+    // Invariant 2b: an ancestor junction swapped in after planning is
+    // refused by executor revalidation, even though the lexical path is
+    // still under the approved root and the leaf is not itself a link.
+    // ------------------------------------------------------------------
+
+    // ------------------------------------------------------------------
+    // Invariant 2c: the size walk honors cancellation instead of running
+    // to completion detached after the caller has stopped caring.
+    // ------------------------------------------------------------------
+
+    [Fact]
+    public void TryGetFinalPath_JunctionSegment_ResolvesToTargetTree()
+    {
+        var target = P("finalTarget");
+        Directory.CreateDirectory(target);
+        var link = P("finalLink");
+        CreateJunction(link, target);
+
+        string final = PathSecurity.TryGetFinalPath(link);
+
+        Assert.True(final.StartsWith(PathSecurity.NormalizeCanonicalPath(target), StringComparison.OrdinalIgnoreCase),
+            $"Expected final path under '{target}', got '{final}'.");
+    }
+
+    [Fact]
+    public void CalculateDirectorySizeSafe_PreCancelledToken_ReturnsZeroWithoutWalking()
+    {
+        var dir = P("cancelDir");
+        WriteFile(Path.Combine(dir, "a.bin"), 4096);
+
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+
+        Assert.Equal(0, RootLeftoverScannerService.CalculateDirectorySizeSafe(dir, cts.Token));
+    }
+
+    [Fact]
+    public void RevalidateBeforeDeletion_AncestorJunctionSwap_IsRefused()
+    {
+        string root = P("planRoot");
+        string sub = Path.Combine(root, "sub");
+        string planned = Path.Combine(sub, "cache.bin");
+        WriteFile(planned, 512);
+
+        Assert.True(CleanupExecutor.RevalidateBeforeDeletion(planned, root, out string okReason),
+            $"Planned file under a real directory must validate (reason: {okReason}).");
+
+        // Swap the parent for a junction to outside storage holding a
+        // same-named file. Deleting the planned path would now remove the
+        // outside file through the junction.
+        string outside = P("outsideStore");
+        WriteFile(Path.Combine(outside, "cache.bin"), 512);
+        Directory.Delete(sub, recursive: true);
+        CreateJunction(sub, outside);
+
+        Assert.False(CleanupExecutor.RevalidateBeforeDeletion(planned, root, out string reason));
+        Assert.Contains("Reparse", reason, StringComparison.OrdinalIgnoreCase);
+    }
 
     [Fact]
     public async Task Purge_TreeContainingJunction_IsRefused_AndSharedStoreSurvives()

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
+using System.Threading;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -24,6 +25,7 @@ public partial class AppDataFootprintModal : UserControl
 {
     private readonly ObservableCollection<FootprintRow> _rows = new();
     private bool _measuring;
+    private CancellationTokenSource? _measureCts;
 
     public event Action<string, LogLevel>? LogRequested;
     public event Action? Closed;
@@ -44,6 +46,9 @@ public partial class AppDataFootprintModal : UserControl
 
     public void CloseModal()
     {
+        // Stop any in-flight measurement instead of leaving it walking the
+        // profile detached behind a closed modal.
+        _measureCts?.Cancel();
         Visibility = Visibility.Collapsed;
         SoundService.PlayClickSound();
         Closed?.Invoke();
@@ -62,13 +67,16 @@ public partial class AppDataFootprintModal : UserControl
         if (_measuring) return;
         _measuring = true;
 
+        var cts = new CancellationTokenSource();
+        _measureCts = cts;
+
         RefreshBtn.IsEnabled = false;
         FootprintSummaryText.Text = "Measuring AppData…";
         FootprintFooterText.Text = "Scanning Roaming, Local and LocalLow. Large profiles take a moment.";
 
         try
         {
-            var entries = await Task.Run(() => AppDataFootprintService.Analyze());
+            var entries = await Task.Run(() => AppDataFootprintService.Analyze(cts.Token), cts.Token);
 
             _rows.Clear();
             foreach (var row in BuildRows(entries))
@@ -90,6 +98,10 @@ public partial class AppDataFootprintModal : UserControl
 
             FootprintFooterText.Text = "Nothing in this list is selected. Close to return to the Cleaner.";
         }
+        catch (OperationCanceledException)
+        {
+            // Closed (or superseded) mid-measurement: nothing to render.
+        }
         catch (Exception ex)
         {
             FootprintSummaryText.Text = "The AppData report could not be completed.";
@@ -98,6 +110,11 @@ public partial class AppDataFootprintModal : UserControl
         }
         finally
         {
+            if (ReferenceEquals(_measureCts, cts))
+            {
+                _measureCts = null;
+            }
+            cts.Dispose();
             RefreshBtn.IsEnabled = true;
             _measuring = false;
         }

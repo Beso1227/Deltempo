@@ -36,6 +36,8 @@ public class ErrorHandlingVisibilityTests
         if (end > 0) block = block[..end];
         Assert.DoesNotContain("catch { }", block);
         Assert.Contains("Residual locker sweep failed", block);
-        Assert.Contains("Could not terminate locker", block);
+        // Locker termination is delegated to the pinned helper, whose sink
+        // (SafeTerminateProcess) traces every refusal/failure path.
+        Assert.Contains("TerminateLockersPinned", block);
     }
 }

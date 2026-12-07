@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
+using System.Text;
 
 namespace WinTempCleaner.Core.Safety;
 
@@ -254,6 +255,106 @@ public static class PathSecurity
         catch (Exception ex)
         {
             Trace.WriteLine($"[PathSecurity] Attribute read failed: treating as reparse point ({ex.GetType().Name}: {ex.Message})");
+            return true;
+        }
+    }
+
+    /// <summary>
+    /// Resolves a path to its final on-disk form — intermediate junctions and
+    /// 8.3 short-name aliases expanded — via GetFinalPathNameByHandle.
+    /// Returns the lexical canonical form when the path does not exist or
+    /// resolution fails. Validation sinks that make trust decisions about a
+    /// path spelling (rulepack roots) must check this form as well as the
+    /// lexical one: a junction segment or 8.3 alias can spell a protected
+    /// tree without ever matching its long-form string.
+    /// </summary>
+    public static string TryGetFinalPath(string path)
+    {
+        string canonical = NormalizeCanonicalPath(path);
+        if (string.IsNullOrEmpty(canonical)) return canonical;
+
+        IntPtr handle = CreateFileW(
+            canonical, 0,
+            FileShareRead | FileShareWrite | FileShareDelete,
+            IntPtr.Zero, FileModeOpenExisting, FileFlagBackupSemantics, IntPtr.Zero);
+        if (handle == InvalidHandleValue) return canonical;
+
+        try
+        {
+            var buffer = new StringBuilder(1024);
+            uint length = GetFinalPathNameByHandleW(handle, buffer, (uint)buffer.Capacity, 0);
+            if (length == 0 || length > buffer.Capacity) return canonical;
+
+            string final = buffer.ToString();
+            if (final.StartsWith(@"\\?\", StringComparison.Ordinal)) final = final[4..];
+            return NormalizeCanonicalPath(final);
+        }
+        catch
+        {
+            return canonical;
+        }
+        finally
+        {
+            CloseHandle(handle);
+        }
+    }
+
+    private const uint FileShareRead = 0x00000001;
+    private const uint FileShareWrite = 0x00000002;
+    private const uint FileShareDelete = 0x00000004;
+    private const uint FileFlagBackupSemantics = 0x02000000;
+    private const int FileModeOpenExisting = 3;
+    private static readonly IntPtr InvalidHandleValue = new(-1);
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true, EntryPoint = "CreateFileW")]
+    private static extern IntPtr CreateFileW(
+        string lpFileName, uint dwDesiredAccess, uint dwShareMode, IntPtr lpSecurityAttributes,
+        int dwCreationDisposition, uint dwFlagsAndAttributes, IntPtr hTemplateFile);
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true, EntryPoint = "GetFinalPathNameByHandleW")]
+    private static extern uint GetFinalPathNameByHandleW(
+        IntPtr hFile, StringBuilder lpszFilePath, uint cchFilePath, uint dwFlags);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool CloseHandle(IntPtr hObject);
+
+    /// <summary>
+    /// True when any existing component of <paramref name="path"/> — an ancestor
+    /// directory or the leaf itself — is a reparse point. A plain
+    /// <see cref="IsReparsePointOrLink(string)"/> on the full path only sees the leaf,
+    /// so a junction planted at an intermediate directory (which needs no symlink
+    /// privilege) would silently redirect writes/reads through it. Used to refuse
+    /// privileged appends/writes (logs, settings, exports) through planted links.
+    /// Non-existent components are not reparse points unless they resolve as such.
+    /// </summary>
+    public static bool HasReparsePointComponent(string path)
+    {
+        if (string.IsNullOrWhiteSpace(path))
+            return false;
+
+        try
+        {
+            string root = Path.GetPathRoot(path) ?? string.Empty;
+            string relative = path[root.Length..];
+            string current = root;
+
+            foreach (string segment in relative.Split(
+                         new[] { Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar },
+                         StringSplitOptions.RemoveEmptyEntries))
+            {
+                current = string.IsNullOrEmpty(current) ? segment : Path.Combine(current, segment);
+                if (IsReparsePointOrLink(current))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+        catch (Exception ex)
+        {
+            Trace.WriteLine($"[PathSecurity] Component reparse walk failed: treating as hazardous ({ex.GetType().Name}: {ex.Message})");
             return true;
         }
     }
