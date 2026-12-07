@@ -184,7 +184,7 @@ public static class SystemCacheResolver
         var winDir = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
         var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
 
-        return new List<string>
+        var dirs = new List<string>
         {
             Path.Combine(winDir, "Minidump"),
             Path.Combine(winDir, "MEMORY.DMP"),
@@ -194,6 +194,37 @@ public static class SystemCacheResolver
             // here: the Windows Error Reports scope owns it whole. Listing its
             // ReportArchive/ReportQueue/Temp here double-counted it in scan totals.
         };
+
+        // chkdsk recovery fragments: after a repair run, orphaned file
+        // fragments land in a found.<nnn> folder at a volume root. They are
+        // safely disposable (chkdsk already gave up on linking them back),
+        // which is why PC Manager surfaces them as "OldChkDskFiles".
+        try
+        {
+            var fixedDrives = DriveInfo.GetDrives()
+                .Where(d => d.DriveType == DriveType.Fixed && d.IsReady)
+                .Select(d => d.RootDirectory.FullName);
+            foreach (string root in fixedDrives)
+            {
+                try
+                {
+                    foreach (string foundDir in Directory.EnumerateDirectories(root, "found.*", SearchOption.TopDirectoryOnly))
+                    {
+                        dirs.Add(foundDir);
+                    }
+                }
+                catch
+                {
+                    // Unreadable volume root: skip it, other scopes still scan.
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Trace.WriteLine($"[Deltempo] Fixed-drive enumeration warning: {ex.Message}");
+        }
+
+        return dirs;
     }
 
     public static List<string> ResolveRemoteDesktopCacheDirectories()
