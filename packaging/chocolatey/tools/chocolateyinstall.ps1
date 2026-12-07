@@ -10,14 +10,14 @@ $toolsDir = Split-Path -Parent $MyInvocation.MyCommand.Definition
 if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') {
     $guiUrl = "https://github.com/Beso1227/Deltempo/releases/download/v$version/Deltempo-arm64.exe"
     $cliUrl = "https://github.com/Beso1227/Deltempo/releases/download/v$version/deltempo_cli-arm64.exe"
-    $guiHash = 'DD7D8E28464B636EEBE89D7A03E5E9CF83AF3FF90CFDDC8E983A9E6EC5F5CBD3'
-    $cliHash = '7051C5164AB37C8E843D9DD9F0129FF71E6119ED22D061EE638563F5FACECDD6'
+    $guiHash = 'A27A7D50FB2B7E4DE715E4374BECFB2B1DF817448AFCB5928C3DEF537FC77609'
+    $cliHash = '97E27D2D161F479597E6779F8B44E9863CC3C7BCCF399B1F255838D2FC161F2B'
 }
 else {
     $guiUrl = "https://github.com/Beso1227/Deltempo/releases/download/v$version/Deltempo.exe"
     $cliUrl = "https://github.com/Beso1227/Deltempo/releases/download/v$version/deltempo_cli.exe"
-    $guiHash = '458F4F7900B7E258F37A1A2D99A7348C6EEE9B27817C411C7CA07B2D5DA24B7A'
-    $cliHash = '7FD1C91D3355CE24FC7AFFBD4DCB55F43AFFD6A1C068EB20A649E784496E5BE6'
+    $guiHash = 'E88F05BDFDA1BDBA7E678684186C4BFD366BF21DB5EB8EC184F199D9C85F1BE9'
+    $cliHash = '585BB8951AC5B15C0723A0DAC051E0941C1729D918CCD7D9668F664BDAECA6D3'
 }
 
 $guiPath = Join-Path $toolsDir 'Deltempo.exe'
