@@ -34,7 +34,9 @@ jobs:
           # (the same values published in checksums.sha256), which DS173237
           # misreads as stored tokens - four false positives on the Scoop
           # manifest's hash array. Digests are integrity data, not secrets.
-          ignore-globs: "**/.git/**,**/bin/**,**/obj/**,**/scripts/vendor/**,**/docs/vendor/**,**/packaging/**"
+          # The published bucket copy under bucket/ carries the same public
+          # digests and joins the exclusion for the same reason.
+          ignore-globs: "**/.git/**,**/bin/**,**/obj/**,**/scripts/vendor/**,**/docs/vendor/**,**/packaging/**,**/bucket/**"
           # -E makes devskim's exit code the NUMBER OF ISSUES the severity filter
           # admits, and the action's entrypoint passes that exit code straight
           # through to the step. Without it the scan always exits 0 and the check

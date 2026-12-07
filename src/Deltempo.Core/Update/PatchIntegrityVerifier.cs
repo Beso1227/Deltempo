@@ -378,12 +378,13 @@ public static class PatchIntegrityVerifier
         }
     }
 
+    // SHA-1 digest OIDs are deliberately unmapped: a SHA-1-signed Authenticode
+    // block fails closed rather than being verified with a broken hash.
     private static HashAlgorithmName? MapDigestOid(string oid) => oid switch
     {
         "2.16.840.1.101.3.4.2.1" => HashAlgorithmName.SHA256,
         "2.16.840.1.101.3.4.2.2" => HashAlgorithmName.SHA384,
         "2.16.840.1.101.3.4.2.3" => HashAlgorithmName.SHA512,
-        "1.3.14.3.2.26" => HashAlgorithmName.SHA1,
         _ => null
     };
 
