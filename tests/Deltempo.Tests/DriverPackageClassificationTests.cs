@@ -1,3 +1,5 @@
+using System;
+using System.IO;
 using WinTempCleaner.Services;
 using Xunit;
 
@@ -116,6 +118,35 @@ public class DriverPackageClassificationTests
         Assert.Equal(DriverPackageState.Installed, classified.Single(p => p.PublishedName == "oem20.inf").State);
         Assert.Equal(DriverPackageState.Superseded, classified.Single(p => p.PublishedName == "oem21.inf").State);
         Assert.Equal(DriverPackageState.Superseded, classified.Single(p => p.PublishedName == "oem22.inf").State);
+    }
+
+    [Fact]
+    public void ComponentStoreCache_RoundTripAndFreshnessWindow()
+    {
+        string dir = Path.Combine(Path.GetTempPath(), "Deltempo_Cache_" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            string path = Path.Combine(dir, "component-store-cache.json");
+            Assert.False(CleanerService.TryLoadComponentStoreCache(path, out _, out _));
+
+            var analysis = new ComponentStoreAnalysis(10_000_000, 100, 2_000_000, 500_000, 3, true, DateTime.UtcNow.AddDays(-1));
+            CleanerService.SaveComponentStoreCache(path, analysis);
+
+            Assert.True(CleanerService.TryLoadComponentStoreCache(path, out var loaded, out DateTime measured));
+            Assert.Equal(2_500_000, loaded!.EstimatedReclaimableBytes);
+            Assert.Equal(3, loaded.ReclaimablePackageCount);
+            Assert.True(measured >= DateTime.UtcNow.AddMinutes(-1));
+
+            DateTime now = DateTime.UtcNow;
+            Assert.True(CleanerService.IsComponentStoreCacheFresh(now.AddDays(-1), now));
+            Assert.False(CleanerService.IsComponentStoreCacheFresh(now.AddDays(-8), now));
+            Assert.False(CleanerService.IsComponentStoreCacheFresh(now.AddDays(1), now));
+        }
+        finally
+        {
+            try { Directory.Delete(dir, recursive: true); } catch { }
+        }
     }
 
     [Fact]
