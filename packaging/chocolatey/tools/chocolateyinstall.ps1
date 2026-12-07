@@ -4,20 +4,20 @@ $ErrorActionPreference = 'Stop'
 # from the GitHub release, verify SHA-256 (the release checksums.sha256
 # values), and shim both binaries. Per release, bump $version and the four
 # hashes together with deltempo.nuspec.
-$version = '4.0.1'
+$version = '4.0.4'
 $toolsDir = Split-Path -Parent $MyInvocation.MyCommand.Definition
 
 if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') {
     $guiUrl = "https://github.com/Beso1227/Deltempo/releases/download/v$version/Deltempo-arm64.exe"
     $cliUrl = "https://github.com/Beso1227/Deltempo/releases/download/v$version/deltempo_cli-arm64.exe"
-    $guiHash = 'AB3352DA15F7FF170F4A139BF7EB11D7DB7F0560C853933BBDA397DD207747FB'
-    $cliHash = '30C7BC4EE3E28DA7805E6E0D4C03C86590694084626E5F439147F3340BDC6544'
+    $guiHash = 'A27A7D50FB2B7E4DE715E4374BECFB2B1DF817448AFCB5928C3DEF537FC77609'
+    $cliHash = '97E27D2D161F479597E6779F8B44E9863CC3C7BCCF399B1F255838D2FC161F2B'
 }
 else {
     $guiUrl = "https://github.com/Beso1227/Deltempo/releases/download/v$version/Deltempo.exe"
     $cliUrl = "https://github.com/Beso1227/Deltempo/releases/download/v$version/deltempo_cli.exe"
-    $guiHash = 'D76ADE0E0FDA5941C6643D180AE55D7295F2D7B0830837ADA7AD413DE15B8775'
-    $cliHash = 'AC20F91DDFC2E3ECDEF4056CFF068F226CD6E98459044BCC09E3262FA7137419'
+    $guiHash = 'E88F05BDFDA1BDBA7E678684186C4BFD366BF21DB5EB8EC184F199D9C85F1BE9'
+    $cliHash = '585BB8951AC5B15C0723A0DAC051E0941C1729D918CCD7D9668F664BDAECA6D3'
 }
 
 $guiPath = Join-Path $toolsDir 'Deltempo.exe'

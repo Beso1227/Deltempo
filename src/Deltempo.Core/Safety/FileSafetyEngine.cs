@@ -161,6 +161,25 @@ public static class FileSafetyEngine
 
         double ageHours = (DateTime.UtcNow - fileLastModified).TotalHours;
 
+        // 6b. Driver installation metadata is never disposable scratch, wherever
+        // it sits: .inf/.pnf are the setup information Windows uses to install,
+        // repair and roll back drivers (the OEM copies in %WinDir%\INF
+        // included), and .cat files are their signed catalogs. Classifying
+        // them Safe under an authorized root would propose deleting the
+        // metadata needed to uninstall drivers cleanly.
+        if (ext is ".inf" or ".pnf" or ".cat")
+        {
+            return CreateResult(
+                SafetyRiskTier.Protected,
+                0,
+                "PROTECTED (Driver Metadata)",
+                "PROTECTED",
+                "Driver installation metadata (.inf/.pnf/.cat) is required to install, repair and uninstall drivers cleanly. Preserved by default.",
+                "DriverMetadataRule",
+                origin: "Driver Install Metadata",
+                impact: "Deleting it can break driver repair, rollback and clean uninstall.");
+        }
+
         // 6. Safe Mode (24-Hour Shield) for active temp files
         if (apply24HourThreshold && ageHours < 24.0)
         {
@@ -331,8 +350,9 @@ public static class FileSafetyEngine
         // Logs, Dumps & Diagnostic Traces
         ".log", ".old", ".bak", ".dmp", ".mdmp", ".wer", ".etl", ".sqm", ".out", ".err", ".log1", ".log2",
         // Installer payload fragments (not archives - .zip/.7z/.tar/.gz never reach this rule,
-        // ExecutableArchiveSafetyGate returns REVIEW for them first)
-        ".cab", ".inf"
+        // ExecutableArchiveSafetyGate returns REVIEW for them first). Driver metadata
+        // (.inf/.pnf/.cat) is deliberately absent: DriverMetadataRule protects it above.
+        ".cab"
     }.ToFrozenSet(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>

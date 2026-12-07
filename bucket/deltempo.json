@@ -1,28 +1,28 @@
 {
-    "##": "Deltempo Scoop manifest (published bucket copy). This repo is its own Scoop bucket: scoop bucket add deltempo https://github.com/Beso1227/Deltempo . Source template lives under packaging/scoop/deltempo.json and must be kept in sync with this file. Hashes are the release checksums.sha256 values for v4.0.1 - bump all four hashes + version + urls together per release (autoupdate handles this copy).",
-    "version": "4.0.1",
+    "##": "Deltempo Scoop manifest (published bucket copy). This repo is its own Scoop bucket: scoop bucket add deltempo https://github.com/Beso1227/Deltempo . Source template lives under packaging/scoop/deltempo.json and must be kept in sync with this file. Hashes are the release checksums.sha256 values for v4.0.4 - bump all four hashes + version + urls together per release (autoupdate handles this copy).",
+    "version": "4.0.4",
     "description": "Portable Windows cleaner and memory optimizer - safe cache cleanup, driver-store hygiene, orphan purge, deep app uninstall. Zero telemetry.",
     "homepage": "https://beso1227.github.io/Deltempo/",
     "license": "MIT",
     "architecture": {
         "64bit": {
             "url": [
-                "https://github.com/Beso1227/Deltempo/releases/download/v4.0.1/Deltempo.exe",
-                "https://github.com/Beso1227/Deltempo/releases/download/v4.0.1/deltempo_cli.exe"
+                "https://github.com/Beso1227/Deltempo/releases/download/v4.0.4/Deltempo.exe",
+                "https://github.com/Beso1227/Deltempo/releases/download/v4.0.4/deltempo_cli.exe"
             ],
             "hash": [
-                "d76ade0e0fda5941c6643d180ae55d7295f2d7b0830837ada7ad413de15b8775",
-                "ac20f91ddfc2e3ecdef4056cff068f226cd6e98459044bcc09e3262fa7137419"
+                "e88f05bdfda1bdba7e678684186c4bfd366bf21db5eb8ec184f199d9c85f1be9",
+                "585bb8951ac5b15c0723a0dac051e0941c1729d918ccd7d9668f664bdaeca6d3"
             ]
         },
         "arm64": {
             "url": [
-                "https://github.com/Beso1227/Deltempo/releases/download/v4.0.1/Deltempo-arm64.exe#/Deltempo.exe",
-                "https://github.com/Beso1227/Deltempo/releases/download/v4.0.1/deltempo_cli-arm64.exe#/deltempo_cli.exe"
+                "https://github.com/Beso1227/Deltempo/releases/download/v4.0.4/Deltempo-arm64.exe#/Deltempo.exe",
+                "https://github.com/Beso1227/Deltempo/releases/download/v4.0.4/deltempo_cli-arm64.exe#/deltempo_cli.exe"
             ],
             "hash": [
-                "ab3352da15f7ff170f4a139bf7eb11d7db7f0560c853933bbda397dd207747fb",
-                "30c7bc4ee3e28da7805e6e0d4c03c86590694084626e5f439147f3340bdc6544"
+                "a27a7d50fb2b7e4de715e4374becfb2b1df817448afcb5928c3def537fc77609",
+                "97e27d2d161f479597e6779f8b44e9863cc3c7bccf399b1f255838d2fc161f2b"
             ]
         }
     },

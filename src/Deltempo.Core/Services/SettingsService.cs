@@ -59,6 +59,13 @@ public class AppSettings
     public bool MemoryCloseToTray { get; set; } = true;
     public bool MemoryShowNotifications { get; set; } = true;
 
+    /// <summary>
+    /// User process names (with or without .exe) whose working sets are never
+    /// trimmed by the RAM engine or Smart Clean. Complements the built-in
+    /// protected-process list with user-pinned exclusions.
+    /// </summary>
+    public List<string> TrimExcludedProcessNames { get; set; } = new();
+
     // ─── Update Tracking & Configuration ──────────────────────────────────
     public string DismissedVersion { get; set; } = string.Empty;
     public string UpdateChannel { get; set; } = "Stable";
@@ -339,6 +346,7 @@ public static class SettingsService
         settings.AutoCleanIdleMinutes = Math.Clamp(settings.AutoCleanIdleMinutes, 1, 120);
         settings.CustomPathExclusions ??= new List<string>();
         settings.CustomExtensionExclusions ??= new List<string>();
+        settings.TrimExcludedProcessNames ??= new List<string>();
 
         // System.Text.Json rebuilds the dictionary with its default comparer, so the
         // case-insensitive one declared on the property does not survive a round trip.

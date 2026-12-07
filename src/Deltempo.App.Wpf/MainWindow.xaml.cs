@@ -659,6 +659,7 @@ public partial class MainWindow : Window
             MemoryShowInTrayCheckBox.IsChecked = SettingsService.Current.MemoryShowInTray;
             MemoryAlwaysOnTopCheckBox.IsChecked = SettingsService.Current.MemoryAlwaysOnTop;
             MemoryCompactModeCheckBox.IsChecked = SettingsService.Current.MemoryCompactMode;
+            MemoryTrimExclusionsTextBox.Text = string.Join(", ", SettingsService.Current.TrimExcludedProcessNames);
             MemoryCloseToTrayCheckBox.IsChecked = SettingsService.Current.MemoryCloseToTray;
             MemoryShowNotifyCheckBox.IsChecked = SettingsService.Current.MemoryShowNotifications;
 

@@ -332,6 +332,45 @@ public static class ProcessOptimizerService
     }
 
     /// <summary>
+    /// Normalizes a process name for exclusion-list comparison: trims
+    /// quotes/whitespace, strips a trailing .exe, lowercases.
+    /// </summary>
+    internal static string NormalizeExcludedProcessName(string? name)
+    {
+        if (string.IsNullOrWhiteSpace(name)) return string.Empty;
+        string clean = name.Trim().Trim('"', '\'');
+        if (clean.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+        {
+            clean = clean[..^4];
+        }
+        return clean.ToLowerInvariant();
+    }
+
+    /// <summary>
+    /// True when the user pinned this process in SettingsService's
+    /// TrimExcludedProcessNames list (never trimmed by any Deltempo path).
+    /// Internal for tests.
+    /// </summary>
+    internal static bool IsUserExcludedFromTrim(string? processName)
+    {
+        string clean = NormalizeExcludedProcessName(processName);
+        if (clean.Length == 0) return false;
+
+        var exclusions = SettingsService.Current.TrimExcludedProcessNames;
+        if (exclusions == null || exclusions.Count == 0) return false;
+
+        foreach (string entry in exclusions)
+        {
+            if (string.Equals(NormalizeExcludedProcessName(entry), clean, StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
     /// Trims working sets by PID. When expectedNames are provided, verifies
     /// the process name matches before trimming, mirroring the PID-reuse
     /// defense in <see cref="SafeTerminateProcess"/>.
@@ -361,6 +400,14 @@ public static class ProcessOptimizerService
                         !string.Equals(p.ProcessName, expectedName, StringComparison.OrdinalIgnoreCase))
                     {
                         Trace.WriteLine($"[Deltempo] PID reuse detected on trim: PID {pid} was '{expectedName}' but is now '{p.ProcessName}'. Skipping.");
+                        continue;
+                    }
+
+                    // User exclusion list: pinned do-not-touch processes are
+                    // skipped even though they are not protected processes.
+                    if (IsUserExcludedFromTrim(p.ProcessName))
+                    {
+                        Trace.WriteLine($"[Deltempo] Skipping trim for user-excluded process: {p.ProcessName} (PID {pid})");
                         continue;
                     }
 

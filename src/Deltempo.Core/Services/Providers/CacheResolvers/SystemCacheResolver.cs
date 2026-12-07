@@ -139,17 +139,20 @@ public static class SystemCacheResolver
         return new List<string>
         {
             // Only genuinely disposable Defender material is proposed: the temporary
-            // files a scan leaves behind. The scan history (Scans\History), the
-            // signature rollback copies (Definition Updates\Backup), the support
-            // bundle and the QUARANTINE (which holds threats the user may still want
-            // to restore) are protected state - the platform ACLs them to SYSTEM, so
-            // an elevated cleaner cannot delete them either. They used to be listed
-            // here, which cost a scan of ~7,400 undeletable files per run and ended
-            // with 177 "failed" files and a take-ownership attempt against Defender's
-            // own directories. ProtectionPolicy still refuses them, so a resolver
-            // regression, a user rulepack or a stale settings entry cannot reintroduce
-            // them.
+            // files a scan leaves behind, plus the Support diagnostics bundle
+            // (MPLog*.log and dump .bin files, ~33 MB on the reference machine -
+            // the same figure PC Manager reports for Defender). The scan history
+            // (Scans\History), the signature rollback copies (Definition
+            // Updates\Backup) and the QUARANTINE (which holds threats the user may
+            // still want to restore) are protected state - the platform ACLs them
+            // to SYSTEM, so an elevated cleaner cannot delete them either. They
+            // used to be listed here, which cost a scan of ~7,400 undeletable
+            // files per run and ended with 177 "failed" files and a
+            // take-ownership attempt against Defender's own directories.
+            // ProtectionPolicy still refuses them, so a resolver regression, a
+            // user rulepack or a stale settings entry cannot reintroduce them.
             Path.Combine(progData, "Microsoft", "Windows Defender", "Scans", "Temp"),
+            Path.Combine(progData, "Microsoft", "Windows Defender", "Support"),
         };
     }
 
@@ -169,6 +172,11 @@ public static class SystemCacheResolver
             Path.Combine(winDir, "Debug"),
             Path.Combine(winDir, "System32", "LogFiles"),
             Path.Combine(winDir, "tracing"),
+            // Driver-install logs (setupapi.dev.log et al.) live in INF, not
+            // Logs. The whole INF folder is walked but per-file safety
+            // classification keeps the .inf/.pnf driver files protected;
+            // only the .log files surface as junk.
+            Path.Combine(winDir, "INF"),
             Path.Combine(progData, "Microsoft", "Diagnosis", "ETLLogs"),
             Path.Combine(progData, "Microsoft", "Diagnosis", "SoftLanding")
         };
@@ -179,7 +187,7 @@ public static class SystemCacheResolver
         var winDir = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
         var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
 
-        return new List<string>
+        var dirs = new List<string>
         {
             Path.Combine(winDir, "Minidump"),
             Path.Combine(winDir, "MEMORY.DMP"),
@@ -188,6 +196,48 @@ public static class SystemCacheResolver
             // NOTE: the %ProgramData%\Microsoft\Windows\WER tree is deliberately NOT listed
             // here: the Windows Error Reports scope owns it whole. Listing its
             // ReportArchive/ReportQueue/Temp here double-counted it in scan totals.
+        };
+
+        // chkdsk recovery fragments: after a repair run, orphaned file
+        // fragments land in a found.<nnn> folder at a volume root. They are
+        // safely disposable (chkdsk already gave up on linking them back),
+        // which is why PC Manager surfaces them as "OldChkDskFiles".
+        try
+        {
+            var fixedDrives = DriveInfo.GetDrives()
+                .Where(d => d.DriveType == DriveType.Fixed && d.IsReady)
+                .Select(d => d.RootDirectory.FullName);
+            foreach (string root in fixedDrives)
+            {
+                try
+                {
+                    foreach (string foundDir in Directory.EnumerateDirectories(root, "found.*", SearchOption.TopDirectoryOnly))
+                    {
+                        dirs.Add(foundDir);
+                    }
+                }
+                catch
+                {
+                    // Unreadable volume root: skip it, other scopes still scan.
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Trace.WriteLine($"[Deltempo] Fixed-drive enumeration warning: {ex.Message}");
+        }
+
+        return dirs;
+    }
+
+    public static List<string> ResolveRemoteDesktopCacheDirectories()
+    {
+        var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        return new List<string>
+        {
+            // Remote Desktop client's persistent bitmap cache (mstsc .bmc files).
+            // Pure cache: RDP rebuilds it on demand.
+            Path.Combine(localAppData, "Microsoft", "Terminal Server Client", "Cache")
         };
     }
 
@@ -371,14 +421,17 @@ public static class SystemCacheResolver
             Path.Combine(roamingAppData, "Code", "Cache"),
             Path.Combine(roamingAppData, "Code", "CachedData"),
             Path.Combine(roamingAppData, "Code", "CachedExtensions"),
+            Path.Combine(roamingAppData, "Code", "CachedExtensionVSIXs"),
             Path.Combine(roamingAppData, "Code", "GPUCache"),
             Path.Combine(roamingAppData, "Code", "Code Cache"),
             Path.Combine(roamingAppData, "Code", "logs"),
             Path.Combine(roamingAppData, "Cursor", "Cache"),
             Path.Combine(roamingAppData, "Cursor", "CachedData"),
+            Path.Combine(roamingAppData, "Cursor", "CachedExtensionVSIXs"),
             Path.Combine(roamingAppData, "Cursor", "GPUCache"),
             Path.Combine(roamingAppData, "Cursor", "Code Cache"),
             Path.Combine(roamingAppData, "Windsurf", "Cache"),
+            Path.Combine(roamingAppData, "Windsurf", "CachedExtensionVSIXs"),
             Path.Combine(roamingAppData, "Windsurf", "GPUCache"),
             Path.Combine(roamingAppData, "Notion", "Cache"),
             Path.Combine(roamingAppData, "Notion", "GPUCache"),

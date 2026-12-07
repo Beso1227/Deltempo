@@ -39,6 +39,31 @@ public class FileSafetyEngineTests
     }
 
     [Fact]
+    public void Analyze_InfDirectory_SetupApiLogsCleanableDriverInfsProtected()
+    {
+        // The Windows System Diagnostic Logs scope now includes %WinDir%\INF
+        // for the setupapi*.log driver-install logs. The .inf/.pnf driver
+        // files sharing that folder must never classify as cleanable junk.
+        // Synthetic metadata keeps this independent of whether the real
+        // setupapi.dev.log currently exists on the test machine.
+        var log = FileSafetyEngine.Analyze(
+            @"C:\Windows\INF\setupapi.dev.log",
+            fileName: "setupapi.dev.log",
+            sizeBytes: 4096,
+            lastModified: DateTime.UtcNow.AddDays(-2),
+            allowedRoot: @"C:\Windows\INF");
+        var inf = FileSafetyEngine.Analyze(
+            @"C:\Windows\INF\oem14.inf",
+            fileName: "oem14.inf",
+            sizeBytes: 4096,
+            lastModified: DateTime.UtcNow.AddDays(-2),
+            allowedRoot: @"C:\Windows\INF");
+
+        Assert.Equal(SafetyRiskTier.Safe, log.Tier);
+        Assert.NotEqual(SafetyRiskTier.Safe, inf.Tier);
+    }
+
+    [Fact]
     public void Analyze_FileModifiedRecentlyWith24HourShield_ReturnsReviewRequired()
     {
         string filePath = @"C:\Users\JohnDoe\AppData\Local\Temp\active_session.tmp";

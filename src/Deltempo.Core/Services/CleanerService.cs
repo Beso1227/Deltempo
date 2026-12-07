@@ -284,6 +284,23 @@ public partial class CleanerService
                 IsSelected = true
             },
 
+            // 12b. Remote Desktop Cache (PC Manager Match)
+            new TargetFolderInfo
+            {
+                Id = "RemoteDesktopCache",
+                Name = "Remote Desktop Cache",
+                Category = "Internet Cache",
+                CategoryColor = "#F59E0B",
+                SafetyBadge = "✓ SAFE • Cache",
+                SafetyBadgeColor = "#10B981",
+                Description = "Remote Desktop (mstsc) persistent bitmap cache",
+                FolderPath = "Remote Desktop Cache Pool",
+                IconGlyph = "\uE774",
+                RequiresAdmin = false,
+                HasAccess = true,
+                IsSelected = true
+            },
+
             // 13. GPU & DirectX Shaders
             new TargetFolderInfo
             {
@@ -807,6 +824,8 @@ public partial class CleanerService
 
     public static List<string> GetTemporaryInternetDirectories() => SystemCacheResolver.ResolveTemporaryInternetDirectories();
 
+    public static List<string> GetRemoteDesktopCacheDirectories() => SystemCacheResolver.ResolveRemoteDesktopCacheDirectories();
+
     public static List<string> GetDeliveryOptimizationDirectories() => SystemCacheResolver.ResolveDeliveryOptimizationDirectories();
 
     public static List<string> GetGpuShaderDirectories() => SystemCacheResolver.ResolveGpuShaderDirectories();
@@ -1024,9 +1043,27 @@ public partial class CleanerService
     {
         try
         {
-            var analysis = ComponentStoreAnalysisOverride != null
-                ? await ComponentStoreAnalysisOverride(ct).ConfigureAwait(false)
-                : await DismComponentStoreAnalyzer.AnalyzeAsync(ct).ConfigureAwait(false);
+            // DISM /AnalyzeComponentStore takes minutes (measured 165s of a
+            // 165s full scan on the reference machine; every other category
+            // finishes in about a second). The reclaimable figure only
+            // changes when Windows servicing runs, so a measurement younger
+            // than a week is reused and labeled with its date; the actual
+            // cleanup always runs DISM live regardless.
+            string cachePath = GetComponentStoreCachePath();
+            ComponentStoreAnalysis? analysis = null;
+            DateTime cacheMeasuredUtc = default;
+            bool fromCache = ComponentStoreAnalysisOverride == null &&
+                             TryLoadComponentStoreCache(cachePath, out analysis, out cacheMeasuredUtc);
+            if (!fromCache)
+            {
+                analysis = ComponentStoreAnalysisOverride != null
+                    ? await ComponentStoreAnalysisOverride(ct).ConfigureAwait(false)
+                    : await DismComponentStoreAnalyzer.AnalyzeAsync(ct).ConfigureAwait(false);
+                if (analysis is { HasData: true })
+                {
+                    SaveComponentStoreCache(cachePath, analysis);
+                }
+            }
             if (analysis == null || !analysis.HasData)
             {
                 UiInvoke(() =>
@@ -1066,13 +1103,15 @@ public partial class CleanerService
                 // so the actually-freeable bytes are usually far less). Label it as
                 // estimated everywhere it is shown as a scan result.
                 folder.StatusMessage = reclaimable > 0
-                    ? $"Ready: {TargetFolderInfo.FormatBytes(reclaimable)} reclaimable (estimated, {packages} packages)"
+                    ? $"Ready: {TargetFolderInfo.FormatBytes(reclaimable)} reclaimable (estimated, {packages} packages)" +
+                      (fromCache ? $" (measured {cacheMeasuredUtc:yyyy-MM-dd})" : string.Empty)
                     : "Clean (no reclaimable update payloads)";
             });
 
             logAction(
                 $"Windows Update Cleanup analysis: {TargetFolderInfo.FormatBytes(reclaimable)} reclaimable (estimated) across {packages} packages " +
-                $"(store {TargetFolderInfo.FormatBytes(analysis.ActualSizeBytes)}, cleanup recommended: {analysis.CleanupRecommended}).",
+                $"(store {TargetFolderInfo.FormatBytes(analysis.ActualSizeBytes)}, cleanup recommended: {analysis.CleanupRecommended})" +
+                (fromCache ? $" (cached measurement from {cacheMeasuredUtc:yyyy-MM-dd})" : string.Empty) + ".",
                 LogLevel.Info);
         }
         catch (OperationCanceledException)
@@ -1085,6 +1124,96 @@ public partial class CleanerService
             UiInvoke(() => folder.HasError = true);
             UiInvoke(() => folder.ErrorMessage = ex.Message);
             logAction($"Error analysing the Windows component store: {ex.Message}", LogLevel.Warning);
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Component-store analysis cache. DISM /AnalyzeComponentStore is a
+    // minutes-long servicing operation; its reclaimable figure only moves
+    // when Windows servicing runs. A measurement younger than this window
+    // is reused for scan display (always labeled with its date); the
+    // cleanup itself always runs DISM live.
+    // ------------------------------------------------------------------
+
+    private static readonly TimeSpan ComponentStoreCacheMaxAge = TimeSpan.FromDays(7);
+
+    private sealed record ComponentStoreCacheEntry(
+        DateTime MeasuredUtc,
+        long ActualSizeBytes,
+        long SharedWithWindowsBytes,
+        long BackupsAndDisabledFeaturesBytes,
+        long CacheAndTemporaryDataBytes,
+        int ReclaimablePackageCount,
+        bool CleanupRecommended,
+        DateTime? LastCleanupUtc);
+
+    internal static string GetComponentStoreCachePath() =>
+        Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "Deltempo", "component-store-cache.json");
+
+    internal static bool IsComponentStoreCacheFresh(DateTime measuredUtc, DateTime nowUtc)
+    {
+        TimeSpan age = nowUtc - measuredUtc;
+        return age >= TimeSpan.Zero && age <= ComponentStoreCacheMaxAge;
+    }
+
+    internal static bool TryLoadComponentStoreCache(string cachePath, out ComponentStoreAnalysis? analysis, out DateTime measuredUtc)
+    {
+        analysis = null;
+        measuredUtc = default;
+        try
+        {
+            if (!File.Exists(cachePath)) return false;
+
+            var entry = System.Text.Json.JsonSerializer.Deserialize<ComponentStoreCacheEntry>(File.ReadAllText(cachePath));
+            if (entry == null || !IsComponentStoreCacheFresh(entry.MeasuredUtc, DateTime.UtcNow))
+            {
+                return false;
+            }
+
+            measuredUtc = entry.MeasuredUtc;
+            analysis = new ComponentStoreAnalysis(
+                entry.ActualSizeBytes,
+                entry.SharedWithWindowsBytes,
+                entry.BackupsAndDisabledFeaturesBytes,
+                entry.CacheAndTemporaryDataBytes,
+                entry.ReclaimablePackageCount,
+                entry.CleanupRecommended,
+                entry.LastCleanupUtc);
+            return analysis.HasData;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    internal static void SaveComponentStoreCache(string cachePath, ComponentStoreAnalysis analysis)
+    {
+        try
+        {
+            string? dir = Path.GetDirectoryName(cachePath);
+            if (!string.IsNullOrEmpty(dir))
+            {
+                Directory.CreateDirectory(dir);
+            }
+
+            var entry = new ComponentStoreCacheEntry(
+                DateTime.UtcNow,
+                analysis.ActualSizeBytes,
+                analysis.SharedWithWindowsBytes,
+                analysis.BackupsAndDisabledFeaturesBytes,
+                analysis.CacheAndTemporaryDataBytes,
+                analysis.ReclaimablePackageCount,
+                analysis.CleanupRecommended,
+                analysis.LastCleanupUtc);
+            File.WriteAllText(cachePath, System.Text.Json.JsonSerializer.Serialize(entry));
+        }
+        catch
+        {
+            // The cache is an optimization only; a failed write must never
+            // break the scan that produced the measurement.
         }
     }
 
@@ -1748,6 +1877,7 @@ public partial class CleanerService
         else if (folder.Id == "WinSystemLogs") dirs.AddRange(GetWinSystemLogDirectories());
         else if (folder.Id == "SystemDumps") dirs.AddRange(GetSystemDumpDirectories());
         else if (folder.Id == "TemporaryInternetFiles") dirs.AddRange(GetTemporaryInternetDirectories());
+        else if (folder.Id == "RemoteDesktopCache") dirs.AddRange(GetRemoteDesktopCacheDirectories());
         else if (folder.Id == "SystemUsageTraces") dirs.Add(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Microsoft", "Windows", "Recent"));
         else if (folder.Id == "GpuShaderCaches") dirs.AddRange(GetGpuShaderDirectories());
         else if (folder.Id == "GamingLaunchers") dirs.AddRange(GetGamingLauncherDirectories());

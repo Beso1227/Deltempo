@@ -230,25 +230,40 @@ public static class WindowsDriverMaintenanceService
                 return null;
             }
 
-            using var reader = new StringReader(output);
-            string? line;
-            while ((line = reader.ReadLine()) != null)
-            {
-                line = line.Trim();
-                if (line.StartsWith("Driver Name:", StringComparison.OrdinalIgnoreCase))
-                {
-                    string inf = line.Substring("Driver Name:".Length).Trim();
-                    if (!string.IsNullOrEmpty(inf) && inf.StartsWith("oem", StringComparison.OrdinalIgnoreCase))
-                    {
-                        activeInfs.Add(inf);
-                    }
-                }
-            }
+            return ParseBoundDriverInfs(output);
         }
         catch (Exception ex)
         {
             Trace.WriteLine($"[Deltempo] GetActiveDeviceDriverInfs error: {ex.Message}");
             return null;
+        }
+    }
+
+    /// <summary>
+    /// Extracts the driver packages actually bound to a device from
+    /// pnputil /enum-devices /drivers output. Only the flush-left
+    /// "Driver Name:" line is the device's active driver; the indented
+    /// "Matching Drivers" ranked list below it reuses the same label and
+    /// includes outranked (superseded) packages, which must not be treated
+    /// as bound. Internal for tests.
+    /// </summary>
+    internal static HashSet<string> ParseBoundDriverInfs(string output)
+    {
+        var activeInfs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        using var reader = new StringReader(output);
+        string? line;
+        while ((line = reader.ReadLine()) != null)
+        {
+            if (!line.StartsWith("Driver Name:", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            string inf = line.Substring("Driver Name:".Length).Trim();
+            if (!string.IsNullOrEmpty(inf) && inf.StartsWith("oem", StringComparison.OrdinalIgnoreCase))
+            {
+                activeInfs.Add(inf);
+            }
         }
 
         return activeInfs;
@@ -434,7 +449,15 @@ public static class WindowsDriverMaintenanceService
             if (candidates.Count == 0) return result;
 
             string repoDir = GetDriverStoreRepositoryPath();
-            var index = BuildRepositoryIndex(repoDir, ct);
+            // Only candidate originals are ever looked up in the index, so
+            // scope the (hashing) index build to them: hashing every INF in
+            // the store (~800 folders) per scan bought nothing for the
+            // packages that are actually being sized.
+            var candidateOriginals = candidates
+                .Select(p => p.OriginalName)
+                .Where(n => !string.IsNullOrWhiteSpace(n))
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var index = BuildRepositoryIndex(repoDir, ct, candidateOriginals);
             var assignedFolders = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var folderSizes = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
 
@@ -816,7 +839,7 @@ public static class WindowsDriverMaintenanceService
         public Dictionary<string, List<string>> FoldersByOriginalName { get; } = new(StringComparer.OrdinalIgnoreCase);
     }
 
-    private static RepositoryIndex BuildRepositoryIndex(string repoDir, CancellationToken ct)
+    private static RepositoryIndex BuildRepositoryIndex(string repoDir, CancellationToken ct, ISet<string> candidateOriginalNames)
     {
         var index = new RepositoryIndex();
         if (!Directory.Exists(repoDir)) return index;
@@ -841,6 +864,11 @@ public static class WindowsDriverMaintenanceService
             if (underscore <= 0) continue;
 
             string originalName = folderName[..underscore];
+            if (!candidateOriginalNames.Contains(originalName))
+            {
+                continue;
+            }
+
             if (!index.FoldersByOriginalName.TryGetValue(originalName, out var list))
             {
                 list = new List<string>();

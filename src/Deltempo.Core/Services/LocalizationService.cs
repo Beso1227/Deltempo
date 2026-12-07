@@ -1047,6 +1047,33 @@ public static class LocalizationService
                 };
                 break;
 
+            case "RemoteDesktopCache":
+                target.Name = CurrentLanguage switch
+                {
+                    "ar" => "كاش سطح المكتب البعيد",
+                    "es" => "Caché de Escritorio Remoto",
+                    "fr" => "Cache Bureau à distance",
+                    "de" => "Remotedesktop-Cache",
+                    _ => "Remote Desktop Cache"
+                };
+                target.Category = CurrentLanguage switch
+                {
+                    "ar" => "كاش الإنترنت",
+                    "es" => "Caché de Internet",
+                    "fr" => "Cache Internet",
+                    "de" => "Internet-Cache",
+                    _ => "Internet Cache"
+                };
+                target.Description = CurrentLanguage switch
+                {
+                    "ar" => "ذاكرة التخزين المؤقت المستمرة لصور سطح المكتب البعيد (mstsc)",
+                    "es" => "Caché persistente de mapas de bits del cliente de Escritorio remoto (mstsc)",
+                    "fr" => "Cache bitmap persistant du client Bureau à distance (mstsc)",
+                    "de" => "Persistenter Bitmap-Cache des Remotedesktop-Clients (mstsc)",
+                    _ => "Remote Desktop (mstsc) persistent bitmap cache"
+                };
+                break;
+
             case "GpuShaderCaches":
                 target.Name = CurrentLanguage switch
                 {
