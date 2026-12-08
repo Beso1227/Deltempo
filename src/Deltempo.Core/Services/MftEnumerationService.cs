@@ -1,0 +1,422 @@
+using System;
+using System.Collections.Generic;
+using System.ComponentModel;
+using System.IO;
+using System.Linq;
+using System.Runtime.InteropServices;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.Win32.SafeHandles;
+
+namespace WinTempCleaner.Services;
+
+/// <summary>
+/// Optional turbo enumeration of a volume through the NTFS USN
+/// journal (<c>FSCTL_ENUM_USN_DATA</c>): the filesystem's own file
+/// table instead of directory-by-directory stat calls. Requires
+/// administrator rights and an NTFS volume; every failure mode is
+/// reported as unavailable rather than guessed around.
+/// </summary>
+public static class MftEnumerationService
+{
+    private const uint FSCTL_ENUM_USN_DATA = 0x000900B3;
+    private const uint FILE_ATTRIBUTE_DIRECTORY = 0x00000010;
+    private const uint FILE_ATTRIBUTE_REPARSE_POINT = 0x00000400;
+    private const uint UsnReasonRenameOldName = 0x00002000;
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MFT_ENUM_DATA_V0
+    {
+        public ulong StartFileReferenceNumber;
+        public ulong LowUsn;
+        public ulong HighUsn;
+    }
+
+    [StructLayout(LayoutKind.Sequential, Pack = 1)]
+    private struct USN_RECORD_V2
+    {
+        public uint RecordLength;
+        public ushort MajorVersion;
+        public ushort MinorVersion;
+        public ulong FileReferenceNumber;
+        public ulong ParentFileReferenceNumber;
+        public ulong Usn;
+        public long TimeStamp;
+        public uint Reason;
+        public uint SourceInfo;
+        public uint SecurityId;
+        public uint FileAttributes;
+        public ushort FileNameLength;
+        public ushort FileNameOffset;
+        // Followed by the UTF-16LE file name.
+    }
+
+    private sealed class RawEntry
+    {
+        public ulong Id;
+        public ulong ParentId;
+        public string Name = string.Empty;
+        public long Size;
+        public DateTime LastWriteUtc;
+        public bool IsDirectory;
+        public bool IsReparse;
+    }
+
+    /// <summary>
+    /// True when this process runs elevated and the volume root is
+    /// NTFS — the two preconditions for a $MFT/USN walk.
+    /// </summary>
+    public static bool IsAvailableFor(string volumeRoot)
+    {
+        try
+        {
+            if (!ElevationService.IsRunAsAdmin())
+            {
+                return false;
+            }
+
+            string root = Path.GetPathRoot(Path.GetFullPath(volumeRoot)) ?? volumeRoot;
+            var drive = new DriveInfo(root);
+            return drive.IsReady &&
+                string.Equals(drive.DriveFormat, "NTFS", StringComparison.OrdinalIgnoreCase);
+        }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or IOException or ArgumentException or InvalidOperationException)
+        {
+            return false;
+        }
+    }
+
+    public static bool TryScanFolder(string rootPath, out FolderScanSnapshot? snapshot, out string unavailableReason)
+    {
+        snapshot = null;
+        unavailableReason = string.Empty;
+
+        if (!ElevationService.IsRunAsAdmin())
+        {
+            unavailableReason = "Administrator rights are required for $MFT enumeration.";
+            return false;
+        }
+
+        string fullRoot;
+        try
+        {
+            fullRoot = Path.GetFullPath(rootPath);
+        }
+        catch (Exception ex) when (ex is ArgumentException or PathTooLongException)
+        {
+            unavailableReason = ex.Message;
+            return false;
+        }
+
+        if (!Directory.Exists(fullRoot))
+        {
+            unavailableReason = "Folder does not exist.";
+            return false;
+        }
+
+        string volumeRoot = Path.GetPathRoot(fullRoot) ?? fullRoot;
+        try
+        {
+            var drive = new DriveInfo(volumeRoot);
+            if (!drive.IsReady || !string.Equals(drive.DriveFormat, "NTFS", StringComparison.OrdinalIgnoreCase))
+            {
+                unavailableReason = "Turbo enumeration requires an NTFS volume.";
+                return false;
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            unavailableReason = ex.Message;
+            return false;
+        }
+
+        try
+        {
+            snapshot = ScanVolumeViaUsn(fullRoot, volumeRoot);
+            return true;
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or Win32Exception or InvalidOperationException)
+        {
+            unavailableReason = ex.Message;
+            snapshot = null;
+            return false;
+        }
+    }
+
+    public static async Task<FolderScanSnapshot> ScanFolderTurboAsync(
+        string rootPath,
+        CancellationToken cancellationToken = default,
+        bool requireTurbo = false)
+    {
+        return await Task.Run(() =>
+        {
+            if (TryScanFolder(rootPath, out var snapshot, out string reason))
+            {
+                return snapshot!;
+            }
+
+            if (requireTurbo)
+            {
+                throw new InvalidOperationException(reason);
+            }
+
+            return FolderScanHistoryService.ScanFolderAsync(rootPath, cancellationToken)
+                .GetAwaiter().GetResult();
+        }, cancellationToken).ConfigureAwait(false);
+    }
+
+    private static FolderScanSnapshot ScanVolumeViaUsn(string fullRoot, string volumeRoot)
+    {
+        var stopwatch = System.Diagnostics.Stopwatch.StartNew();
+        string volumeHandlePath = volumeRoot.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        using var handle = CreateFileHandle(volumeHandlePath);
+        if (handle.IsInvalid)
+        {
+            throw new Win32Exception(Marshal.GetLastWin32Error(), "Opening the volume for USN enumeration failed.");
+        }
+
+        var all = new Dictionary<ulong, RawEntry>();
+        var recordBuffer = new byte[64 * 1024];
+        var enumData = new MFT_ENUM_DATA_V0 { StartFileReferenceNumber = 0, LowUsn = 0, HighUsn = ulong.MaxValue };
+        int dataSize = Marshal.SizeOf<MFT_ENUM_DATA_V0>();
+
+        while (true)
+        {
+            IntPtr dataPtr = Marshal.AllocHGlobal(dataSize);
+            try
+            {
+                Marshal.StructureToPtr(enumData, dataPtr, false);
+                bool ok = DeviceIoControl(
+                    handle,
+                    FSCTL_ENUM_USN_DATA,
+                    dataPtr,
+                    dataSize,
+                    recordBuffer,
+                    recordBuffer.Length,
+                    out uint bytesReturned,
+                    IntPtr.Zero);
+                int error = ok ? 0 : Marshal.GetLastWin32Error();
+                if (!ok)
+                {
+                    if (error == 38)
+                    {
+                        break;
+                    }
+
+                    throw new Win32Exception(error, "FSCTL_ENUM_USN_DATA failed.");
+                }
+
+                if (bytesReturned < 16)
+                {
+                    break;
+                }
+
+                ulong nextStart = BitConverter.ToUInt64(recordBuffer, 0);
+                int offset = 16;
+                while (offset + Marshal.SizeOf<USN_RECORD_V2>() <= bytesReturned)
+                {
+                    var record = Marshal.PtrToStructure<USN_RECORD_V2>(
+                        Marshal.UnsafeAddrOfPinnedArrayElement(recordBuffer, offset));
+                    int nameBytes = record.FileNameLength;
+                    string name = nameBytes > 0 && offset + record.FileNameOffset + nameBytes <= bytesReturned
+                        ? System.Text.Encoding.Unicode.GetString(recordBuffer, offset + record.FileNameOffset, nameBytes)
+                        : string.Empty;
+
+                    if ((record.Reason & UsnReasonRenameOldName) == 0)
+                    {
+                        all[record.FileReferenceNumber] = new RawEntry
+                        {
+                            Id = record.FileReferenceNumber,
+                            ParentId = record.ParentFileReferenceNumber,
+                            Name = name,
+                            Size = 0,
+                            LastWriteUtc = DateTime.FromFileTimeUtc(record.TimeStamp),
+                            IsDirectory = (record.FileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0,
+                            IsReparse = (record.FileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0,
+                        };
+                    }
+
+                    if (record.RecordLength == 0)
+                    {
+                        break;
+                    }
+
+                    offset += (int)record.RecordLength;
+                }
+
+                if (nextStart == enumData.StartFileReferenceNumber)
+                {
+                    break;
+                }
+
+                enumData.StartFileReferenceNumber = nextStart;
+            }
+            finally
+            {
+                Marshal.FreeHGlobal(dataPtr);
+            }
+        }
+
+        // File sizes are not in the USN record; fill them from the
+        // assembled paths (directories still need no stat).
+        var snapshot = new FolderScanSnapshot
+        {
+            RootPath = fullRoot,
+            CreatedUtc = DateTime.UtcNow,
+        };
+
+        foreach (var entry in all.Values)
+        {
+            if (entry.IsDirectory)
+            {
+                continue;
+            }
+
+            string? fullPath = ReconstructPath(entry, all, volumeRoot);
+            if (fullPath == null)
+            {
+                snapshot.RefusedCount++;
+                if (snapshot.RefusedPaths.Count < 50)
+                {
+                    snapshot.RefusedPaths.Add(volumeRoot + entry.Name);
+                }
+
+                continue;
+            }
+
+            if (!IsUnderRoot(fullPath, fullRoot))
+            {
+                continue;
+            }
+
+            if (entry.IsReparse)
+            {
+                snapshot.RefusedCount++;
+                if (snapshot.RefusedPaths.Count < 50)
+                {
+                    snapshot.RefusedPaths.Add(fullPath);
+                }
+
+                continue;
+            }
+
+            long size = 0;
+            DateTime lastAccess = entry.LastWriteUtc;
+            try
+            {
+                var info = new FileInfo(fullPath);
+                if (info.Exists)
+                {
+                    size = info.Length;
+                    lastAccess = info.LastAccessTimeUtc;
+                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                snapshot.RefusedCount++;
+                continue;
+            }
+
+            snapshot.Entries.Add(new FolderScanEntry
+            {
+                RelativePath = Path.GetRelativePath(fullRoot, fullPath),
+                SizeBytes = size,
+                LastWriteUtc = entry.LastWriteUtc,
+                LastAccessUtc = lastAccess,
+            });
+            snapshot.TotalBytes += size;
+        }
+
+        snapshot.Entries.Sort((a, b) => string.Compare(a.RelativePath, b.RelativePath, StringComparison.OrdinalIgnoreCase));
+        snapshot.Entries = snapshot.Entries
+            .GroupBy(e => e.RelativePath, StringComparer.OrdinalIgnoreCase)
+            .Select(g => g.First())
+            .OrderBy(e => e.RelativePath, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        snapshot.FileCount = snapshot.Entries.Count;
+        snapshot.TotalBytes = snapshot.Entries.Sum(e => e.SizeBytes);
+        stopwatch.Stop();
+        snapshot.ScanDurationMs = stopwatch.ElapsedMilliseconds;
+        return snapshot;
+    }
+
+    private static string? ReconstructPath(RawEntry entry, Dictionary<ulong, RawEntry> all, string volumeRoot)
+    {
+        var parts = new List<string>();
+        var current = entry;
+        int guard = 0;
+        while (current != null && guard++ < 256)
+        {
+            if (current.Name.Length == 0)
+            {
+                return null;
+            }
+
+            parts.Add(current.Name);
+            if (!all.TryGetValue(current.ParentId, out var parent))
+            {
+                break;
+            }
+
+            if (parent.ParentId == parent.Id)
+            {
+                break;
+            }
+
+            current = parent;
+        }
+
+        if (guard >= 256)
+        {
+            return null;
+        }
+
+        parts.Reverse();
+        string relative = string.Join(Path.DirectorySeparatorChar.ToString(), parts);
+        return Path.Combine(volumeRoot, relative);
+    }
+
+    private static bool IsUnderRoot(string fullPath, string fullRoot)
+    {
+        string root = fullRoot.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        return string.Equals(fullPath, root, StringComparison.OrdinalIgnoreCase) ||
+            fullPath.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static SafeFileHandle CreateFileHandle(string volumePath)
+    {
+        return CreateFile(
+            @"\\" + volumePath + @"\",
+            0x80000000,
+            FileShare.ReadWrite | FileShare.Delete,
+            IntPtr.Zero,
+            FileMode.Open,
+            0,
+            IntPtr.Zero);
+    }
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern SafeFileHandle CreateFile(
+        string lpFileName,
+        uint dwDesiredAccess,
+        FileShare dwShareMode,
+        IntPtr lpSecurityAttributes,
+        FileMode dwCreationDisposition,
+        uint dwFlagsAndAttributes,
+        IntPtr hTemplateFile);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool DeviceIoControl(
+        SafeFileHandle hDevice,
+        uint dwIoControlCode,
+        IntPtr lpInBuffer,
+        int nInBufferSize,
+        byte[] lpOutBuffer,
+        int nOutBufferSize,
+        out uint lpBytesReturned,
+        IntPtr lpOverlapped);
+}

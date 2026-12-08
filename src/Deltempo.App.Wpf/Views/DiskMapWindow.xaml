@@ -47,6 +47,9 @@
             <CheckBox x:Name="DiskMapLiveCheckBox" Grid.Column="3" Margin="10,0,0,0" VerticalAlignment="Center"
                       Foreground="{DynamicResource TextMediumBrush}" FontSize="12"
                       Checked="DiskMapLive_Toggled" Unchecked="DiskMapLive_Toggled"/>
+            <CheckBox x:Name="DiskMapTurboCheckBox" Grid.Column="4" Margin="10,0,0,0" VerticalAlignment="Center"
+                      Foreground="{DynamicResource TextMediumBrush}" FontSize="12"
+                      Checked="DiskMapTurbo_Toggled" Unchecked="DiskMapTurbo_Toggled"/>
         </Grid>
 
         <!-- Query + budget + forecast line -->

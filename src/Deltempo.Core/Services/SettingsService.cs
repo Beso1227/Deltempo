@@ -170,6 +170,7 @@ public class AppSettings
     public long UndoVaultMaxBytes { get; set; } = 0;
     public int UndoVaultRetentionDays { get; set; } = 30;
     public List<FolderBudgetSetting> FolderBudgets { get; set; } = new();
+    public bool UseMftTurboScan { get; set; } = false;
     public bool AutoCleanPreviewFirstRun { get; set; } = true;
     public long AutoCleanMaxBytesPerRun { get; set; } = 0;
     public long AutoCleanMaxBytesPerWeek { get; set; } = 0;

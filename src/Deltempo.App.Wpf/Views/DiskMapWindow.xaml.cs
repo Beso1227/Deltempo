@@ -58,6 +58,8 @@ public partial class DiskMapWindow : Window
         DiskMapFilterBtn.Content = LocalizationService.Get("DiskMapQueryFilter");
         DiskMapQueryTextBox.ToolTip = LocalizationService.Get("DiskMapQueryPlaceholder");
         DiskMapBudgetBtn.Content = LocalizationService.Get("DiskMapBudget");
+        DiskMapTurboCheckBox.Content = LocalizationService.Get("DiskMapTurbo");
+        DiskMapTurboCheckBox.IsChecked = SettingsService.Current.UseMftTurboScan;
         DiskMapLiveCheckBox.Content = LocalizationService.Get("DiskMapLive");
         _liveTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
         _liveTimer.Tick += LiveTimer_Tick;
@@ -123,7 +125,7 @@ public partial class DiskMapWindow : Window
             _busy = true;
             try
             {
-                _snapshot = await FolderScanHistoryService.ScanFolderAsync(_snapshot.RootPath);
+                _snapshot = await ScanWithSettingsAsync(_snapshot.RootPath);
                 _filteredEntries = null;
                 DiskMapOffloadFilteredBtn.Visibility = Visibility.Collapsed;
                 DiskMapQueryTextBox.Text = string.Empty;
@@ -140,6 +142,22 @@ public partial class DiskMapWindow : Window
                 _busy = false;
             }
         }
+    }
+
+    private void DiskMapTurbo_Toggled(object sender, RoutedEventArgs e)
+    {
+        SettingsService.Update(s => s.UseMftTurboScan = DiskMapTurboCheckBox.IsChecked == true);
+    }
+
+    private async System.Threading.Tasks.Task<FolderScanSnapshot> ScanWithSettingsAsync(string path)
+    {
+        if (SettingsService.Current.UseMftTurboScan &&
+            MftEnumerationService.IsAvailableFor(path))
+        {
+            return await MftEnumerationService.ScanFolderTurboAsync(path, requireTurbo: false);
+        }
+
+        return await FolderScanHistoryService.ScanFolderAsync(path);
     }
 
     private void DiskMapBrowse_Click(object sender, RoutedEventArgs e)
@@ -176,7 +194,7 @@ public partial class DiskMapWindow : Window
         DiskMapStatusText.Text = LocalizationService.Get("DiskMapScanning");
         try
         {
-            var snapshot = await FolderScanHistoryService.ScanFolderAsync(path);
+            var snapshot = await ScanWithSettingsAsync(path);
 
             var previous = FolderScanHistoryService.LoadSnapshots(path);
             string diffText = string.Empty;
