@@ -204,6 +204,10 @@ public partial class MainWindow
             s.EnableAutoPilot = defaults.EnableAutoPilot;
             s.MinimizeToTray = defaults.MinimizeToTray;
             s.AutoCleanNotify = defaults.AutoCleanNotify;
+            s.AutoCleanPreviewFirstRun = defaults.AutoCleanPreviewFirstRun;
+            s.AutoCleanMaxBytesPerRun = 0;
+            s.AutoCleanMaxBytesPerWeek = 0;
+            s.AutoCleanAskAboveBytes = 0;
             s.SoundEnabled = defaults.SoundEnabled;
             s.SendToRecycleBin = defaults.SendToRecycleBin;
             s.LowDiskAlertEnabled = defaults.LowDiskAlertEnabled;
@@ -310,6 +314,22 @@ public partial class MainWindow
 
     private void StopAiModelAutoRefresh() => _aiModelAutoRefreshTimer?.Stop();
 
+    private static long ParseCapTextBox(string? text)
+    {
+        string trimmed = (text ?? string.Empty).Trim();
+        if (trimmed.Length == 0)
+        {
+            return 0;
+        }
+
+        if (char.IsDigit(trimmed[^1]))
+        {
+            trimmed += "GB";
+        }
+
+        return Math.Max(0, CleanerService.ParseSizeStringToBytes(trimmed));
+    }
+
     private void SaveSettings_Click(object sender, RoutedEventArgs e)
     {
         // Validate the AI card before writing anything. Saving a provider with no key used
@@ -343,6 +363,13 @@ public partial class MainWindow
             s.EnableAutoPilot = SettingsAutoPilotCheckBox.IsChecked == true;
             s.MinimizeToTray = SettingsTrayCheckBox.IsChecked == true;
             s.AutoCleanNotify = SettingsNotifyCheckBox.IsChecked == true;
+            if (SettingsAutoCleanPreviewCheckBox != null)
+            {
+                s.AutoCleanPreviewFirstRun = SettingsAutoCleanPreviewCheckBox.IsChecked == true;
+                s.AutoCleanMaxBytesPerRun = ParseCapTextBox(SettingsAutoCleanPerRunTextBox.Text);
+                s.AutoCleanMaxBytesPerWeek = ParseCapTextBox(SettingsAutoCleanPerWeekTextBox.Text);
+                s.AutoCleanAskAboveBytes = ParseCapTextBox(SettingsAutoCleanAskAboveTextBox.Text);
+            }
             s.SoundEnabled = SettingsSoundCheckBox.IsChecked == true;
             s.DiagnosticLoggingEnabled = SettingsDiagnosticLoggingCheckBox?.IsChecked == true;
             if (SettingsAiCacheRetentionComboBox?.SelectedItem is ComboBoxItem retentionItem &&

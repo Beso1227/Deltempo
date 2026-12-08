@@ -546,6 +546,13 @@ public partial class MainWindow : Window
             SettingsAutoPilotCheckBox.IsChecked = SettingsService.Current.EnableAutoPilot;
             SettingsTrayCheckBox.IsChecked = SettingsService.Current.MinimizeToTray;
             SettingsNotifyCheckBox.IsChecked = SettingsService.Current.AutoCleanNotify;
+            if (SettingsAutoCleanPreviewCheckBox != null)
+            {
+                SettingsAutoCleanPreviewCheckBox.IsChecked = SettingsService.Current.AutoCleanPreviewFirstRun;
+                SettingsAutoCleanPerRunTextBox.Text = SettingsService.Current.AutoCleanMaxBytesPerRun > 0 ? TargetFolderInfo.FormatBytes(SettingsService.Current.AutoCleanMaxBytesPerRun) : string.Empty;
+                SettingsAutoCleanPerWeekTextBox.Text = SettingsService.Current.AutoCleanMaxBytesPerWeek > 0 ? TargetFolderInfo.FormatBytes(SettingsService.Current.AutoCleanMaxBytesPerWeek) : string.Empty;
+                SettingsAutoCleanAskAboveTextBox.Text = SettingsService.Current.AutoCleanAskAboveBytes > 0 ? TargetFolderInfo.FormatBytes(SettingsService.Current.AutoCleanAskAboveBytes) : string.Empty;
+            }
             SettingsSoundCheckBox.IsChecked = SettingsService.Current.SoundEnabled;
             SettingsDiagnosticLoggingCheckBox.IsChecked = SettingsService.Current.DiagnosticLoggingEnabled;
 

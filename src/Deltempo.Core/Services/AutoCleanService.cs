@@ -132,6 +132,30 @@ public static class AutoCleanService
             using var cts = new CancellationTokenSource();
             Volatile.Write(ref _currentRunCts, cts);
 
+            // Autopilot rails: first run previews, weekly cap blocks, and
+            // per-run / ask-above thresholds stop the sweep between categories.
+            var gate = AutoCleanPolicyService.EvaluateStart(
+                SettingsService.Current, AutoCleanPolicyService.LoadHistory());
+            if (gate.Decision == AutoCleanGateDecision.PreviewOnly)
+            {
+                AutoCleanPolicyService.RecordRun(0, 0, wasPreview: true);
+                System.Diagnostics.Trace.WriteLine($"[Deltempo] Auto-clean preview-only first run: {gate.Reason}");
+                if (SettingsService.Current.AutoCleanNotify)
+                {
+                    TrayService.ShowNotification("Deltempo Auto-Pilot Guardian", gate.Reason);
+                }
+
+                return;
+            }
+
+            if (gate.Decision == AutoCleanGateDecision.WeeklyCapReached)
+            {
+                System.Diagnostics.Trace.WriteLine($"[Deltempo] Auto-clean skipped: {gate.Reason}");
+                return;
+            }
+
+            string? stoppedReason = null;
+
             long totalFreed = 0;
             int totalFiles = 0;
             int totalFailed = 0;
@@ -145,6 +169,15 @@ public static class AutoCleanService
             {
                 // Honour a StopAutoClean request instead of running every remaining target.
                 if (cts.IsCancellationRequested) break;
+
+                var (shouldStop, reason) = AutoCleanPolicyService.ShouldStopBeforeNextTarget(
+                    SettingsService.Current, totalFreed);
+                if (shouldStop)
+                {
+                    stoppedReason = reason;
+                    System.Diagnostics.Trace.WriteLine($"[Deltempo] Auto-clean stopped early: {reason}");
+                    break;
+                }
 
                 categoriesAttempted++;
                 try
@@ -168,14 +201,18 @@ public static class AutoCleanService
                 }
             }
 
+            AutoCleanPolicyService.RecordRun(totalFreed, totalFiles, wasPreview: false);
+
             if (totalFreed > 0 && SettingsService.Current.AutoCleanNotify)
             {
                 TrayService.ShowNotification(
                     "Deltempo Auto-Pilot Guardian",
                     categoriesFailed > 0
                         ? $"Reclaimed {TargetFolderInfo.FormatBytes(totalFreed)} of background junk across {totalFiles:N0} files, " +
-                          $"but {categoriesFailed} of {categoriesAttempted} categories reported errors."
-                        : $"Silently reclaimed {TargetFolderInfo.FormatBytes(totalFreed)} of background junk across {totalFiles:N0} files.");
+                          $"but {categoriesFailed} of {categoriesAttempted} categories reported errors." +
+                          (stoppedReason != null ? $" {stoppedReason}" : string.Empty)
+                        : $"Silently reclaimed {TargetFolderInfo.FormatBytes(totalFreed)} of background junk across {totalFiles:N0} files." +
+                          (stoppedReason != null ? $" {stoppedReason}" : string.Empty));
             }
 
             // Background RAM Guardian: opt-in, and only when memory telemetry is actually valid.

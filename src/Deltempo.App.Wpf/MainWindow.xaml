@@ -3047,6 +3047,49 @@
                                                           VerticalAlignment="Center"/>
                                             </Grid>
 
+                                            <Grid Margin="0,4,0,8">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel Grid.Column="0">
+                                                    <TextBlock Text="Preview First Auto-Clean Run"
+                                                               FontSize="12.5"
+                                                               FontWeight="SemiBold"
+                                                               Foreground="{DynamicResource TextHighBrush}"/>
+                                                    <TextBlock Text="The first unattended run only records a preview and deletes nothing"
+                                                               FontSize="10.5"
+                                                               Foreground="{DynamicResource TextMutedBrush}"/>
+                                                </StackPanel>
+                                                <CheckBox Grid.Column="1"
+                                                          x:Name="SettingsAutoCleanPreviewCheckBox"
+                                                          Style="{DynamicResource ModernSwitchCheckBox}"
+                                                          FocusVisualStyle="{DynamicResource AccessibleFocusVisualStyle}"
+                                                          IsChecked="True"
+                                                          VerticalAlignment="Center"/>
+                                            </Grid>
+
+                                            <Grid Margin="0,4,0,8">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="130"/>
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel Grid.Column="0">
+                                                    <TextBlock Text="Auto-Clean Byte Caps"
+                                                               FontSize="12.5"
+                                                               FontWeight="SemiBold"
+                                                               Foreground="{DynamicResource TextHighBrush}"/>
+                                                    <TextBlock Text="Per run / per week caps and ask-first threshold. 0 or empty = off (e.g. 10GB)"
+                                                               FontSize="10.5"
+                                                               Foreground="{DynamicResource TextMutedBrush}"/>
+                                                </StackPanel>
+                                                <StackPanel Grid.Column="1">
+                                                    <TextBox x:Name="SettingsAutoCleanPerRunTextBox" Margin="0,0,0,5" Padding="6,3"/>
+                                                    <TextBox x:Name="SettingsAutoCleanPerWeekTextBox" Margin="0,0,0,5" Padding="6,3"/>
+                                                    <TextBox x:Name="SettingsAutoCleanAskAboveTextBox" Padding="6,3"/>
+                                                </StackPanel>
+                                            </Grid>
+
                                             <Grid Margin="0,4,0,0">
                                                 <Grid.ColumnDefinitions>
                                                     <ColumnDefinition Width="*"/>
