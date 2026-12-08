@@ -74,17 +74,21 @@
                 <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
             <TextBlock x:Name="DiskMapStatusText" Grid.Column="0" VerticalAlignment="Center"
                        FontSize="12" Foreground="{DynamicResource TextMutedBrush}"
                        TextTrimming="CharacterEllipsis"/>
-            <Button x:Name="DiskMapOffloadBtn" Grid.Column="1" Margin="0,0,8,0"
+            <Button x:Name="DiskMapVolumeBtn" Grid.Column="1" Margin="0,0,8,0"
+                    Style="{DynamicResource PillButton}" Padding="12,6"
+                    Click="DiskMapVolume_Click"/>
+            <Button x:Name="DiskMapOffloadBtn" Grid.Column="2" Margin="0,0,8,0"
                     Style="{DynamicResource PillButton}" Padding="12,6"
                     Click="DiskMapOffload_Click"/>
-            <Button x:Name="DiskMapRecycleBtn" Grid.Column="2" Margin="0,0,8,0"
+            <Button x:Name="DiskMapRecycleBtn" Grid.Column="3" Margin="0,0,8,0"
                     Style="{DynamicResource PillButton}" Padding="12,6"
                     Click="DiskMapRecycle_Click"/>
-            <Button x:Name="DiskMapCloseBtn" Grid.Column="3"
+            <Button x:Name="DiskMapCloseBtn" Grid.Column="4"
                     Style="{DynamicResource PillButton}" Padding="12,6"
                     Click="DiskMapClose_Click"/>
         </Grid>

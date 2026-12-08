@@ -35,6 +35,7 @@ public partial class DiskMapWindow : Window
         DiskMapSubtitleText.Text = LocalizationService.Get("DiskMapSubtitle");
         DiskMapBrowseBtn.Content = LocalizationService.Get("DiskMapBrowse");
         DiskMapScanBtn.Content = LocalizationService.Get("DiskMapScan");
+        DiskMapVolumeBtn.Content = LocalizationService.Get("DiskMapVolume");
         DiskMapOffloadBtn.Content = LocalizationService.Get("DiskMapOffload");
         DiskMapRecycleBtn.Content = LocalizationService.Get("DiskMapRecycleFile");
         DiskMapCloseBtn.Content = LocalizationService.Get("DiskMapClose");
@@ -166,6 +167,23 @@ public partial class DiskMapWindow : Window
     private void DiskMapCanvas_SizeChanged(object sender, SizeChangedEventArgs e)
     {
         Render();
+    }
+
+    private void DiskMapVolume_Click(object sender, RoutedEventArgs e)
+    {
+        if (_snapshot == null)
+        {
+            return;
+        }
+
+        var statement = VolumeAccountingService.ProbeVolume(
+            _snapshot.RootPath, _snapshot.Entries, _snapshot.RefusedCount);
+        MessageBox.Show(
+            this,
+            VolumeAccountingService.FormatReceipt(statement),
+            LocalizationService.Get("DiskMapVolume"),
+            MessageBoxButton.OK,
+            MessageBoxImage.Information);
     }
 
     private void DiskMapClose_Click(object sender, RoutedEventArgs e)

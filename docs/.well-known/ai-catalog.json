@@ -60,8 +60,8 @@
     "scoop": "scoop bucket add deltempo https://github.com/Beso1227/Deltempo; scoop install deltempo/deltempo"
   },
   "documentation": "https://beso1227.github.io/Deltempo/docs/",
-  "llms_context": "https://beso1227.github.io/Deltempo/llms.txt?v=48271bae2c0d",
-  "llms_full_context": "https://beso1227.github.io/Deltempo/llms-full.txt?v=48271bae2c0d",
+  "llms_context": "https://beso1227.github.io/Deltempo/llms.txt?v=3e5134846a71",
+  "llms_full_context": "https://beso1227.github.io/Deltempo/llms-full.txt?v=3e5134846a71",
   "capabilities": [
     "26+ cleaning scopes including GPU shader caches, browser caches and developer build artifacts",
     "Native NT kernel standby memory trim (EmptyWorkingSet, NtSetSystemInformation)",
@@ -83,5 +83,5 @@
     "Localization is partial: Cleaner workspace only (en, ar, es, fr, de); other workspaces remain English",
     "The Chris Titus Tech WinUtil launcher is third-party and outside Deltempo's safety audit"
   ],
-  "testCount": 1729
+  "testCount": 1734
 }

@@ -185,7 +185,8 @@ public static class LocalizationService
             ["DiskMapOffload"] = "Offload...",
             ["DiskMapOffloadConfirm"] = "Copy this file to the chosen drive, verify it byte for byte, and only then move the original to the Recycle Bin?",
             ["DiskMapOffloaded"] = "Offloaded and verified.",
-            ["DiskMapOffloadFailed"] = "Offload failed. The original was left where it was."
+            ["DiskMapOffloadFailed"] = "Offload failed. The original was left where it was.",
+            ["DiskMapVolume"] = "Volume receipt"
         },
         ["ar"] = new()
         {
@@ -332,7 +333,8 @@ public static class LocalizationService
             ["DiskMapOffload"] = "نقل إلى محرك آخر...",
             ["DiskMapOffloadConfirm"] = "نسخ هذا الملف إلى المحرك المختار والتحقق منه بايتًا بايتًا، ثم فقط نقل الأصل إلى سلة المحذوفات؟",
             ["DiskMapOffloaded"] = "تم النقل والتحقق.",
-            ["DiskMapOffloadFailed"] = "فشل النقل. تُرك الأصل في مكانه."
+            ["DiskMapOffloadFailed"] = "فشل النقل. تُرك الأصل في مكانه.",
+            ["DiskMapVolume"] = "إيصال الحجم"
         },
         ["es"] = new()
         {
@@ -479,7 +481,8 @@ public static class LocalizationService
             ["DiskMapOffload"] = "Mover a otra unidad...",
             ["DiskMapOffloadConfirm"] = "¿Copiar este archivo a la unidad elegida, verificarlo byte a byte y solo entonces mover el original a la Papelera?",
             ["DiskMapOffloaded"] = "Movido y verificado.",
-            ["DiskMapOffloadFailed"] = "El traslado falló. El original quedó donde estaba."
+            ["DiskMapOffloadFailed"] = "El traslado falló. El original quedó donde estaba.",
+            ["DiskMapVolume"] = "Recibo de volumen"
         },
         ["fr"] = new()
         {
@@ -626,7 +629,8 @@ public static class LocalizationService
             ["DiskMapOffload"] = "Déplacer vers un autre disque...",
             ["DiskMapOffloadConfirm"] = "Copier ce fichier vers le disque choisi, le vérifier octet par octet, puis seulement mettre l'original dans la Corbeille ?",
             ["DiskMapOffloaded"] = "Déplacé et vérifié.",
-            ["DiskMapOffloadFailed"] = "Le déplacement a échoué. L'original est resté à sa place."
+            ["DiskMapOffloadFailed"] = "Le déplacement a échoué. L'original est resté à sa place.",
+            ["DiskMapVolume"] = "Reçu de volume"
         },
         ["de"] = new()
         {
@@ -773,7 +777,8 @@ public static class LocalizationService
             ["DiskMapOffload"] = "Auf anderes Laufwerk auslagern...",
             ["DiskMapOffloadConfirm"] = "Diese Datei auf das gewählte Laufwerk kopieren, Byte für Byte prüfen und erst dann das Original in den Papierkorb verschieben?",
             ["DiskMapOffloaded"] = "Ausgelagert und geprüft.",
-            ["DiskMapOffloadFailed"] = "Die Auslagerung ist fehlgeschlagen. Das Original blieb an Ort und Stelle."
+            ["DiskMapOffloadFailed"] = "Die Auslagerung ist fehlgeschlagen. Das Original blieb an Ort und Stelle.",
+            ["DiskMapVolume"] = "Beleg zum Volume"
         }
     };
 
