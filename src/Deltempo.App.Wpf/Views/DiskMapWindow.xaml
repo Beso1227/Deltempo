@@ -62,10 +62,19 @@
             </Grid>
         </Border>
 
-        <!-- Details -->
-        <TextBlock x:Name="DiskMapDetailsText" Grid.Row="4" Margin="2,10,2,0"
-                   TextWrapping="Wrap" FontSize="12" MinHeight="34"
-                   Foreground="{DynamicResource TextMediumBrush}"/>
+        <!-- Details + vault toggle -->
+        <Grid Grid.Row="4" Margin="0,10,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <TextBlock x:Name="DiskMapDetailsText" Grid.Column="0" Margin="2,0,12,0"
+                       TextWrapping="Wrap" FontSize="12" MinHeight="34"
+                       Foreground="{DynamicResource TextMediumBrush}"/>
+            <CheckBox x:Name="DiskMapUndoVaultCheckBox" Grid.Column="1" VerticalAlignment="Top"
+                      Foreground="{DynamicResource TextMediumBrush}" FontSize="12"
+                      Checked="DiskMapUndoVault_Toggled" Unchecked="DiskMapUndoVault_Toggled"/>
+        </Grid>
 
         <!-- Footer -->
         <Grid Grid.Row="5" Margin="0,8,0,0">

@@ -186,7 +186,9 @@ public static class LocalizationService
             ["DiskMapOffloadConfirm"] = "Copy this file to the chosen drive, verify it byte for byte, and only then move the original to the Recycle Bin?",
             ["DiskMapOffloaded"] = "Offloaded and verified.",
             ["DiskMapOffloadFailed"] = "Offload failed. The original was left where it was.",
-            ["DiskMapVolume"] = "Volume receipt"
+            ["DiskMapVolume"] = "Volume receipt",
+            ["DiskMapUndoVault"] = "Protect copies first (Undo Vault)",
+            ["DiskMapVaultFailed"] = "Undo Vault protection failed; the file was NOT recycled."
         },
         ["ar"] = new()
         {
@@ -334,7 +336,9 @@ public static class LocalizationService
             ["DiskMapOffloadConfirm"] = "نسخ هذا الملف إلى المحرك المختار والتحقق منه بايتًا بايتًا، ثم فقط نقل الأصل إلى سلة المحذوفات؟",
             ["DiskMapOffloaded"] = "تم النقل والتحقق.",
             ["DiskMapOffloadFailed"] = "فشل النقل. تُرك الأصل في مكانه.",
-            ["DiskMapVolume"] = "إيصال الحجم"
+            ["DiskMapVolume"] = "إيصال الحجم",
+            ["DiskMapUndoVault"] = "حماية النسخ أولًا (خزنة التراجع)",
+            ["DiskMapVaultFailed"] = "فشل حماية خزنة التراجع؛ لم يتم نقل الملف إلى سلة المحذوفات."
         },
         ["es"] = new()
         {
@@ -482,7 +486,9 @@ public static class LocalizationService
             ["DiskMapOffloadConfirm"] = "¿Copiar este archivo a la unidad elegida, verificarlo byte a byte y solo entonces mover el original a la Papelera?",
             ["DiskMapOffloaded"] = "Movido y verificado.",
             ["DiskMapOffloadFailed"] = "El traslado falló. El original quedó donde estaba.",
-            ["DiskMapVolume"] = "Recibo de volumen"
+            ["DiskMapVolume"] = "Recibo de volumen",
+            ["DiskMapUndoVault"] = "Proteger copias primero (Bóveda de deshacer)",
+            ["DiskMapVaultFailed"] = "La protección de la Bóveda de deshacer falló; el archivo NO se movió a la Papelera."
         },
         ["fr"] = new()
         {
@@ -630,7 +636,9 @@ public static class LocalizationService
             ["DiskMapOffloadConfirm"] = "Copier ce fichier vers le disque choisi, le vérifier octet par octet, puis seulement mettre l'original dans la Corbeille ?",
             ["DiskMapOffloaded"] = "Déplacé et vérifié.",
             ["DiskMapOffloadFailed"] = "Le déplacement a échoué. L'original est resté à sa place.",
-            ["DiskMapVolume"] = "Reçu de volume"
+            ["DiskMapVolume"] = "Reçu de volume",
+            ["DiskMapUndoVault"] = "Protéger les copies d'abord (Coffre d'annulation)",
+            ["DiskMapVaultFailed"] = "La protection du Coffre d'annulation a échoué ; le fichier n'a PAS été mis dans la Corbeille."
         },
         ["de"] = new()
         {
@@ -778,7 +786,9 @@ public static class LocalizationService
             ["DiskMapOffloadConfirm"] = "Diese Datei auf das gewählte Laufwerk kopieren, Byte für Byte prüfen und erst dann das Original in den Papierkorb verschieben?",
             ["DiskMapOffloaded"] = "Ausgelagert und geprüft.",
             ["DiskMapOffloadFailed"] = "Die Auslagerung ist fehlgeschlagen. Das Original blieb an Ort und Stelle.",
-            ["DiskMapVolume"] = "Beleg zum Volume"
+            ["DiskMapVolume"] = "Beleg zum Volume",
+            ["DiskMapUndoVault"] = "Kopien zuerst schützen (Undo-Tresor)",
+            ["DiskMapVaultFailed"] = "Der Undo-Tresor-Schutz ist fehlgeschlagen; die Datei wurde NICHT in den Papierkorb verschoben."
         }
     };
 

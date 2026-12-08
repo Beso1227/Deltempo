@@ -36,6 +36,8 @@ public partial class DiskMapWindow : Window
         DiskMapBrowseBtn.Content = LocalizationService.Get("DiskMapBrowse");
         DiskMapScanBtn.Content = LocalizationService.Get("DiskMapScan");
         DiskMapVolumeBtn.Content = LocalizationService.Get("DiskMapVolume");
+        DiskMapUndoVaultCheckBox.Content = LocalizationService.Get("DiskMapUndoVault");
+        DiskMapUndoVaultCheckBox.IsChecked = SettingsService.Current.UndoVaultEnabled;
         DiskMapOffloadBtn.Content = LocalizationService.Get("DiskMapOffload");
         DiskMapRecycleBtn.Content = LocalizationService.Get("DiskMapRecycleFile");
         DiskMapCloseBtn.Content = LocalizationService.Get("DiskMapClose");
@@ -251,7 +253,12 @@ public partial class DiskMapWindow : Window
         }
     }
 
-    private void DiskMapRecycle_Click(object sender, RoutedEventArgs e)
+    private void DiskMapUndoVault_Toggled(object sender, RoutedEventArgs e)
+    {
+        SettingsService.Update(s => s.UndoVaultEnabled = DiskMapUndoVaultCheckBox.IsChecked == true);
+    }
+
+    private async void DiskMapRecycle_Click(object sender, RoutedEventArgs e)
     {
         if (_selected == null || !_selected.IsFile || _snapshot == null)
         {
@@ -271,6 +278,18 @@ public partial class DiskMapWindow : Window
 
         string recycledPath = _selected.FullPath;
         string relative = _selected.RelativePath;
+
+        if (DiskMapUndoVaultCheckBox.IsChecked == true)
+        {
+            var protect = await UndoVaultService.ProtectFilesAsync(
+                new[] { recycledPath }, configuredMaxBytes: SettingsService.Current.UndoVaultMaxBytes);
+            if (!protect.Success)
+            {
+                DiskMapStatusText.Text = $"{LocalizationService.Get("DiskMapVaultFailed")} {protect.Detail}";
+                return;
+            }
+        }
+
         if (!LargeFileHunterService.MoveToRecycleBin(recycledPath))
         {
             DiskMapStatusText.Text = LocalizationService.Get("DiskMapRecycleFailed");

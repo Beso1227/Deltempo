@@ -159,6 +159,9 @@ public class AppSettings
     public bool AggressiveEmptyFolderPrune { get; set; } = true;
     public bool AutoCleanOnIdle { get; set; } = false;
     public int AutoCleanIdleMinutes { get; set; } = 15;
+    public bool UndoVaultEnabled { get; set; } = false;
+    public long UndoVaultMaxBytes { get; set; } = 0;
+    public int UndoVaultRetentionDays { get; set; } = 30;
 }
 
 public static class SettingsService
