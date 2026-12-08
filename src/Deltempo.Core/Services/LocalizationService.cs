@@ -206,7 +206,19 @@ public static class LocalizationService
             ["DiskMapBudgetSave"] = "Save budget",
             ["DiskMapBudgetClear"] = "Clear budget",
             ["DiskMapForecast"] = "Forecast",
-            ["DiskMapBudgetBreach"] = "projected breach"
+            ["DiskMapBudgetBreach"] = "projected breach",
+            ["DiskMapQueryAsk"] = "Fragen",
+            ["DiskMapQueryFilter"] = "Filtern",
+            ["DiskMapQueryPlaceholder"] = "size>500mb ext:mp4 used>1y",
+            ["DiskMapQueryIgnored"] = "Ignoriert",
+            ["DiskMapQueryTranslated"] = "Übersetzung wird bearbeitbar angezeigt — Filtern drücken zum Ausführen.",
+            ["DiskMapQueryMatches"] = "Dateien entsprechen",
+            ["DiskMapQueryAsk"] = "Ask",
+            ["DiskMapQueryFilter"] = "Filter",
+            ["DiskMapQueryPlaceholder"] = "size>500mb ext:mp4 used>1y",
+            ["DiskMapQueryIgnored"] = "Ignored",
+            ["DiskMapQueryTranslated"] = "Translation shown editable — press Filter to run it.",
+            ["DiskMapQueryMatches"] = "files match"
         },
         ["ar"] = new()
         {
@@ -368,7 +380,13 @@ public static class LocalizationService
             ["DiskMapBudgetSave"] = "حفظ الميزانية",
             ["DiskMapBudgetClear"] = "مسح الميزانية",
             ["DiskMapForecast"] = "التوقع",
-            ["DiskMapBudgetBreach"] = "الاختراق المتوقع"
+            ["DiskMapBudgetBreach"] = "الاختراق المتوقع",
+            ["DiskMapQueryAsk"] = "اسأل",
+            ["DiskMapQueryFilter"] = "تصفية",
+            ["DiskMapQueryPlaceholder"] = "size>500mb ext:mp4 used>1y",
+            ["DiskMapQueryIgnored"] = "تم تجاهل",
+            ["DiskMapQueryTranslated"] = "تظهر الترجمة قابلة للتحرير — اضغط تصفية للتشغيل.",
+            ["DiskMapQueryMatches"] = "ملفات مطابقة"
         },
         ["es"] = new()
         {
@@ -530,7 +548,13 @@ public static class LocalizationService
             ["DiskMapBudgetSave"] = "Guardar presupuesto",
             ["DiskMapBudgetClear"] = "Quitar presupuesto",
             ["DiskMapForecast"] = "Pronóstico",
-            ["DiskMapBudgetBreach"] = "superación proyectada"
+            ["DiskMapBudgetBreach"] = "superación proyectada",
+            ["DiskMapQueryAsk"] = "Preguntar",
+            ["DiskMapQueryFilter"] = "Filtrar",
+            ["DiskMapQueryPlaceholder"] = "size>500mb ext:mp4 used>1y",
+            ["DiskMapQueryIgnored"] = "Ignorado",
+            ["DiskMapQueryTranslated"] = "Traducción visible y editable: pulsa Filtrar para ejecutarla.",
+            ["DiskMapQueryMatches"] = "archivos coinciden"
         },
         ["fr"] = new()
         {
@@ -692,7 +716,13 @@ public static class LocalizationService
             ["DiskMapBudgetSave"] = "Enregistrer le budget",
             ["DiskMapBudgetClear"] = "Effacer le budget",
             ["DiskMapForecast"] = "Prévision",
-            ["DiskMapBudgetBreach"] = "dépassement projeté"
+            ["DiskMapBudgetBreach"] = "dépassement projeté",
+            ["DiskMapQueryAsk"] = "Demander",
+            ["DiskMapQueryFilter"] = "Filtrer",
+            ["DiskMapQueryPlaceholder"] = "size>500mb ext:mp4 used>1y",
+            ["DiskMapQueryIgnored"] = "Ignoré",
+            ["DiskMapQueryTranslated"] = "Traduction affichée modifiable — appuyez sur Filtrer pour l'exécuter.",
+            ["DiskMapQueryMatches"] = "fichiers correspondent"
         },
         ["de"] = new()
         {
@@ -860,7 +890,19 @@ public static class LocalizationService
             ["DiskMapBudgetSave"] = "Save budget",
             ["DiskMapBudgetClear"] = "Clear budget",
             ["DiskMapForecast"] = "Forecast",
-            ["DiskMapBudgetBreach"] = "projected breach"
+            ["DiskMapBudgetBreach"] = "projected breach",
+            ["DiskMapQueryAsk"] = "Fragen",
+            ["DiskMapQueryFilter"] = "Filtern",
+            ["DiskMapQueryPlaceholder"] = "size>500mb ext:mp4 used>1y",
+            ["DiskMapQueryIgnored"] = "Ignoriert",
+            ["DiskMapQueryTranslated"] = "Übersetzung wird bearbeitbar angezeigt — Filtern drücken zum Ausführen.",
+            ["DiskMapQueryMatches"] = "Dateien entsprechen",
+            ["DiskMapQueryAsk"] = "Ask",
+            ["DiskMapQueryFilter"] = "Filter",
+            ["DiskMapQueryPlaceholder"] = "size>500mb ext:mp4 used>1y",
+            ["DiskMapQueryIgnored"] = "Ignored",
+            ["DiskMapQueryTranslated"] = "Translation shown editable — press Filter to run it.",
+            ["DiskMapQueryMatches"] = "files match"
         }
     };
 

@@ -24,6 +24,7 @@ public partial class DiskMapWindow : Window
 {
     private readonly List<DiskFolderNode> _nav = new();
     private FolderScanSnapshot? _snapshot;
+    private List<FolderScanEntry>? _filteredEntries;
     private DiskFolderNode? _selected;
     private bool _busy;
     private FolderLiveWatcher? _watcher;
@@ -43,6 +44,9 @@ public partial class DiskMapWindow : Window
         DiskMapVolumeBtn.Content = LocalizationService.Get("DiskMapVolume");
         DiskMapUndoVaultCheckBox.Content = LocalizationService.Get("DiskMapUndoVault");
         DiskMapUndoVaultCheckBox.IsChecked = SettingsService.Current.UndoVaultEnabled;
+        DiskMapAskBtn.Content = LocalizationService.Get("DiskMapQueryAsk");
+        DiskMapFilterBtn.Content = LocalizationService.Get("DiskMapQueryFilter");
+        DiskMapQueryTextBox.ToolTip = LocalizationService.Get("DiskMapQueryPlaceholder");
         DiskMapBudgetBtn.Content = LocalizationService.Get("DiskMapBudget");
         DiskMapLiveCheckBox.Content = LocalizationService.Get("DiskMapLive");
         _liveTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
@@ -109,6 +113,8 @@ public partial class DiskMapWindow : Window
             try
             {
                 _snapshot = await FolderScanHistoryService.ScanFolderAsync(_snapshot.RootPath);
+                _filteredEntries = null;
+                DiskMapQueryTextBox.Text = string.Empty;
                 RebuildTreePreservingNav();
                 Render();
             }
@@ -171,6 +177,8 @@ public partial class DiskMapWindow : Window
 
             FolderScanHistoryService.SaveSnapshot(snapshot);
             _snapshot = snapshot;
+            _filteredEntries = null;
+            DiskMapQueryTextBox.Text = string.Empty;
             RebuildTreePreservingNav();
 
             DiskMapStatusText.Text =
@@ -192,6 +200,68 @@ public partial class DiskMapWindow : Window
         }
     }
 
+    private void RemoveEntryFromViews(string relativePath)
+    {
+        if (_snapshot == null)
+        {
+            return;
+        }
+
+        _snapshot.Entries.RemoveAll(e =>
+            string.Equals(e.RelativePath, relativePath, StringComparison.OrdinalIgnoreCase));
+        _filteredEntries?.RemoveAll(e =>
+            string.Equals(e.RelativePath, relativePath, StringComparison.OrdinalIgnoreCase));
+        _snapshot.TotalBytes = _snapshot.Entries.Sum(e => e.SizeBytes);
+        _snapshot.FileCount = _snapshot.Entries.Count;
+    }
+
+    private void DiskMapQuery_KeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter)
+        {
+            DiskMapFilter_Click(sender, e);
+            e.Handled = true;
+        }
+    }
+
+    private void DiskMapAsk_Click(object sender, RoutedEventArgs e)
+    {
+        var translation = DiskQueryService.TranslatePlainWords(DiskMapQueryTextBox.Text);
+        DiskMapQueryTextBox.Text = translation.Query;
+        DiskMapStatusText.Text = LocalizationService.Get("DiskMapQueryTranslated") +
+            (translation.IgnoredWords.Count > 0
+                ? $" ({LocalizationService.Get("DiskMapQueryIgnored")}: {string.Join(", ", translation.IgnoredWords)})"
+                : string.Empty);
+    }
+
+    private void DiskMapFilter_Click(object sender, RoutedEventArgs e)
+    {
+        if (_snapshot == null)
+        {
+            return;
+        }
+
+        string queryText = DiskMapQueryTextBox.Text.Trim();
+        if (queryText.Length == 0)
+        {
+            _filteredEntries = null;
+        }
+        else
+        {
+            var parsed = DiskQueryService.Parse(queryText);
+            _filteredEntries = parsed.Apply(_snapshot.Entries);
+            string ignored = parsed.IgnoredTokens.Count > 0
+                ? $" · {LocalizationService.Get("DiskMapQueryIgnored")}: {string.Join(", ", parsed.IgnoredTokens)}"
+                : string.Empty;
+            DiskMapStatusText.Text =
+                $"{_filteredEntries.Count} / {_snapshot.FileCount} {LocalizationService.Get("DiskMapQueryMatches")}{ignored}";
+        }
+
+        _nav.Clear();
+        RebuildTreePreservingNav();
+        Render();
+    }
+
     private void RebuildTreePreservingNav()
     {
         if (_snapshot == null)
@@ -200,7 +270,7 @@ public partial class DiskMapWindow : Window
         }
 
         var navPaths = _nav.Select(n => n.RelativePath).ToList();
-        var root = FolderTreeBuilder.BuildTree(_snapshot.RootPath, _snapshot.Entries);
+        var root = FolderTreeBuilder.BuildTree(_snapshot.RootPath, _filteredEntries ?? _snapshot.Entries);
         FolderTreeBuilder.FoldChildren(root, maxChildren: 60);
 
         _nav.Clear();
@@ -296,8 +366,7 @@ public partial class DiskMapWindow : Window
         }
 
         string relative = _selected.RelativePath;
-        _snapshot.Entries.RemoveAll(entry =>
-            string.Equals(entry.RelativePath, relative, StringComparison.OrdinalIgnoreCase));
+        RemoveEntryFromViews(relative);
         _snapshot.TotalBytes = _snapshot.Entries.Sum(entry => entry.SizeBytes);
         _snapshot.FileCount = _snapshot.Entries.Count;
         RebuildTreePreservingNav();
@@ -367,8 +436,7 @@ public partial class DiskMapWindow : Window
             var item = result.Items[0];
             if (item.Status == OffloadItemStatus.Offloaded)
             {
-                _snapshot.Entries.RemoveAll(entry =>
-                    string.Equals(entry.RelativePath, relative, StringComparison.OrdinalIgnoreCase));
+                RemoveEntryFromViews(relative);
                 _snapshot.TotalBytes = _snapshot.Entries.Sum(entry => entry.SizeBytes);
                 _snapshot.FileCount = _snapshot.Entries.Count;
                 RebuildTreePreservingNav();
@@ -431,8 +499,7 @@ public partial class DiskMapWindow : Window
             return;
         }
 
-        _snapshot.Entries.RemoveAll(entry =>
-            string.Equals(entry.RelativePath, relative, StringComparison.OrdinalIgnoreCase));
+        RemoveEntryFromViews(relative);
         _snapshot.TotalBytes = _snapshot.Entries.Sum(entry => entry.SizeBytes);
         _snapshot.FileCount = _snapshot.Entries.Count;
         RebuildTreePreservingNav();
