@@ -188,7 +188,12 @@ public static class LocalizationService
             ["DiskMapOffloadFailed"] = "Offload failed. The original was left where it was.",
             ["DiskMapVolume"] = "Volume receipt",
             ["DiskMapUndoVault"] = "Protect copies first (Undo Vault)",
-            ["DiskMapVaultFailed"] = "Undo Vault protection failed; the file was NOT recycled."
+            ["DiskMapVaultFailed"] = "Undo Vault protection failed; the file was NOT recycled.",
+            ["DiskMapCredentials"] = "Find credentials",
+            ["DiskMapMoveCredential"] = "Move to .ssh",
+            ["DiskMapCredentialConfirm"] = "Move this credential file into your .ssh folder? This is a rename only; the file contents are never read.",
+            ["DiskMapCredentialMoved"] = "Moved into .ssh.",
+            ["DiskMapCredentialNone"] = "No misplaced credential files found in this scan."
         },
         ["ar"] = new()
         {
@@ -338,7 +343,12 @@ public static class LocalizationService
             ["DiskMapOffloadFailed"] = "فشل النقل. تُرك الأصل في مكانه.",
             ["DiskMapVolume"] = "إيصال الحجم",
             ["DiskMapUndoVault"] = "حماية النسخ أولًا (خزنة التراجع)",
-            ["DiskMapVaultFailed"] = "فشل حماية خزنة التراجع؛ لم يتم نقل الملف إلى سلة المحذوفات."
+            ["DiskMapVaultFailed"] = "فشل حماية خزنة التراجع؛ لم يتم نقل الملف إلى سلة المحذوفات.",
+            ["DiskMapCredentials"] = "البحث عن بيانات الاعتماد",
+            ["DiskMapMoveCredential"] = "نقل إلى ‎.ssh",
+            ["DiskMapCredentialConfirm"] = "نقل ملف بيانات الاعتماد هذا إلى مجلد ‎.ssh؟ هذه إعادة تسمية فقط؛ لا يتم قراءة محتويات الملف أبدًا.",
+            ["DiskMapCredentialMoved"] = "تم النقل إلى ‎.ssh.",
+            ["DiskMapCredentialNone"] = "لم يتم العثور على ملفات بيانات اعتماد في غير مكانها في هذا الفحص."
         },
         ["es"] = new()
         {
@@ -488,7 +498,12 @@ public static class LocalizationService
             ["DiskMapOffloadFailed"] = "El traslado falló. El original quedó donde estaba.",
             ["DiskMapVolume"] = "Recibo de volumen",
             ["DiskMapUndoVault"] = "Proteger copias primero (Bóveda de deshacer)",
-            ["DiskMapVaultFailed"] = "La protección de la Bóveda de deshacer falló; el archivo NO se movió a la Papelera."
+            ["DiskMapVaultFailed"] = "La protección de la Bóveda de deshacer falló; el archivo NO se movió a la Papelera.",
+            ["DiskMapCredentials"] = "Buscar credenciales",
+            ["DiskMapMoveCredential"] = "Mover a .ssh",
+            ["DiskMapCredentialConfirm"] = "¿Mover este archivo de credenciales a tu carpeta .ssh? Es solo un cambio de nombre; el contenido nunca se lee.",
+            ["DiskMapCredentialMoved"] = "Movido a .ssh.",
+            ["DiskMapCredentialNone"] = "No se encontraron credenciales mal ubicadas en este análisis."
         },
         ["fr"] = new()
         {
@@ -638,7 +653,12 @@ public static class LocalizationService
             ["DiskMapOffloadFailed"] = "Le déplacement a échoué. L'original est resté à sa place.",
             ["DiskMapVolume"] = "Reçu de volume",
             ["DiskMapUndoVault"] = "Protéger les copies d'abord (Coffre d'annulation)",
-            ["DiskMapVaultFailed"] = "La protection du Coffre d'annulation a échoué ; le fichier n'a PAS été mis dans la Corbeille."
+            ["DiskMapVaultFailed"] = "La protection du Coffre d'annulation a échoué ; le fichier n'a PAS été mis dans la Corbeille.",
+            ["DiskMapCredentials"] = "Rechercher les identifiants",
+            ["DiskMapMoveCredential"] = "Déplacer vers .ssh",
+            ["DiskMapCredentialConfirm"] = "Déplacer ce fichier d'identifiant dans votre dossier .ssh ? Il s'agit d'un simple renommage ; le contenu n'est jamais lu.",
+            ["DiskMapCredentialMoved"] = "Déplacé dans .ssh.",
+            ["DiskMapCredentialNone"] = "Aucun identifiant mal placé trouvé dans cette analyse."
         },
         ["de"] = new()
         {
@@ -788,7 +808,12 @@ public static class LocalizationService
             ["DiskMapOffloadFailed"] = "Die Auslagerung ist fehlgeschlagen. Das Original blieb an Ort und Stelle.",
             ["DiskMapVolume"] = "Beleg zum Volume",
             ["DiskMapUndoVault"] = "Kopien zuerst schützen (Undo-Tresor)",
-            ["DiskMapVaultFailed"] = "Der Undo-Tresor-Schutz ist fehlgeschlagen; die Datei wurde NICHT in den Papierkorb verschoben."
+            ["DiskMapVaultFailed"] = "Der Undo-Tresor-Schutz ist fehlgeschlagen; die Datei wurde NICHT in den Papierkorb verschoben.",
+            ["DiskMapCredentials"] = "Zugangsdaten finden",
+            ["DiskMapMoveCredential"] = "Nach .ssh verschieben",
+            ["DiskMapCredentialConfirm"] = "Diese Zugangsdaten-Datei in Ihren .ssh-Ordner verschieben? Das ist nur eine Umbenennung; der Inhalt wird nie gelesen.",
+            ["DiskMapCredentialMoved"] = "Nach .ssh verschoben.",
+            ["DiskMapCredentialNone"] = "Keine fehlplatzierten Zugangsdaten in diesem Scan gefunden."
         }
     };
 

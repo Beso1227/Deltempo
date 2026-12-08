@@ -35,6 +35,8 @@ public partial class DiskMapWindow : Window
         DiskMapSubtitleText.Text = LocalizationService.Get("DiskMapSubtitle");
         DiskMapBrowseBtn.Content = LocalizationService.Get("DiskMapBrowse");
         DiskMapScanBtn.Content = LocalizationService.Get("DiskMapScan");
+        DiskMapCredentialsBtn.Content = LocalizationService.Get("DiskMapCredentials");
+        DiskMapMoveCredentialBtn.Content = LocalizationService.Get("DiskMapMoveCredential");
         DiskMapVolumeBtn.Content = LocalizationService.Get("DiskMapVolume");
         DiskMapUndoVaultCheckBox.Content = LocalizationService.Get("DiskMapUndoVault");
         DiskMapUndoVaultCheckBox.IsChecked = SettingsService.Current.UndoVaultEnabled;
@@ -44,6 +46,7 @@ public partial class DiskMapWindow : Window
         DiskMapEmptyText.Text = LocalizationService.Get("DiskMapNoScan");
         DiskMapRecycleBtn.IsEnabled = false;
         DiskMapOffloadBtn.IsEnabled = false;
+        DiskMapMoveCredentialBtn.IsEnabled = false;
     }
 
     private void DiskMapBrowse_Click(object sender, RoutedEventArgs e)
@@ -141,6 +144,7 @@ public partial class DiskMapWindow : Window
         _selected = null;
         DiskMapRecycleBtn.IsEnabled = false;
         DiskMapOffloadBtn.IsEnabled = false;
+        DiskMapMoveCredentialBtn.IsEnabled = false;
         DiskMapDetailsText.Text = string.Empty;
     }
 
@@ -168,6 +172,61 @@ public partial class DiskMapWindow : Window
 
     private void DiskMapCanvas_SizeChanged(object sender, SizeChangedEventArgs e)
     {
+        Render();
+    }
+
+    private void DiskMapCredentials_Click(object sender, RoutedEventArgs e)
+    {
+        if (_snapshot == null)
+        {
+            return;
+        }
+
+        var found = MisplacedCredentialService.FindMisplaced(_snapshot);
+        if (found.Count == 0)
+        {
+            DiskMapStatusText.Text = LocalizationService.Get("DiskMapCredentialNone");
+            return;
+        }
+
+        DiskMapDetailsText.Text = string.Join("\n", found.Take(15).Select(f => f.RelativePath));
+        DiskMapStatusText.Text = $"{found.Count} · {LocalizationService.Get("DiskMapCredentials")}";
+    }
+
+    private void DiskMapMoveCredential_Click(object sender, RoutedEventArgs e)
+    {
+        if (_selected == null || !_selected.IsFile || _snapshot == null)
+        {
+            return;
+        }
+
+        var confirm = MessageBox.Show(
+            this,
+            LocalizationService.Get("DiskMapCredentialConfirm"),
+            LocalizationService.Get("DiskMap"),
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Question);
+        if (confirm != MessageBoxResult.Yes)
+        {
+            return;
+        }
+
+        string home = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".ssh");
+        var result = MisplacedCredentialService.MoveToHome(_selected.FullPath, _snapshot.RootPath, home);
+        if (!result.Success)
+        {
+            DiskMapStatusText.Text = result.Detail;
+            return;
+        }
+
+        string relative = _selected.RelativePath;
+        _snapshot.Entries.RemoveAll(entry =>
+            string.Equals(entry.RelativePath, relative, StringComparison.OrdinalIgnoreCase));
+        _snapshot.TotalBytes = _snapshot.Entries.Sum(entry => entry.SizeBytes);
+        _snapshot.FileCount = _snapshot.Entries.Count;
+        RebuildTreePreservingNav();
+        DiskMapStatusText.Text = $"{LocalizationService.Get("DiskMapCredentialMoved")} {result.DestinationPath}";
         Render();
     }
 
@@ -225,6 +284,7 @@ public partial class DiskMapWindow : Window
         string relative = _selected.RelativePath;
         _busy = true;
         DiskMapOffloadBtn.IsEnabled = false;
+        DiskMapMoveCredentialBtn.IsEnabled = false;
         DiskMapRecycleBtn.IsEnabled = false;
         try
         {
@@ -415,6 +475,9 @@ public partial class DiskMapWindow : Window
             _selected = node;
             DiskMapRecycleBtn.IsEnabled = true;
             DiskMapOffloadBtn.IsEnabled = true;
+            DiskMapMoveCredentialBtn.IsEnabled = _snapshot != null &&
+                MisplacedCredentialService.FindMisplaced(_snapshot).Any(f =>
+                    string.Equals(f.RelativePath, node.RelativePath, StringComparison.OrdinalIgnoreCase));
             var current = CurrentNode;
             double percent = current != null && current.SizeBytes > 0
                 ? node.SizeBytes * 100d / current.SizeBytes
@@ -448,6 +511,7 @@ public partial class DiskMapWindow : Window
             _selected = node;
             DiskMapRecycleBtn.IsEnabled = false;
             DiskMapOffloadBtn.IsEnabled = false;
+            DiskMapMoveCredentialBtn.IsEnabled = false;
             DiskMapDetailsText.Text =
                 $"{node.Name} — {node.FoldedItemCount} {LocalizationService.Get("DiskMapFiles")} · {TargetFolderInfo.FormatBytes(node.SizeBytes)}";
             Render();
@@ -458,6 +522,7 @@ public partial class DiskMapWindow : Window
         _selected = null;
         DiskMapRecycleBtn.IsEnabled = false;
         DiskMapOffloadBtn.IsEnabled = false;
+        DiskMapMoveCredentialBtn.IsEnabled = false;
         DiskMapDetailsText.Text = string.Empty;
         Render();
     }
@@ -491,6 +556,7 @@ public partial class DiskMapWindow : Window
                 _selected = null;
                 DiskMapRecycleBtn.IsEnabled = false;
                 DiskMapOffloadBtn.IsEnabled = false;
+                DiskMapMoveCredentialBtn.IsEnabled = false;
                 DiskMapDetailsText.Text = string.Empty;
                 Render();
             };
