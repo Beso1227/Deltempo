@@ -111,10 +111,14 @@ public static class FolderScanHistoryService
             cancellationToken.ThrowIfCancellationRequested();
             string current = pending.Pop();
 
-            List<string> subdirectories;
+            // One enumeration pass per directory (the previous two-pass
+            // walk opened every folder twice). DirectoryInfo carries
+            // size and timestamps from the enumeration itself, so files
+            // need no per-file stat call.
+            List<FileSystemInfo> children;
             try
             {
-                subdirectories = Directory.EnumerateDirectories(current).ToList();
+                children = new DirectoryInfo(current).EnumerateFileSystemInfos().ToList();
             }
             catch (Exception ex) when (ex is UnauthorizedAccessException or IOException)
             {
@@ -122,60 +126,38 @@ public static class FolderScanHistoryService
                 continue;
             }
 
-            foreach (string subdir in subdirectories)
-            {
-                try
-                {
-                    if ((File.GetAttributes(subdir) & FileAttributes.ReparsePoint) != 0)
-                    {
-                        RecordRefusal(snapshot, subdir);
-                    }
-                    else
-                    {
-                        pending.Push(subdir);
-                    }
-                }
-                catch (Exception ex) when (ex is UnauthorizedAccessException or IOException)
-                {
-                    RecordRefusal(snapshot, subdir);
-                }
-            }
-
-            List<string> files;
-            try
-            {
-                files = Directory.EnumerateFiles(current).ToList();
-            }
-            catch (Exception ex) when (ex is UnauthorizedAccessException or IOException)
-            {
-                RecordRefusal(snapshot, current);
-                continue;
-            }
-
-            foreach (string file in files)
+            foreach (FileSystemInfo child in children)
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 try
                 {
-                    var info = new FileInfo(file);
-                    if ((info.Attributes & FileAttributes.ReparsePoint) != 0)
+                    if ((child.Attributes & FileAttributes.ReparsePoint) != 0)
                     {
-                        RecordRefusal(snapshot, file);
+                        RecordRefusal(snapshot, child.FullName);
                         continue;
                     }
 
-                    snapshot.Entries.Add(new FolderScanEntry
+                    if (child is DirectoryInfo directory)
                     {
-                        RelativePath = Path.GetRelativePath(fullRoot, file),
-                        SizeBytes = info.Length,
-                        LastWriteUtc = info.LastWriteTimeUtc,
-                        LastAccessUtc = info.LastAccessTimeUtc,
-                    });
-                    snapshot.TotalBytes += info.Length;
+                        pending.Push(directory.FullName);
+                        continue;
+                    }
+
+                    if (child is FileInfo file)
+                    {
+                        snapshot.Entries.Add(new FolderScanEntry
+                        {
+                            RelativePath = Path.GetRelativePath(fullRoot, file.FullName),
+                            SizeBytes = file.Length,
+                            LastWriteUtc = file.LastWriteTimeUtc,
+                            LastAccessUtc = file.LastAccessTimeUtc,
+                        });
+                        snapshot.TotalBytes += file.Length;
+                    }
                 }
                 catch (Exception ex) when (ex is UnauthorizedAccessException or IOException)
                 {
-                    RecordRefusal(snapshot, file);
+                    RecordRefusal(snapshot, child.FullName);
                 }
             }
         }

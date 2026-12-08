@@ -227,7 +227,9 @@ public static class LocalizationService
             ["DiskMapExportFailed"] = "Export failed.",
             ["DiskMapTrends"] = "Trends",
             ["DiskMapNearDup"] = "Near duplicates",
-            ["DiskMapNearDupNone"] = "No near-duplicate images found."
+            ["DiskMapNearDupNone"] = "No near-duplicate images found.",
+            ["DiskMapOffloadFiltered"] = "Offload filtered…",
+            ["DiskMapOffloadFilteredConfirm"] = "Offload {0} filtered files ({1}) to another drive? Copies are verified before originals are recycled."
         },
         ["ar"] = new()
         {
@@ -416,7 +418,9 @@ public static class LocalizationService
             ["DiskMapExportFailed"] = "Export failed.",
             ["DiskMapTrends"] = "الاتجاهات",
             ["DiskMapNearDup"] = "تكرارات قريبة",
-            ["DiskMapNearDupNone"] = "لم يتم العثور على صور مكررة تقريبًا."
+            ["DiskMapNearDupNone"] = "لم يتم العثور على صور مكررة تقريبًا.",
+            ["DiskMapOffloadFiltered"] = "نقل المُصفّى…",
+            ["DiskMapOffloadFilteredConfirm"] = "نقل {0} ملفًا مُصفّى ({1}) إلى محرك آخر؟ يتم التحقق من النسخ قبل إعادة تدوير الأصول."
         },
         ["es"] = new()
         {
@@ -600,6 +604,8 @@ public static class LocalizationService
             ["DiskMapTrends"] = "Tendencias",
             ["DiskMapNearDup"] = "Duplicados casi idénticos",
             ["DiskMapNearDupNone"] = "No se encontraron imágenes casi duplicadas.",
+            ["DiskMapOffloadFiltered"] = "Descargar filtrados…",
+            ["DiskMapOffloadFilteredConfirm"] = "¿Descargar {0} archivos filtrados ({1}) a otra unidad? Las copias se verifican antes de reciclar los originales.",
             ["DiskMapExportCsv"] = "CSV data (*.csv)",
             ["DiskMapExportSvg"] = "SVG chart (*.svg)",
             ["DiskMapExportPng"] = "PNG image (*.png)",
@@ -789,6 +795,8 @@ public static class LocalizationService
             ["DiskMapTrends"] = "Tendances",
             ["DiskMapNearDup"] = "Doublons proches",
             ["DiskMapNearDupNone"] = "Aucune image quasi doublon trouvée.",
+            ["DiskMapOffloadFiltered"] = "Décharger la sélection…",
+            ["DiskMapOffloadFilteredConfirm"] = "Décharger {0} fichiers filtrés ({1}) vers un autre disque ? Les copies sont vérifiées avant le recyclage des originaux.",
             ["DiskMapExportCsv"] = "CSV data (*.csv)",
             ["DiskMapExportSvg"] = "SVG chart (*.svg)",
             ["DiskMapExportPng"] = "PNG image (*.png)",
@@ -978,6 +986,8 @@ public static class LocalizationService
             ["DiskMapTrends"] = "Trends",
             ["DiskMapNearDup"] = "Nahe Duplikate",
             ["DiskMapNearDupNone"] = "Keine nahezu identischen Bilder gefunden.",
+            ["DiskMapOffloadFiltered"] = "Gefilterte auslagern…",
+            ["DiskMapOffloadFilteredConfirm"] = "{0} gefilterte Dateien ({1}) auf ein anderes Laufwerk auslagern? Kopien werden geprüft, bevor Originale in den Papierkorb wandern.",
             ["DiskMapExportCsv"] = "CSV data (*.csv)",
             ["DiskMapExportSvg"] = "SVG chart (*.svg)",
             ["DiskMapExportPng"] = "PNG image (*.png)",

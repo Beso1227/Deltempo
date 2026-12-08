@@ -111,15 +111,29 @@
         </Grid>
 
         <!-- Map -->
-        <Border Grid.Row="4" Background="{DynamicResource SurfaceCardBrush}"
+        <Border Grid.Row="3" Background="{DynamicResource SurfaceCardBrush}"
                 BorderBrush="{DynamicResource HairlineBorderBrush}" BorderThickness="1"
                 CornerRadius="12" ClipToBounds="True">
             <Grid>
                 <Canvas x:Name="DiskMapCanvas" ClipToBounds="True"
-                        SizeChanged="DiskMapCanvas_SizeChanged"/>
+                        SizeChanged="DiskMapCanvas_SizeChanged"
+                        PreviewKeyDown="DiskMapCanvas_PreviewKeyDown"/>
                 <TextBlock x:Name="DiskMapEmptyText" HorizontalAlignment="Center" VerticalAlignment="Center"
                            Foreground="{DynamicResource TextMutedBrush}" FontSize="13" TextWrapping="Wrap"
                            TextAlignment="Center" Margin="40"/>
+                <Border x:Name="DiskMapPalettePanel" HorizontalAlignment="Center" VerticalAlignment="Top"
+                        Margin="0,14,0,0" Width="520" Visibility="Collapsed"
+                        Background="{DynamicResource SurfaceCardBrush}"
+                        BorderBrush="{DynamicResource AccentBorderBrush}" BorderThickness="1"
+                        CornerRadius="12" Padding="10">
+                    <StackPanel>
+                        <TextBox x:Name="DiskMapPaletteInput" FontSize="13" Padding="8,5"
+                                 PreviewKeyDown="DiskMapPaletteInput_PreviewKeyDown" TextChanged="DiskMapPaletteInput_TextChanged"/>
+                        <ListBox x:Name="DiskMapPaletteList" MaxHeight="260" Margin="0,8,0,0"
+                                 BorderThickness="0" Background="Transparent"
+                                 PreviewMouseLeftButtonDown="DiskMapPaletteList_PreviewMouseLeftButtonDown"/>
+                    </StackPanel>
+                </Border>
             </Grid>
         </Border>
 
@@ -177,6 +191,9 @@
             <Button x:Name="DiskMapOffloadBtn" Grid.Column="4" Margin="0,0,8,0"
                     Style="{DynamicResource PillButton}" Padding="12,6"
                     Click="DiskMapOffload_Click"/>
+            <Button x:Name="DiskMapOffloadFilteredBtn" Grid.Column="4" Margin="0,0,8,0"
+                    Style="{DynamicResource PillButton}" Padding="12,6" Visibility="Collapsed"
+                    Click="DiskMapOffloadFiltered_Click"/>
             <Button x:Name="DiskMapRecycleBtn" Grid.Column="5" Margin="0,0,8,0"
                     Style="{DynamicResource PillButton}" Padding="12,6"
                     Click="DiskMapRecycle_Click"/>

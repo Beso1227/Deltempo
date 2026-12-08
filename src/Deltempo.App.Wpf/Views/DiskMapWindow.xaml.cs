@@ -62,6 +62,7 @@ public partial class DiskMapWindow : Window
         _liveTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
         _liveTimer.Tick += LiveTimer_Tick;
         Closed += (_, _) => StopLiveWatch();
+        DiskMapOffloadFilteredBtn.Content = LocalizationService.Get("DiskMapOffloadFiltered");
         DiskMapOffloadBtn.Content = LocalizationService.Get("DiskMapOffload");
         DiskMapRecycleBtn.Content = LocalizationService.Get("DiskMapRecycleFile");
         DiskMapCloseBtn.Content = LocalizationService.Get("DiskMapClose");
@@ -124,6 +125,7 @@ public partial class DiskMapWindow : Window
             {
                 _snapshot = await FolderScanHistoryService.ScanFolderAsync(_snapshot.RootPath);
                 _filteredEntries = null;
+                DiskMapOffloadFilteredBtn.Visibility = Visibility.Collapsed;
                 DiskMapQueryTextBox.Text = string.Empty;
                 RebuildTreePreservingNav();
                 Render();
@@ -188,6 +190,7 @@ public partial class DiskMapWindow : Window
             FolderScanHistoryService.SaveSnapshot(snapshot);
             _snapshot = snapshot;
             _filteredEntries = null;
+            DiskMapOffloadFilteredBtn.Visibility = Visibility.Collapsed;
             DiskMapQueryTextBox.Text = string.Empty;
             RebuildTreePreservingNav();
 
@@ -255,11 +258,13 @@ public partial class DiskMapWindow : Window
         if (queryText.Length == 0)
         {
             _filteredEntries = null;
+            DiskMapOffloadFilteredBtn.Visibility = Visibility.Collapsed;
         }
         else
         {
             var parsed = DiskQueryService.Parse(queryText);
             _filteredEntries = parsed.Apply(_snapshot.Entries);
+            DiskMapOffloadFilteredBtn.Visibility = _filteredEntries.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
             string ignored = parsed.IgnoredTokens.Count > 0
                 ? $" · {LocalizationService.Get("DiskMapQueryIgnored")}: {string.Join(", ", parsed.IgnoredTokens)}"
                 : string.Empty;
@@ -484,6 +489,214 @@ public partial class DiskMapWindow : Window
         encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(renderTarget));
         using var stream = new FileStream(filePath, FileMode.Create, FileAccess.Write);
         encoder.Save(stream);
+    }
+
+    private void DiskMapCanvas_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.K && Keyboard.Modifiers.HasFlag(ModifierKeys.Control))
+        {
+            TogglePalette();
+            e.Handled = true;
+        }
+    }
+
+    private void TogglePalette()
+    {
+        if (DiskMapPalettePanel.Visibility == Visibility.Visible)
+        {
+            ClosePalette();
+            return;
+        }
+
+        DiskMapPalettePanel.Visibility = Visibility.Visible;
+        DiskMapPaletteInput.Text = string.Empty;
+        RefreshPaletteItems(string.Empty);
+        DiskMapPaletteInput.Focus();
+    }
+
+    private void ClosePalette()
+    {
+        DiskMapPalettePanel.Visibility = Visibility.Collapsed;
+        DiskMapCanvas.Focus();
+    }
+
+    private void DiskMapPaletteInput_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        RefreshPaletteItems(DiskMapPaletteInput.Text);
+    }
+
+    private void DiskMapPaletteInput_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape)
+        {
+            ClosePalette();
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Enter)
+        {
+            RunPaletteItem(DiskMapPaletteList.SelectedItem as string);
+            e.Handled = true;
+        }
+    }
+
+    private void DiskMapPaletteList_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        if (sender is ListBox list && list.SelectedItem is string item)
+        {
+            RunPaletteItem(item);
+            e.Handled = true;
+        }
+    }
+
+    private sealed record PaletteEntry(string Label, string Action);
+
+    private List<PaletteEntry> BuildPaletteEntries(string filter)
+    {
+        var entries = new List<PaletteEntry>
+        {
+            new(LocalizationService.Get("DiskMapScan"), "scan"),
+            new(LocalizationService.Get("DiskMapViewTreemap"), "view:TREEMAP"),
+            new(LocalizationService.Get("DiskMapViewSunburst"), "view:SUNBURST"),
+            new(LocalizationService.Get("DiskMapViewCircles"), "view:CIRCLES"),
+            new(LocalizationService.Get("DiskMapViewCity"), "view:CITY"),
+            new(LocalizationService.Get("DiskMapTrends"), "trends"),
+            new(LocalizationService.Get("DiskMapVolume"), "volume"),
+            new(LocalizationService.Get("DiskMapSteam"), "steam"),
+            new(LocalizationService.Get("DiskMapNearDup"), "neardup"),
+        };
+
+        foreach (var budget in SettingsService.Current.FolderBudgets)
+        {
+            entries.Add(new PaletteEntry($"{LocalizationService.Get("DiskMapBudget")}: {budget.Path}", "budget"));
+        }
+
+        if (_snapshot != null)
+        {
+            foreach (var snapshot in SnapshotsForCurrentRoot().OrderByDescending(s => s.CreatedUtc).Take(5))
+            {
+                entries.Add(new PaletteEntry(
+                    $"{LocalizationService.Get("DiskMapChangedSince")}: {snapshot.CreatedUtc.ToLocalTime():yyyy-MM-dd HH:mm} · {TargetFolderInfo.FormatBytes(snapshot.Entries.Sum(en => en.SizeBytes))}",
+                    "history"));
+            }
+        }
+
+        string needle = filter.Trim();
+        return needle.Length == 0
+            ? entries
+            : entries.Where(en => en.Label.Contains(needle, StringComparison.OrdinalIgnoreCase)).ToList();
+    }
+
+    private void RefreshPaletteItems(string filter)
+    {
+        DiskMapPaletteList.ItemsSource = BuildPaletteEntries(filter).Select(en => en.Label).ToList();
+        if (DiskMapPaletteList.Items.Count > 0)
+        {
+            DiskMapPaletteList.SelectedIndex = 0;
+        }
+    }
+
+    private void RunPaletteItem(string? label)
+    {
+        if (label == null)
+        {
+            return;
+        }
+
+        var entry = BuildPaletteEntries(DiskMapPaletteInput.Text)
+            .FirstOrDefault(en => en.Label == label);
+        ClosePalette();
+        if (entry == null)
+        {
+            return;
+        }
+
+        switch (entry.Action)
+        {
+            case "scan":
+                DiskMapScan_Click(this, new RoutedEventArgs());
+                break;
+            case var view when view.StartsWith("view:", StringComparison.Ordinal):
+                _viewMode = view[5..];
+                Render();
+                break;
+            case "trends":
+                DiskMapTrends_Click(this, new RoutedEventArgs());
+                break;
+            case "volume":
+                DiskMapVolume_Click(this, new RoutedEventArgs());
+                break;
+            case "steam":
+                DiskMapSteam_Click(this, new RoutedEventArgs());
+                break;
+            case "neardup":
+                DiskMapNearDup_Click(this, new RoutedEventArgs());
+                break;
+            case "budget":
+                DiskMapBudget_Click(this, new RoutedEventArgs());
+                break;
+            case "history":
+                DiskMapStatusText.Text = label;
+                break;
+        }
+    }
+
+    private async void DiskMapOffloadFiltered_Click(object sender, RoutedEventArgs e)
+    {
+        if (_filteredEntries == null || _snapshot == null || _busy)
+        {
+            return;
+        }
+
+        var dialog = new Microsoft.Win32.OpenFolderDialog
+        {
+            Title = LocalizationService.Get("DiskMapOffload"),
+            Multiselect = false,
+        };
+        if (dialog.ShowDialog(this) != true)
+        {
+            return;
+        }
+
+        var sources = _filteredEntries
+            .Select(entry => Path.Combine(_snapshot.RootPath, entry.RelativePath))
+            .ToList();
+        long total = _filteredEntries.Sum(entry => entry.SizeBytes);
+        var confirm = MessageBox.Show(
+            this,
+            string.Format(
+                CultureInfo.CurrentCulture,
+                LocalizationService.Get("DiskMapOffloadFilteredConfirm"),
+                sources.Count,
+                TargetFolderInfo.FormatBytes(total)),
+            LocalizationService.Get("DiskMap"),
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Question);
+        if (confirm != MessageBoxResult.Yes)
+        {
+            return;
+        }
+
+        _busy = true;
+        DiskMapOffloadFilteredBtn.IsEnabled = false;
+        try
+        {
+            var result = await OffloadService.OffloadFilesAsync(sources, dialog.FolderName);
+            foreach (var item in result.Items.Where(i => i.Status == OffloadItemStatus.Offloaded))
+            {
+                string relative = Path.GetRelativePath(_snapshot.RootPath, item.SourcePath);
+                RemoveEntryFromViews(relative);
+            }
+
+            DiskMapStatusText.Text =
+                $"{result.SucceededCount}/{result.Items.Count} · {LocalizationService.Get("DiskMapOffloaded")}";
+            RebuildTreePreservingNav();
+            Render();
+        }
+        finally
+        {
+            _busy = false;
+            DiskMapOffloadFilteredBtn.IsEnabled = true;
+        }
     }
 
     private void DiskMapVolume_Click(object sender, RoutedEventArgs e)
