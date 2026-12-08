@@ -28,6 +28,7 @@ public partial class DiskMapWindow : Window
     private DiskFolderNode? _selected;
     private bool _busy;
     private FolderLiveWatcher? _watcher;
+    private string _viewMode = "TREEMAP";
     private readonly System.Windows.Threading.DispatcherTimer _liveTimer;
     private DateTime _liveScanUtc;
 
@@ -44,6 +45,9 @@ public partial class DiskMapWindow : Window
         DiskMapVolumeBtn.Content = LocalizationService.Get("DiskMapVolume");
         DiskMapUndoVaultCheckBox.Content = LocalizationService.Get("DiskMapUndoVault");
         DiskMapUndoVaultCheckBox.IsChecked = SettingsService.Current.UndoVaultEnabled;
+        DiskMapViewTreemapBtn.Content = LocalizationService.Get("DiskMapViewTreemap");
+        DiskMapViewSunburstBtn.Content = LocalizationService.Get("DiskMapViewSunburst");
+        DiskMapViewCirclesBtn.Content = LocalizationService.Get("DiskMapViewCircles");
         DiskMapSteamBtn.Content = LocalizationService.Get("DiskMapSteam");
         DiskMapAskBtn.Content = LocalizationService.Get("DiskMapQueryAsk");
         DiskMapFilterBtn.Content = LocalizationService.Get("DiskMapQueryFilter");
@@ -559,6 +563,20 @@ public partial class DiskMapWindow : Window
             return;
         }
 
+        if (_viewMode == "SUNBURST")
+        {
+            RenderSunburst(current, w, h);
+            UpdateBudgetLine();
+            return;
+        }
+
+        if (_viewMode == "CIRCLES")
+        {
+            RenderCircles(current, w, h);
+            UpdateBudgetLine();
+            return;
+        }
+
         var layout = TreemapLayoutEngine.CalculateTreeLayout(
             current, 0, 0, w, h,
             maxDepth: 3,
@@ -724,6 +742,135 @@ public partial class DiskMapWindow : Window
         panel.Children.Add(buttons);
         dialog.Content = panel;
         dialog.ShowDialog();
+    }
+
+    private void DiskMapViewMode_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button button && button.Tag is string tag)
+        {
+            _viewMode = tag;
+            Render();
+        }
+    }
+
+    private void RenderSunburst(DiskFolderNode current, double w, double h)
+    {
+        double centerX = w / 2;
+        double centerY = h / 2;
+        double scale = Math.Min(w, h) / 2 * 0.98;
+        var layout = SunburstLayoutEngine.Calculate(current, maxDepth: 3);
+
+        foreach (var segment in layout.Segments.Where(s => s.Depth == 1 || s.OuterRadius * scale >= 34))
+        {
+            var node = segment.Node;
+            bool isSelected = ReferenceEquals(node, _selected);
+            var (background, borderBrush) = TileColors(node);
+            var path = new System.Windows.Shapes.Path
+            {
+                Data = AnnularSectorGeometry(segment, centerX, centerY, scale),
+                Fill = new SolidColorBrush(Hex(background)),
+                Stroke = new SolidColorBrush(Hex(isSelected ? "#00F2B0" : borderBrush)),
+                StrokeThickness = isSelected ? 2.5 : 1,
+                Cursor = Cursors.Hand,
+                ToolTip = BuildTooltip(node),
+            };
+            path.MouseLeftButtonDown += (s, ev) =>
+            {
+                OnTileClicked(node);
+                ev.Handled = true;
+            };
+            DiskMapCanvas.Children.Add(path);
+        }
+    }
+
+    private static PathGeometry AnnularSectorGeometry(SunburstSegment segment, double cx, double cy, double scale)
+    {
+        Point Polar(double radius, double angle)
+        {
+            return new Point(cx + (radius * scale * Math.Cos(angle)), cy + (radius * scale * Math.Sin(angle)));
+        }
+
+        bool largeArc = segment.Sweep > Math.PI;
+        var figure = new PathFigure { StartPoint = Polar(segment.OuterRadius, segment.StartAngle), IsClosed = true };
+        figure.Segments.Add(new ArcSegment
+        {
+            Point = Polar(segment.OuterRadius, segment.EndAngle),
+            Size = new Size(segment.OuterRadius * scale, segment.OuterRadius * scale),
+            SweepDirection = SweepDirection.Clockwise,
+            IsLargeArc = largeArc,
+        });
+
+        if (segment.InnerRadius > 0.001)
+        {
+            figure.Segments.Add(new LineSegment { Point = Polar(segment.InnerRadius, segment.EndAngle) });
+            figure.Segments.Add(new ArcSegment
+            {
+                Point = Polar(segment.InnerRadius, segment.StartAngle),
+                Size = new Size(segment.InnerRadius * scale, segment.InnerRadius * scale),
+                SweepDirection = SweepDirection.Counterclockwise,
+                IsLargeArc = largeArc,
+            });
+        }
+        else
+        {
+            figure.Segments.Add(new LineSegment { Point = new Point(cx, cy) });
+        }
+
+        var pathGeometry = new PathGeometry();
+        pathGeometry.Figures.Add(figure);
+        pathGeometry.Freeze();
+        return pathGeometry;
+    }
+
+    private void RenderCircles(DiskFolderNode current, double w, double h)
+    {
+        double centerX = w / 2;
+        double centerY = h / 2;
+        double scale = Math.Min(w, h) / 2 * 0.98;
+        var layout = CirclePackLayoutEngine.Calculate(current, maxDepth: 3);
+
+        foreach (var tile in layout.Tiles.Where(t => t.Depth == 1 || t.Radius * scale >= 14))
+        {
+            var node = tile.Node;
+            bool isSelected = ReferenceEquals(node, _selected);
+            var (background, borderBrush) = TileColors(node);
+            double radiusPx = tile.Radius * scale;
+            var ellipse = new System.Windows.Shapes.Ellipse
+            {
+                Width = radiusPx * 2,
+                Height = radiusPx * 2,
+                Fill = new SolidColorBrush(Hex(background)),
+                Stroke = new SolidColorBrush(Hex(isSelected ? "#00F2B0" : borderBrush)),
+                StrokeThickness = isSelected ? 2.5 : 1,
+                Cursor = Cursors.Hand,
+                ToolTip = BuildTooltip(node),
+            };
+            ellipse.MouseLeftButtonDown += (s, ev) =>
+            {
+                OnTileClicked(node);
+                ev.Handled = true;
+            };
+            Canvas.SetLeft(ellipse, centerX + ((tile.CenterX * scale) - radiusPx));
+            Canvas.SetTop(ellipse, centerY + ((tile.CenterY * scale) - radiusPx));
+            DiskMapCanvas.Children.Add(ellipse);
+
+            if (radiusPx * 2 >= 58)
+            {
+                var label = new TextBlock
+                {
+                    Text = node.IsFoldedOther ? $"{node.Name} ({node.FoldedItemCount})" : node.Name,
+                    FontSize = 9.5,
+                    FontWeight = FontWeights.SemiBold,
+                    Foreground = new SolidColorBrush(Hex("#F8FAFC")),
+                    TextTrimming = TextTrimming.CharacterEllipsis,
+                    MaxWidth = (radiusPx * 2) - 10,
+                    IsHitTestVisible = false,
+                };
+                Canvas.SetLeft(label, centerX + (tile.CenterX * scale) - ((radiusPx * 2 - 10) / 2));
+                Canvas.SetTop(label, centerY + (tile.CenterY * scale) - 7);
+                DiskMapCanvas.Children.Add(label);
+            }
+        }
     }
 
     private void AddTile(TreeTile tile)

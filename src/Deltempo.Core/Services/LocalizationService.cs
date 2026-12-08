@@ -195,44 +195,28 @@ public static class LocalizationService
             ["DiskMapCredentialMoved"] = "Moved into .ssh.",
             ["DiskMapCredentialNone"] = "No misplaced credential files found in this scan.",
             ["DiskMapLive"] = "Live",
-            ["DiskMapBudget"] = "Ordnerbudget",
-            ["DiskMapBudgetPrompt"] = "Legen Sie ein Größenbudget für diesen Ordner fest (z. B. 10GB):",
-            ["DiskMapBudgetSave"] = "Budget speichern",
-            ["DiskMapBudgetClear"] = "Budget entfernen",
-            ["DiskMapForecast"] = "Prognose",
-            ["DiskMapBudgetBreach"] = "voraussichtliche Überschreitung",
             ["DiskMapBudget"] = "Folder budget",
             ["DiskMapBudgetPrompt"] = "Set a size budget for this folder (e.g. 10GB):",
             ["DiskMapBudgetSave"] = "Save budget",
             ["DiskMapBudgetClear"] = "Clear budget",
             ["DiskMapForecast"] = "Forecast",
             ["DiskMapBudgetBreach"] = "projected breach",
-            ["DiskMapQueryAsk"] = "Fragen",
-            ["DiskMapQueryFilter"] = "Filtern",
-            ["DiskMapQueryPlaceholder"] = "size>500mb ext:mp4 used>1y",
-            ["DiskMapQueryIgnored"] = "Ignoriert",
-            ["DiskMapQueryTranslated"] = "Übersetzung wird bearbeitbar angezeigt — Filtern drücken zum Ausführen.",
-            ["DiskMapQueryMatches"] = "Dateien entsprechen",
             ["DiskMapQueryAsk"] = "Ask",
             ["DiskMapQueryFilter"] = "Filter",
             ["DiskMapQueryPlaceholder"] = "size>500mb ext:mp4 used>1y",
             ["DiskMapQueryIgnored"] = "Ignored",
             ["DiskMapQueryTranslated"] = "Translation shown editable — press Filter to run it.",
             ["DiskMapQueryMatches"] = "files match",
-            ["DiskMapSteam"] = "Steam-Bibliotheken",
-            ["DiskMapSteamNone"] = "Steam wurde auf diesem PC nicht gefunden.",
-            ["DiskMapSteamShader"] = "Shader-Cache",
             ["DiskMapSteam"] = "Steam libraries",
             ["DiskMapSteamNone"] = "Steam was not found on this machine.",
             ["DiskMapSteamShader"] = "shader cache",
-            ["DiskMapHuman"] = "≈ {0} {1} wie die hier (Ø {2} pro Stück)",
-            ["DiskMapHumanPhotos"] = "Fotos",
-            ["DiskMapHumanVideos"] = "Videos",
-            ["DiskMapHumanAudio"] = "Audiodateien",
             ["DiskMapHuman"] = "≈ {0} {1} like the ones here (avg {2} each)",
             ["DiskMapHumanPhotos"] = "photos",
             ["DiskMapHumanVideos"] = "videos",
-            ["DiskMapHumanAudio"] = "audio files"
+            ["DiskMapHumanAudio"] = "audio files",
+            ["DiskMapViewTreemap"] = "Treemap",
+            ["DiskMapViewSunburst"] = "Sunburst",
+            ["DiskMapViewCircles"] = "Circles"
         },
         ["ar"] = new()
         {
@@ -407,7 +391,10 @@ public static class LocalizationService
             ["DiskMapHuman"] = "≈ {0} {1} كالتي هنا (المتوسط {2} لكل منها)",
             ["DiskMapHumanPhotos"] = "صور",
             ["DiskMapHumanVideos"] = "مقاطع فيديو",
-            ["DiskMapHumanAudio"] = "ملفات صوتية"
+            ["DiskMapHumanAudio"] = "ملفات صوتية",
+            ["DiskMapViewTreemap"] = "خريطة شجرية",
+            ["DiskMapViewSunburst"] = "مخطط شمسي",
+            ["DiskMapViewCircles"] = "دوائر"
         },
         ["es"] = new()
         {
@@ -582,7 +569,10 @@ public static class LocalizationService
             ["DiskMapHuman"] = "≈ {0} {1} como los de aquí (media {2} cada uno)",
             ["DiskMapHumanPhotos"] = "fotos",
             ["DiskMapHumanVideos"] = "vídeos",
-            ["DiskMapHumanAudio"] = "archivos de audio"
+            ["DiskMapHumanAudio"] = "archivos de audio",
+            ["DiskMapViewTreemap"] = "Mapa",
+            ["DiskMapViewSunburst"] = "Solar",
+            ["DiskMapViewCircles"] = "Círculos"
         },
         ["fr"] = new()
         {
@@ -757,7 +747,10 @@ public static class LocalizationService
             ["DiskMapHuman"] = "≈ {0} {1} comme ceux d'ici (moy. {2} chacun)",
             ["DiskMapHumanPhotos"] = "photos",
             ["DiskMapHumanVideos"] = "vidéos",
-            ["DiskMapHumanAudio"] = "fichiers audio"
+            ["DiskMapHumanAudio"] = "fichiers audio",
+            ["DiskMapViewTreemap"] = "Carte",
+            ["DiskMapViewSunburst"] = "Soleil",
+            ["DiskMapViewCircles"] = "Cercles"
         },
         ["de"] = new()
         {
@@ -920,38 +913,22 @@ public static class LocalizationService
             ["DiskMapBudgetClear"] = "Budget entfernen",
             ["DiskMapForecast"] = "Prognose",
             ["DiskMapBudgetBreach"] = "voraussichtliche Überschreitung",
-            ["DiskMapBudget"] = "Folder budget",
-            ["DiskMapBudgetPrompt"] = "Set a size budget for this folder (e.g. 10GB):",
-            ["DiskMapBudgetSave"] = "Save budget",
-            ["DiskMapBudgetClear"] = "Clear budget",
-            ["DiskMapForecast"] = "Forecast",
-            ["DiskMapBudgetBreach"] = "projected breach",
             ["DiskMapQueryAsk"] = "Fragen",
             ["DiskMapQueryFilter"] = "Filtern",
             ["DiskMapQueryPlaceholder"] = "size>500mb ext:mp4 used>1y",
             ["DiskMapQueryIgnored"] = "Ignoriert",
             ["DiskMapQueryTranslated"] = "Übersetzung wird bearbeitbar angezeigt — Filtern drücken zum Ausführen.",
             ["DiskMapQueryMatches"] = "Dateien entsprechen",
-            ["DiskMapQueryAsk"] = "Ask",
-            ["DiskMapQueryFilter"] = "Filter",
-            ["DiskMapQueryPlaceholder"] = "size>500mb ext:mp4 used>1y",
-            ["DiskMapQueryIgnored"] = "Ignored",
-            ["DiskMapQueryTranslated"] = "Translation shown editable — press Filter to run it.",
-            ["DiskMapQueryMatches"] = "files match",
             ["DiskMapSteam"] = "Steam-Bibliotheken",
             ["DiskMapSteamNone"] = "Steam wurde auf diesem PC nicht gefunden.",
             ["DiskMapSteamShader"] = "Shader-Cache",
-            ["DiskMapSteam"] = "Steam libraries",
-            ["DiskMapSteamNone"] = "Steam was not found on this machine.",
-            ["DiskMapSteamShader"] = "shader cache",
             ["DiskMapHuman"] = "≈ {0} {1} wie die hier (Ø {2} pro Stück)",
             ["DiskMapHumanPhotos"] = "Fotos",
             ["DiskMapHumanVideos"] = "Videos",
             ["DiskMapHumanAudio"] = "Audiodateien",
-            ["DiskMapHuman"] = "≈ {0} {1} like the ones here (avg {2} each)",
-            ["DiskMapHumanPhotos"] = "photos",
-            ["DiskMapHumanVideos"] = "videos",
-            ["DiskMapHumanAudio"] = "audio files"
+            ["DiskMapViewTreemap"] = "Treemap",
+            ["DiskMapViewSunburst"] = "Sonnenburst",
+            ["DiskMapViewCircles"] = "Kreise",
         }
     };
 
