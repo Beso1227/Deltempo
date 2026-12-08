@@ -29,6 +29,7 @@ public partial class DiskMapWindow : Window
     private bool _busy;
     private FolderLiveWatcher? _watcher;
     private string _viewMode = "TREEMAP";
+    private bool _showTrends;
     private readonly System.Windows.Threading.DispatcherTimer _liveTimer;
     private DateTime _liveScanUtc;
 
@@ -46,6 +47,8 @@ public partial class DiskMapWindow : Window
         DiskMapUndoVaultCheckBox.Content = LocalizationService.Get("DiskMapUndoVault");
         DiskMapUndoVaultCheckBox.IsChecked = SettingsService.Current.UndoVaultEnabled;
         DiskMapExportBtn.Content = LocalizationService.Get("DiskMapExport");
+        DiskMapTrendsBtn.Content = LocalizationService.Get("DiskMapTrends");
+        DiskMapNearDupBtn.Content = LocalizationService.Get("DiskMapNearDup");
         DiskMapViewTreemapBtn.Content = LocalizationService.Get("DiskMapViewTreemap");
         DiskMapViewSunburstBtn.Content = LocalizationService.Get("DiskMapViewSunburst");
         DiskMapViewCirclesBtn.Content = LocalizationService.Get("DiskMapViewCircles");
@@ -622,6 +625,12 @@ public partial class DiskMapWindow : Window
         DiskMapCanvas.Children.Clear();
         RenderBreadcrumbs();
         var current = CurrentNode;
+        DiskMapTrendsPanel.Visibility = _showTrends ? Visibility.Visible : Visibility.Collapsed;
+        if (_showTrends)
+        {
+            RenderTrends();
+        }
+
         if (current == null)
         {
             return;
@@ -820,6 +829,121 @@ public partial class DiskMapWindow : Window
         panel.Children.Add(buttons);
         dialog.Content = panel;
         dialog.ShowDialog();
+    }
+
+    private void DiskMapNearDup_Click(object sender, RoutedEventArgs e)
+    {
+        if (_busy || _snapshot == null)
+        {
+            return;
+        }
+
+        _ = RunNearDuplicateScanAsync();
+    }
+
+    private async System.Threading.Tasks.Task RunNearDuplicateScanAsync()
+    {
+        var snapshot = _snapshot!;
+        _busy = true;
+        DiskMapStatusText.Text = LocalizationService.Get("DiskMapScanning");
+        try
+        {
+            var images = snapshot.Entries
+                .Where(entry => NearDuplicateImageService.IsImagePath(entry.RelativePath))
+                .Select(entry => Path.Combine(snapshot.RootPath, entry.RelativePath))
+                .ToList();
+            var groups = await NearDuplicateImageService.FindNearDuplicatesAsync(images);
+            if (groups.Count == 0)
+            {
+                DiskMapStatusText.Text = LocalizationService.Get("DiskMapNearDupNone");
+                return;
+            }
+
+            DiskMapStatusText.Text = $"{groups.Count} · {LocalizationService.Get("DiskMapNearDup")}";
+            DiskMapDetailsText.Text = string.Join("\n", groups.Take(8).Select(group =>
+                string.Join("  ·  ", group.Files.Select(file =>
+                    $"{Path.GetFileName(file.FilePath)} ({file.HammingToReference})"))));
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private void DiskMapTrends_Click(object sender, RoutedEventArgs e)
+    {
+        _showTrends = !_showTrends;
+        Render();
+    }
+
+    private void RenderTrends()
+    {
+        DiskMapTrendsCanvas.Children.Clear();
+        DiskMapTrendsTitle.Text = LocalizationService.Get("DiskMapTrends");
+        var snapshots = SnapshotsForCurrentRoot();
+        if (snapshots.Count == 0)
+        {
+            DiskMapTrendsSummary.Text = LocalizationService.Get("DiskMapScanning");
+            return;
+        }
+
+        double w = Math.Max(200, DiskMapTrendsCanvas.ActualWidth);
+        double h = DiskMapTrendsCanvas.ActualHeight;
+        if (h <= 0)
+        {
+            h = 170;
+        }
+
+        var points = snapshots.Select(s =>
+            (s.CreatedUtc, Bytes: (double)s.Entries.Sum(e => e.SizeBytes))).ToList();
+        double maxBytes = Math.Max(1, points.Max(p => p.Bytes));
+        double minBytes = Math.Min(0, points.Min(p => p.Bytes));
+        double range = maxBytes - minBytes;
+        if (range <= 0)
+        {
+            range = 1;
+        }
+
+        var polyline = new System.Windows.Shapes.Polyline
+        {
+            Stroke = new SolidColorBrush(Hex("#00F2B0")),
+            StrokeThickness = 2,
+            StrokeLineJoin = PenLineJoin.Round,
+        };
+        for (int i = 0; i < points.Count; i++)
+        {
+            double x = points.Count == 1 ? w / 2 : (i * (w - 24)) / (points.Count - 1) + 12;
+            double y = h - 12 - (((points[i].Bytes - minBytes) / range) * (h - 24));
+            polyline.Points.Add(new Point(x, y));
+        }
+
+        DiskMapTrendsCanvas.Children.Add(polyline);
+        foreach (var point in polyline.Points)
+        {
+            var dot = new System.Windows.Shapes.Ellipse
+            {
+                Width = 5,
+                Height = 5,
+                Fill = new SolidColorBrush(Hex("#00F2B0")),
+            };
+            Canvas.SetLeft(dot, point.X - 2.5);
+            Canvas.SetTop(dot, point.Y - 2.5);
+            DiskMapTrendsCanvas.Children.Add(dot);
+        }
+
+        var first = snapshots[0];
+        var last = snapshots[^1];
+        var diff = FolderScanHistoryService.Diff(first, last);
+        string sign = diff.NetChangeBytes >= 0 ? "+" : "-";
+        var forecast = FolderForecastService.ComputeForecast(
+            snapshots, Math.Max(0, new DriveInfo(Path.GetPathRoot(last.RootPath) ?? last.RootPath).AvailableFreeSpace));
+        DiskMapTrendsSummary.Text =
+            $"{first.CreatedUtc.ToLocalTime():yyyy-MM-dd} → {last.CreatedUtc.ToLocalTime():yyyy-MM-dd} · " +
+            $"{sign}{TargetFolderInfo.FormatBytes(Math.Abs(diff.NetChangeBytes))} · " +
+            $"{diff.Added.Count} + / {diff.Removed.Count} - / {diff.Changed.Count} Δ" +
+            (forecast.HasForecast && forecast.ProjectedExhaustionUtc.HasValue
+                ? $" · {LocalizationService.Get("DiskMapForecast")}: {forecast.ProjectedExhaustionUtc.Value.ToLocalTime():yyyy-MM-dd}"
+                : $" · {forecast.Reason}");
     }
 
     private void DiskMapViewMode_Click(object sender, RoutedEventArgs e)

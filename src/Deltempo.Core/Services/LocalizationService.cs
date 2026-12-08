@@ -224,7 +224,10 @@ public static class LocalizationService
             ["DiskMapExportPng"] = "PNG image (*.png)",
             ["DiskMapExportTxt"] = "Volume receipt (*.txt)",
             ["DiskMapExported"] = "Exported.",
-            ["DiskMapExportFailed"] = "Export failed."
+            ["DiskMapExportFailed"] = "Export failed.",
+            ["DiskMapTrends"] = "Trends",
+            ["DiskMapNearDup"] = "Near duplicates",
+            ["DiskMapNearDupNone"] = "No near-duplicate images found."
         },
         ["ar"] = new()
         {
@@ -410,7 +413,10 @@ public static class LocalizationService
             ["DiskMapExportPng"] = "PNG image (*.png)",
             ["DiskMapExportTxt"] = "Volume receipt (*.txt)",
             ["DiskMapExported"] = "Exported.",
-            ["DiskMapExportFailed"] = "Export failed."
+            ["DiskMapExportFailed"] = "Export failed.",
+            ["DiskMapTrends"] = "الاتجاهات",
+            ["DiskMapNearDup"] = "تكرارات قريبة",
+            ["DiskMapNearDupNone"] = "لم يتم العثور على صور مكررة تقريبًا."
         },
         ["es"] = new()
         {
@@ -591,12 +597,15 @@ public static class LocalizationService
             ["DiskMapViewCircles"] = "Círculos",
             ["DiskMapViewCity"] = "Ciudad",
             ["DiskMapExport"] = "Exportar",
+            ["DiskMapTrends"] = "Tendencias",
+            ["DiskMapNearDup"] = "Duplicados casi idénticos",
+            ["DiskMapNearDupNone"] = "No se encontraron imágenes casi duplicadas.",
             ["DiskMapExportCsv"] = "CSV data (*.csv)",
             ["DiskMapExportSvg"] = "SVG chart (*.svg)",
             ["DiskMapExportPng"] = "PNG image (*.png)",
             ["DiskMapExportTxt"] = "Volume receipt (*.txt)",
             ["DiskMapExported"] = "Exported.",
-            ["DiskMapExportFailed"] = "Export failed."
+            ["DiskMapExportFailed"] = "Export failed.",
         },
         ["fr"] = new()
         {
@@ -777,12 +786,15 @@ public static class LocalizationService
             ["DiskMapViewCircles"] = "Cercles",
             ["DiskMapViewCity"] = "Ville",
             ["DiskMapExport"] = "Exporter",
+            ["DiskMapTrends"] = "Tendances",
+            ["DiskMapNearDup"] = "Doublons proches",
+            ["DiskMapNearDupNone"] = "Aucune image quasi doublon trouvée.",
             ["DiskMapExportCsv"] = "CSV data (*.csv)",
             ["DiskMapExportSvg"] = "SVG chart (*.svg)",
             ["DiskMapExportPng"] = "PNG image (*.png)",
             ["DiskMapExportTxt"] = "Volume receipt (*.txt)",
             ["DiskMapExported"] = "Exported.",
-            ["DiskMapExportFailed"] = "Export failed."
+            ["DiskMapExportFailed"] = "Export failed.",
         },
         ["de"] = new()
         {
@@ -963,6 +975,9 @@ public static class LocalizationService
             ["DiskMapViewCircles"] = "Kreise",
             ["DiskMapViewCity"] = "Stadt",
             ["DiskMapExport"] = "Exportieren",
+            ["DiskMapTrends"] = "Trends",
+            ["DiskMapNearDup"] = "Nahe Duplikate",
+            ["DiskMapNearDupNone"] = "Keine nahezu identischen Bilder gefunden.",
             ["DiskMapExportCsv"] = "CSV data (*.csv)",
             ["DiskMapExportSvg"] = "SVG chart (*.svg)",
             ["DiskMapExportPng"] = "PNG image (*.png)",

@@ -87,10 +87,28 @@
                        TextTrimming="CharacterEllipsis"/>
         </Grid>
 
-        <!-- Breadcrumbs -->
-        <ScrollViewer Grid.Row="3" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" Margin="0,0,0,8">
-            <WrapPanel x:Name="DiskMapBreadcrumbPanel"/>
-        </ScrollViewer>
+        <Grid Grid.Row="3" Margin="0,0,0,8">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+            <ScrollViewer Grid.Row="0" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                <WrapPanel x:Name="DiskMapBreadcrumbPanel"/>
+            </ScrollViewer>
+            <Border x:Name="DiskMapTrendsPanel" Grid.Row="1" Margin="0,4,0,0"
+                    Background="{DynamicResource SurfaceCardBrush}"
+                    BorderBrush="{DynamicResource HairlineBorderBrush}" BorderThickness="1"
+                    CornerRadius="12" Visibility="Collapsed" Padding="14">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel>
+                        <TextBlock x:Name="DiskMapTrendsTitle" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                        <Canvas x:Name="DiskMapTrendsCanvas" Height="170" ClipToBounds="True"/>
+                        <TextBlock x:Name="DiskMapTrendsSummary" TextWrapping="Wrap" FontSize="12"
+                                   Foreground="{DynamicResource TextMediumBrush}" Margin="0,8,0,0"/>
+                    </StackPanel>
+                </ScrollViewer>
+            </Border>
+        </Grid>
 
         <!-- Map -->
         <Border Grid.Row="4" Background="{DynamicResource SurfaceCardBrush}"
@@ -115,6 +133,10 @@
                        TextWrapping="Wrap" FontSize="12" MinHeight="34"
                        Foreground="{DynamicResource TextMediumBrush}"/>
             <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top">
+                <Button x:Name="DiskMapTrendsBtn" Style="{DynamicResource PillButton}" Padding="9,4" Margin="0,0,6,0"
+                        Click="DiskMapTrends_Click"/>
+                <Button x:Name="DiskMapNearDupBtn" Style="{DynamicResource PillButton}" Padding="9,4" Margin="0,0,6,0"
+                        Click="DiskMapNearDup_Click"/>
                 <Button x:Name="DiskMapViewTreemapBtn" Style="{DynamicResource PillButton}" Padding="9,4" Margin="0,0,6,0"
                         Tag="TREEMAP" Click="DiskMapViewMode_Click"/>
                 <Button x:Name="DiskMapViewSunburstBtn" Style="{DynamicResource PillButton}" Padding="9,4" Margin="0,0,6,0"
