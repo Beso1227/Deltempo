@@ -426,6 +426,26 @@ public partial class MainWindow
             case "NAME":
                 view.SortDescriptions.Add(new System.ComponentModel.SortDescription("FileName", System.ComponentModel.ListSortDirection.Ascending));
                 break;
+            case "RECLAIM":
+                var scanSizes = _largeFiles.Select(f => f.SizeBytes).ToList();
+                foreach (var item in _largeFiles)
+                {
+                    bool? regenerable = item.SafetyTier is WinTempCleaner.Core.Safety.SafetyRiskTier.Safe or WinTempCleaner.Core.Safety.SafetyRiskTier.LowRisk
+                        ? true
+                        : item.SafetyTier == WinTempCleaner.Core.Safety.SafetyRiskTier.Protected ? false : null;
+                    var inputs = ReclaimScoreService.CreateInputsForFile(
+                        item.FilePath,
+                        ReclaimScoreService.ComputeSizePercentile(scanSizes, item.SizeBytes),
+                        item.LastModified == default ? null : item.LastModified.ToUniversalTime(),
+                        lastUsedEstimated: true,
+                        regenerable: regenerable,
+                        duplicateExists: null);
+                    item.ReclaimScore = ReclaimScoreService.Evaluate(inputs).Score ?? -1;
+                }
+
+                view.SortDescriptions.Add(new System.ComponentModel.SortDescription("ReclaimScore", System.ComponentModel.ListSortDirection.Descending));
+                view.SortDescriptions.Add(new System.ComponentModel.SortDescription("SizeBytes", System.ComponentModel.ListSortDirection.Descending));
+                break;
             case "SIZE_DESC":
             default:
                 view.SortDescriptions.Add(new System.ComponentModel.SortDescription("SizeBytes", System.ComponentModel.ListSortDirection.Descending));

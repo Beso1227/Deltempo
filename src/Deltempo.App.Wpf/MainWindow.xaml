@@ -4916,6 +4916,7 @@
                                             <ComboBoxItem Content="Largest First" Tag="SIZE_DESC" IsSelected="True"/>
                                             <ComboBoxItem Content="Smallest First" Tag="SIZE_ASC"/>
                                             <ComboBoxItem Content="Safety Verdict" Tag="SAFETY"/>
+                                            <ComboBoxItem Content="Reclaim Score" Tag="RECLAIM"/>
                                             <ComboBoxItem Content="File Name" Tag="NAME"/>
                                         </ComboBox>
                                     </StackPanel>

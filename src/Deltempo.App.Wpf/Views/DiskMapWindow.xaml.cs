@@ -321,6 +321,23 @@ public partial class DiskMapWindow : Window
             DiskMapDetailsText.Text =
                 $"{node.Name} — {LocalizationService.Get("DiskMapSize")}: {TargetFolderInfo.FormatBytes(node.SizeBytes)} ({percent.ToString("0.0", CultureInfo.CurrentCulture)}%)\n" +
                 $"{LocalizationService.Get("DiskMapModified")}: {node.LastWriteUtc.ToLocalTime():yyyy-MM-dd HH:mm}\n{node.FullPath}";
+
+            if (_snapshot != null)
+            {
+                var sizes = _snapshot.Entries.Select(e => e.SizeBytes).ToList();
+                var inputs = ReclaimScoreService.CreateInputsForFile(
+                    node.FullPath,
+                    ReclaimScoreService.ComputeSizePercentile(sizes, node.SizeBytes),
+                    node.LastAccessUtc == default ? null : node.LastAccessUtc,
+                    lastUsedEstimated: node.LastAccessUtc == node.LastWriteUtc,
+                    regenerable: null,
+                    duplicateExists: null);
+                var scored = ReclaimScoreService.Evaluate(inputs);
+                DiskMapDetailsText.Text +=
+                    $"\n{LocalizationService.Get("DiskMapReclaim")}: {(scored.Score.HasValue ? $"{scored.Score}/100 · {scored.Confidence}" : "—")}" +
+                    (scored.MissingSignals.Count > 0 ? $" ({string.Join(", ", scored.MissingSignals)})" : string.Empty);
+            }
+
             Render();
             return;
         }

@@ -180,7 +180,8 @@ public static class LocalizationService
             ["DiskMapNoScan"] = "Pick a folder above and press Scan to draw its map.",
             ["DiskMapFiles"] = "files",
             ["DiskMapRefused"] = "could not be read",
-            ["DiskMapChangedSince"] = "since previous scan"
+            ["DiskMapChangedSince"] = "since previous scan",
+            ["DiskMapReclaim"] = "Reclaim score"
         },
         ["ar"] = new()
         {
@@ -322,7 +323,8 @@ public static class LocalizationService
             ["DiskMapNoScan"] = "اختر مجلدًا أعلاه واضغط فحص لرسم خريطته.",
             ["DiskMapFiles"] = "ملفات",
             ["DiskMapRefused"] = "تعذّر قراءتها",
-            ["DiskMapChangedSince"] = "منذ الفحص السابق"
+            ["DiskMapChangedSince"] = "منذ الفحص السابق",
+            ["DiskMapReclaim"] = "درجة الاسترداد"
         },
         ["es"] = new()
         {
@@ -464,7 +466,8 @@ public static class LocalizationService
             ["DiskMapNoScan"] = "Elige una carpeta arriba y pulsa Analizar para dibujar su mapa.",
             ["DiskMapFiles"] = "archivos",
             ["DiskMapRefused"] = "no se pudieron leer",
-            ["DiskMapChangedSince"] = "desde el análisis anterior"
+            ["DiskMapChangedSince"] = "desde el análisis anterior",
+            ["DiskMapReclaim"] = "Puntuación de recuperación"
         },
         ["fr"] = new()
         {
@@ -606,7 +609,8 @@ public static class LocalizationService
             ["DiskMapNoScan"] = "Choisissez un dossier ci-dessus et appuyez sur Analyser pour dessiner sa carte.",
             ["DiskMapFiles"] = "fichiers",
             ["DiskMapRefused"] = "illisibles",
-            ["DiskMapChangedSince"] = "depuis l'analyse précédente"
+            ["DiskMapChangedSince"] = "depuis l'analyse précédente",
+            ["DiskMapReclaim"] = "Score de récupération"
         },
         ["de"] = new()
         {
@@ -748,7 +752,8 @@ public static class LocalizationService
             ["DiskMapNoScan"] = "Wählen Sie oben einen Ordner und drücken Sie Scannen, um seine Karte zu zeichnen.",
             ["DiskMapFiles"] = "Dateien",
             ["DiskMapRefused"] = "konnten nicht gelesen werden",
-            ["DiskMapChangedSince"] = "seit dem letzten Scan"
+            ["DiskMapChangedSince"] = "seit dem letzten Scan",
+            ["DiskMapReclaim"] = "Rückgewinnungswert"
         }
     };
 

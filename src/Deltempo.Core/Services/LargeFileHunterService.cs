@@ -42,6 +42,9 @@ public class LargeFileInfo : INotifyPropertyChanged
     // Deterministic & AI Safety Properties
     private int _safetyScore = 0;
     public int SafetyScore { get => _safetyScore; set { _safetyScore = value; OnPropertyChanged(); } }
+    private int _reclaimScore = -1;
+    /// <summary>Advisory reclaim ranking 0–100, or -1 when nothing was measured. Sorting aid only; never gates deletion.</summary>
+    public int ReclaimScore { get => _reclaimScore; set { _reclaimScore = value; OnPropertyChanged(); } }
     public int AiSafetyScore { get => SafetyScore; set => SafetyScore = value; }
     public SafetyRiskTier SafetyTier { get; set; } = SafetyRiskTier.Protected;
 
