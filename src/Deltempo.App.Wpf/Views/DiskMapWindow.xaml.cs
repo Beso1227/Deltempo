@@ -1,0 +1,409 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using WinTempCleaner.Core.Discovery;
+using WinTempCleaner.Models;
+using WinTempCleaner.Services;
+
+namespace WinTempCleaner.Views;
+
+/// <summary>
+/// Hierarchical disk map for one folder: every file sized by its bytes,
+/// folders drillable, with the scan saved to history so the next scan
+/// of the same folder reports what actually changed. Deleting here
+/// means exactly one thing — the existing safety-revalidated
+/// Recycle Bin move, after confirmation.
+/// </summary>
+public partial class DiskMapWindow : Window
+{
+    private readonly List<DiskFolderNode> _nav = new();
+    private FolderScanSnapshot? _snapshot;
+    private DiskFolderNode? _selected;
+    private bool _busy;
+
+    public DiskMapWindow()
+    {
+        InitializeComponent();
+        Title = LocalizationService.Get("DiskMap");
+        DiskMapTitleText.Text = LocalizationService.Get("DiskMap");
+        DiskMapSubtitleText.Text = LocalizationService.Get("DiskMapSubtitle");
+        DiskMapBrowseBtn.Content = LocalizationService.Get("DiskMapBrowse");
+        DiskMapScanBtn.Content = LocalizationService.Get("DiskMapScan");
+        DiskMapRecycleBtn.Content = LocalizationService.Get("DiskMapRecycleFile");
+        DiskMapCloseBtn.Content = LocalizationService.Get("DiskMapClose");
+        DiskMapEmptyText.Text = LocalizationService.Get("DiskMapNoScan");
+        DiskMapRecycleBtn.IsEnabled = false;
+    }
+
+    private void DiskMapBrowse_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new Microsoft.Win32.OpenFolderDialog
+        {
+            Title = LocalizationService.Get("DiskMapBrowse"),
+            Multiselect = false,
+        };
+        if (dialog.ShowDialog(this) == true)
+        {
+            DiskMapPathTextBox.Text = dialog.FolderName;
+        }
+    }
+
+    private async void DiskMapScan_Click(object sender, RoutedEventArgs e)
+    {
+        if (_busy)
+        {
+            return;
+        }
+
+        string path = DiskMapPathTextBox.Text.Trim();
+        if (path.Length == 0 || !Directory.Exists(path))
+        {
+            DiskMapStatusText.Text = path;
+            MessageBox.Show(this, path, LocalizationService.Get("DiskMap"), MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
+        _busy = true;
+        DiskMapScanBtn.IsEnabled = false;
+        DiskMapBrowseBtn.IsEnabled = false;
+        DiskMapStatusText.Text = LocalizationService.Get("DiskMapScanning");
+        try
+        {
+            var snapshot = await FolderScanHistoryService.ScanFolderAsync(path);
+
+            var previous = FolderScanHistoryService.LoadSnapshots(path);
+            string diffText = string.Empty;
+            if (previous.Count > 0)
+            {
+                var diff = FolderScanHistoryService.Diff(previous[^1], snapshot);
+                string sign = diff.NetChangeBytes >= 0 ? "+" : "-";
+                diffText = $" · {diff.Added.Count} + / {diff.Removed.Count} - / {diff.Changed.Count} Δ ({sign}{TargetFolderInfo.FormatBytes(Math.Abs(diff.NetChangeBytes))}) {LocalizationService.Get("DiskMapChangedSince")}";
+            }
+
+            FolderScanHistoryService.SaveSnapshot(snapshot);
+            _snapshot = snapshot;
+            RebuildTreePreservingNav();
+
+            DiskMapStatusText.Text =
+                $"{snapshot.RootPath} — {TargetFolderInfo.FormatBytes(snapshot.TotalBytes)} · {snapshot.FileCount} {LocalizationService.Get("DiskMapFiles")}" +
+                (snapshot.RefusedCount > 0 ? $" · {snapshot.RefusedCount} {LocalizationService.Get("DiskMapRefused")}" : string.Empty) +
+                diffText;
+            DiskMapEmptyText.Visibility = Visibility.Collapsed;
+            Render();
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, ex.Message, LocalizationService.Get("DiskMap"), MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+        finally
+        {
+            _busy = false;
+            DiskMapScanBtn.IsEnabled = true;
+            DiskMapBrowseBtn.IsEnabled = true;
+        }
+    }
+
+    private void RebuildTreePreservingNav()
+    {
+        if (_snapshot == null)
+        {
+            return;
+        }
+
+        var navPaths = _nav.Select(n => n.RelativePath).ToList();
+        var root = FolderTreeBuilder.BuildTree(_snapshot.RootPath, _snapshot.Entries);
+        FolderTreeBuilder.FoldChildren(root, maxChildren: 60);
+
+        _nav.Clear();
+        _nav.Add(root);
+        foreach (string relative in navPaths.Skip(1))
+        {
+            var node = FindByRelativePath(root, relative);
+            if (node == null || node.IsFile || node.IsFoldedOther)
+            {
+                break;
+            }
+
+            _nav.Add(node);
+        }
+
+        _selected = null;
+        DiskMapRecycleBtn.IsEnabled = false;
+        DiskMapDetailsText.Text = string.Empty;
+    }
+
+    private static DiskFolderNode? FindByRelativePath(DiskFolderNode root, string relativePath)
+    {
+        if (string.IsNullOrEmpty(relativePath))
+        {
+            return root;
+        }
+
+        var current = root;
+        foreach (string part in relativePath.Split(Path.DirectorySeparatorChar, StringSplitOptions.RemoveEmptyEntries))
+        {
+            var next = current.FindChild(part);
+            if (next == null)
+            {
+                return null;
+            }
+
+            current = next;
+        }
+
+        return current;
+    }
+
+    private void DiskMapCanvas_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        Render();
+    }
+
+    private void DiskMapClose_Click(object sender, RoutedEventArgs e)
+    {
+        Close();
+    }
+
+    private void DiskMapRecycle_Click(object sender, RoutedEventArgs e)
+    {
+        if (_selected == null || !_selected.IsFile || _snapshot == null)
+        {
+            return;
+        }
+
+        var confirm = MessageBox.Show(
+            this,
+            LocalizationService.Get("DiskMapRecycleConfirm"),
+            LocalizationService.Get("DiskMap"),
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Question);
+        if (confirm != MessageBoxResult.Yes)
+        {
+            return;
+        }
+
+        string recycledPath = _selected.FullPath;
+        string relative = _selected.RelativePath;
+        if (!LargeFileHunterService.MoveToRecycleBin(recycledPath))
+        {
+            DiskMapStatusText.Text = LocalizationService.Get("DiskMapRecycleFailed");
+            return;
+        }
+
+        _snapshot.Entries.RemoveAll(entry =>
+            string.Equals(entry.RelativePath, relative, StringComparison.OrdinalIgnoreCase));
+        _snapshot.TotalBytes = _snapshot.Entries.Sum(entry => entry.SizeBytes);
+        _snapshot.FileCount = _snapshot.Entries.Count;
+        RebuildTreePreservingNav();
+        Render();
+    }
+
+    private DiskFolderNode? CurrentNode => _nav.Count > 0 ? _nav[^1] : null;
+
+    private void Render()
+    {
+        DiskMapCanvas.Children.Clear();
+        RenderBreadcrumbs();
+        var current = CurrentNode;
+        if (current == null)
+        {
+            return;
+        }
+
+        double w = DiskMapCanvas.ActualWidth;
+        double h = DiskMapCanvas.ActualHeight;
+        if (w <= 20 || h <= 20)
+        {
+            return;
+        }
+
+        var layout = TreemapLayoutEngine.CalculateTreeLayout(
+            current, 0, 0, w, h,
+            maxDepth: 3,
+            minSubdivideWidth: 110,
+            minSubdivideHeight: 80);
+
+        foreach (var tile in layout.Tiles.Where(t => t.Depth == 1 || (t.Width >= 26 && t.Height >= 18)))
+        {
+            AddTile(tile);
+        }
+    }
+
+    private void AddTile(TreeTile tile)
+    {
+        var node = tile.Node;
+        double tileX = Math.Max(0, tile.X + 1.5);
+        double tileY = Math.Max(0, tile.Y + 1.5);
+        double tileW = Math.Max(2, tile.Width - 3);
+        double tileH = Math.Max(2, tile.Height - 3);
+        bool isSelected = ReferenceEquals(node, _selected);
+
+        var (background, borderBrush) = TileColors(node);
+        var border = new Border
+        {
+            Width = tileW,
+            Height = tileH,
+            CornerRadius = new CornerRadius(5),
+            BorderThickness = new Thickness(isSelected ? 2.5 : 1),
+            Background = new SolidColorBrush(Hex(background)),
+            BorderBrush = new SolidColorBrush(Hex(isSelected ? "#00F2B0" : borderBrush)),
+            Cursor = Cursors.Hand,
+            ClipToBounds = true,
+            ToolTip = BuildTooltip(node),
+        };
+
+        if (tileW > 58 && tileH > 30)
+        {
+            var panel = new StackPanel
+            {
+                Margin = new Thickness(5, 4, 5, 4),
+                VerticalAlignment = VerticalAlignment.Center,
+            };
+            panel.Children.Add(new TextBlock
+            {
+                Text = node.IsFoldedOther ? $"{node.Name} ({node.FoldedItemCount})" : node.Name,
+                FontSize = tileW > 110 ? 11 : 9.5,
+                FontWeight = FontWeights.SemiBold,
+                Foreground = new SolidColorBrush(Hex("#F8FAFC")),
+                TextTrimming = TextTrimming.CharacterEllipsis,
+                MaxWidth = Math.Max(10, tileW - 10),
+            });
+            if (tileH > 54)
+            {
+                panel.Children.Add(new TextBlock
+                {
+                    Text = TargetFolderInfo.FormatBytes(node.SizeBytes),
+                    FontSize = 9.5,
+                    FontWeight = FontWeights.Bold,
+                    Foreground = new SolidColorBrush(Hex("#94A3B8")),
+                    Margin = new Thickness(0, 1, 0, 0),
+                });
+            }
+
+            border.Child = panel;
+        }
+
+        border.MouseLeftButtonDown += (s, ev) =>
+        {
+            OnTileClicked(node);
+            ev.Handled = true;
+        };
+
+        Canvas.SetLeft(border, tileX);
+        Canvas.SetTop(border, tileY);
+        DiskMapCanvas.Children.Add(border);
+    }
+
+    private string BuildTooltip(DiskFolderNode node)
+    {
+        string extra = node.IsFoldedOther
+            ? $"\n{node.FoldedItemCount} {LocalizationService.Get("DiskMapFiles")}"
+            : string.Empty;
+        return $"{node.Name}\n{LocalizationService.Get("DiskMapSize")}: {TargetFolderInfo.FormatBytes(node.SizeBytes)}{extra}\n{node.FullPath}";
+    }
+
+    private void OnTileClicked(DiskFolderNode node)
+    {
+        if (node.IsFile)
+        {
+            _selected = node;
+            DiskMapRecycleBtn.IsEnabled = true;
+            var current = CurrentNode;
+            double percent = current != null && current.SizeBytes > 0
+                ? node.SizeBytes * 100d / current.SizeBytes
+                : 0d;
+            DiskMapDetailsText.Text =
+                $"{node.Name} — {LocalizationService.Get("DiskMapSize")}: {TargetFolderInfo.FormatBytes(node.SizeBytes)} ({percent.ToString("0.0", CultureInfo.CurrentCulture)}%)\n" +
+                $"{LocalizationService.Get("DiskMapModified")}: {node.LastWriteUtc.ToLocalTime():yyyy-MM-dd HH:mm}\n{node.FullPath}";
+            Render();
+            return;
+        }
+
+        if (node.IsFoldedOther)
+        {
+            _selected = node;
+            DiskMapRecycleBtn.IsEnabled = false;
+            DiskMapDetailsText.Text =
+                $"{node.Name} — {node.FoldedItemCount} {LocalizationService.Get("DiskMapFiles")} · {TargetFolderInfo.FormatBytes(node.SizeBytes)}";
+            Render();
+            return;
+        }
+
+        _nav.Add(node);
+        _selected = null;
+        DiskMapRecycleBtn.IsEnabled = false;
+        DiskMapDetailsText.Text = string.Empty;
+        Render();
+    }
+
+    private void RenderBreadcrumbs()
+    {
+        DiskMapBreadcrumbPanel.Children.Clear();
+        for (int i = 0; i < _nav.Count; i++)
+        {
+            int index = i;
+            if (i > 0)
+            {
+                DiskMapBreadcrumbPanel.Children.Add(new TextBlock
+                {
+                    Text = "›",
+                    Margin = new Thickness(4, 2, 4, 0),
+                    Foreground = new SolidColorBrush(Hex("#64748B")),
+                });
+            }
+
+            var button = new Button
+            {
+                Content = _nav[i].Name,
+                Style = (Style)FindResource("PillButton"),
+                Padding = new Thickness(9, 3, 9, 3),
+                FontSize = 11.5,
+            };
+            button.Click += (s, ev) =>
+            {
+                _nav.RemoveRange(index + 1, _nav.Count - index - 1);
+                _selected = null;
+                DiskMapRecycleBtn.IsEnabled = false;
+                DiskMapDetailsText.Text = string.Empty;
+                Render();
+            };
+            DiskMapBreadcrumbPanel.Children.Add(button);
+        }
+    }
+
+    private static Color Hex(string hex)
+    {
+        return (Color)ColorConverter.ConvertFromString(hex);
+    }
+
+    private static (string Background, string Border) TileColors(DiskFolderNode node)
+    {
+        if (node.IsFoldedOther)
+        {
+            return ("#171310", "#8A6D3B");
+        }
+
+        if (!node.IsFile)
+        {
+            return ("#0D1B26", "#2E7D8C");
+        }
+
+        return Path.GetExtension(node.Name).ToLowerInvariant() switch
+        {
+            ".mp4" or ".mkv" or ".avi" or ".mov" or ".wmv" or ".webm" => ("#21152E", "#8B5CF6"),
+            ".jpg" or ".jpeg" or ".png" or ".gif" or ".bmp" or ".webp" or ".heic" => ("#2A2111", "#D9A441"),
+            ".mp3" or ".wav" or ".flac" or ".aac" or ".ogg" => ("#2E1522", "#DB2777"),
+            ".zip" or ".rar" or ".7z" or ".tar" or ".gz" or ".iso" => ("#2A1E11", "#EA8C3C"),
+            ".pdf" or ".doc" or ".docx" or ".xls" or ".xlsx" or ".ppt" or ".pptx" or ".txt" => ("#12233D", "#4F83CC"),
+            ".exe" or ".msi" or ".dll" or ".sys" => ("#2A1114", "#D64550"),
+            ".cs" or ".ts" or ".js" or ".py" or ".json" or ".cpp" or ".h" => ("#12291C", "#3FA46A"),
+            _ => ("#151A21", "#54677D"),
+        };
+    }
+}

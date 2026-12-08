@@ -58,6 +58,15 @@ public partial class MainWindow
         }
     }
 
+    private void OpenDiskMap_Click(object sender, RoutedEventArgs e)
+    {
+        var window = new WinTempCleaner.Views.DiskMapWindow
+        {
+            Owner = this,
+        };
+        window.Show();
+    }
+
     private void RenderLargeFilesTreemap()
     {
         if (!_isLoaded || LargeFilesTreemapCanvas == null || _largeFiles == null) return;

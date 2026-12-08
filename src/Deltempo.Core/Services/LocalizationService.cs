@@ -165,7 +165,22 @@ public static class LocalizationService
             ["UpdatePreviewNote"] = "This preview build never downloads or replaces itself. The new version opens on GitHub Releases, where you download it yourself.",
             ["Later"] = "Later",
             ["DownloadOnGitHub"] = "Download on GitHub",
-            ["Ready"] = "Ready"
+            ["Ready"] = "Ready",
+            ["DiskMap"] = "Disk Map",
+            ["DiskMapSubtitle"] = "Every file in the folder, sized by bytes. Click a folder to drill in; snapshots are saved so the next scan reports what changed.",
+            ["DiskMapBrowse"] = "Browse...",
+            ["DiskMapScan"] = "Scan",
+            ["DiskMapRecycleFile"] = "Move to Recycle Bin",
+            ["DiskMapClose"] = "Close",
+            ["DiskMapScanning"] = "Scanning...",
+            ["DiskMapSize"] = "Size",
+            ["DiskMapModified"] = "Modified",
+            ["DiskMapRecycleConfirm"] = "Move this file to the Recycle Bin? It can be restored from there until the bin is emptied.",
+            ["DiskMapRecycleFailed"] = "The file could not be moved to the Recycle Bin. It was left where it was.",
+            ["DiskMapNoScan"] = "Pick a folder above and press Scan to draw its map.",
+            ["DiskMapFiles"] = "files",
+            ["DiskMapRefused"] = "could not be read",
+            ["DiskMapChangedSince"] = "since previous scan"
         },
         ["ar"] = new()
         {
@@ -292,7 +307,22 @@ public static class LocalizationService
             ["UpdatePreviewNote"] = "هذا الإصدار التجريبي لا ينزّل نفسه ولا يستبدلها. تفتح النسخة الجديدة على GitHub Releases حيث تنزّلها بنفسك.",
             ["Later"] = "لاحقاً",
             ["DownloadOnGitHub"] = "التنزيل من GitHub",
-            ["Ready"] = "جاهز"
+            ["Ready"] = "جاهز",
+            ["DiskMap"] = "خريطة القرص",
+            ["DiskMapSubtitle"] = "كل ملف في المجلد بحجمه بالبايت. انقر فوق مجلد للتعمق؛ يتم حفظ اللقطات حتى يبلغك الفحص التالي بما تغير.",
+            ["DiskMapBrowse"] = "استعراض...",
+            ["DiskMapScan"] = "فحص",
+            ["DiskMapRecycleFile"] = "نقل إلى سلة المحذوفات",
+            ["DiskMapClose"] = "إغلاق",
+            ["DiskMapScanning"] = "جارٍ الفحص...",
+            ["DiskMapSize"] = "الحجم",
+            ["DiskMapModified"] = "آخر تعديل",
+            ["DiskMapRecycleConfirm"] = "نقل هذا الملف إلى سلة المحذوفات؟ يمكن استعادته من هناك حتى يتم إفراغ السلة.",
+            ["DiskMapRecycleFailed"] = "تعذّر نقل الملف إلى سلة المحذوفات. تُرك في مكانه.",
+            ["DiskMapNoScan"] = "اختر مجلدًا أعلاه واضغط فحص لرسم خريطته.",
+            ["DiskMapFiles"] = "ملفات",
+            ["DiskMapRefused"] = "تعذّر قراءتها",
+            ["DiskMapChangedSince"] = "منذ الفحص السابق"
         },
         ["es"] = new()
         {
@@ -419,7 +449,22 @@ public static class LocalizationService
             ["UpdatePreviewNote"] = "Esta compilación de vista previa nunca se descarga ni se reemplaza a sí misma. La nueva versión se abre en GitHub Releases, donde la descargas tú.",
             ["Later"] = "Más tarde",
             ["DownloadOnGitHub"] = "Descargar en GitHub",
-            ["Ready"] = "Listo"
+            ["Ready"] = "Listo",
+            ["DiskMap"] = "Mapa de disco",
+            ["DiskMapSubtitle"] = "Cada archivo de la carpeta, con su tamaño en bytes. Haz clic en una carpeta para entrar; las instantáneas se guardan para que el siguiente análisis informe de los cambios.",
+            ["DiskMapBrowse"] = "Examinar...",
+            ["DiskMapScan"] = "Analizar",
+            ["DiskMapRecycleFile"] = "Mover a la Papelera",
+            ["DiskMapClose"] = "Cerrar",
+            ["DiskMapScanning"] = "Analizando...",
+            ["DiskMapSize"] = "Tamaño",
+            ["DiskMapModified"] = "Modificado",
+            ["DiskMapRecycleConfirm"] = "¿Mover este archivo a la Papelera? Podrá restaurarse hasta vaciarla.",
+            ["DiskMapRecycleFailed"] = "No se pudo mover el archivo a la Papelera. Quedó donde estaba.",
+            ["DiskMapNoScan"] = "Elige una carpeta arriba y pulsa Analizar para dibujar su mapa.",
+            ["DiskMapFiles"] = "archivos",
+            ["DiskMapRefused"] = "no se pudieron leer",
+            ["DiskMapChangedSince"] = "desde el análisis anterior"
         },
         ["fr"] = new()
         {
@@ -546,7 +591,22 @@ public static class LocalizationService
             ["UpdatePreviewNote"] = "Cette version d'aperçu ne se télécharge ni ne se remplace jamais elle-même. La nouvelle version s'ouvre sur GitHub Releases, où vous la téléchargez vous-même.",
             ["Later"] = "Plus tard",
             ["DownloadOnGitHub"] = "Télécharger sur GitHub",
-            ["Ready"] = "Prêt"
+            ["Ready"] = "Prêt",
+            ["DiskMap"] = "Carte du disque",
+            ["DiskMapSubtitle"] = "Chaque fichier du dossier, dimensionné en octets. Cliquez sur un dossier pour entrer ; les instantanés sont enregistrés pour que l'analyse suivante signale les changements.",
+            ["DiskMapBrowse"] = "Parcourir...",
+            ["DiskMapScan"] = "Analyser",
+            ["DiskMapRecycleFile"] = "Mettre dans la Corbeille",
+            ["DiskMapClose"] = "Fermer",
+            ["DiskMapScanning"] = "Analyse...",
+            ["DiskMapSize"] = "Taille",
+            ["DiskMapModified"] = "Modifié",
+            ["DiskMapRecycleConfirm"] = "Mettre ce fichier dans la Corbeille ? Il pourra être restauré jusqu'à ce qu'elle soit vidée.",
+            ["DiskMapRecycleFailed"] = "Impossible de mettre le fichier dans la Corbeille. Il est resté à sa place.",
+            ["DiskMapNoScan"] = "Choisissez un dossier ci-dessus et appuyez sur Analyser pour dessiner sa carte.",
+            ["DiskMapFiles"] = "fichiers",
+            ["DiskMapRefused"] = "illisibles",
+            ["DiskMapChangedSince"] = "depuis l'analyse précédente"
         },
         ["de"] = new()
         {
@@ -673,7 +733,22 @@ public static class LocalizationService
             ["UpdatePreviewNote"] = "Dieser Vorschau-Build lädt sich niemals selbst herunter oder ersetzt sich. Die neue Version öffnet sich auf GitHub Releases, wo Sie sie selbst herunterladen.",
             ["Later"] = "Später",
             ["DownloadOnGitHub"] = "Auf GitHub herunterladen",
-            ["Ready"] = "Bereit"
+            ["Ready"] = "Bereit",
+            ["DiskMap"] = "Datenträgerkarte",
+            ["DiskMapSubtitle"] = "Jede Datei im Ordner, in Bytes bemessen. Klicken Sie auf einen Ordner, um einzutauchen; Momentaufnahmen werden gespeichert, damit der nächste Scan Änderungen meldet.",
+            ["DiskMapBrowse"] = "Durchsuchen...",
+            ["DiskMapScan"] = "Scannen",
+            ["DiskMapRecycleFile"] = "In den Papierkorb verschieben",
+            ["DiskMapClose"] = "Schließen",
+            ["DiskMapScanning"] = "Scannen...",
+            ["DiskMapSize"] = "Größe",
+            ["DiskMapModified"] = "Geändert",
+            ["DiskMapRecycleConfirm"] = "Diese Datei in den Papierkorb verschieben? Sie kann wiederhergestellt werden, bis der Papierkorb geleert wird.",
+            ["DiskMapRecycleFailed"] = "Die Datei konnte nicht in den Papierkorb verschoben werden. Sie blieb an Ort und Stelle.",
+            ["DiskMapNoScan"] = "Wählen Sie oben einen Ordner und drücken Sie Scannen, um seine Karte zu zeichnen.",
+            ["DiskMapFiles"] = "Dateien",
+            ["DiskMapRefused"] = "konnten nicht gelesen werden",
+            ["DiskMapChangedSince"] = "seit dem letzten Scan"
         }
     };
 

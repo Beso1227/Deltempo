@@ -4944,6 +4944,17 @@
                                                 <TextBlock Text="Treemap" FontSize="10.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
                                             </StackPanel>
                                         </Button>
+                                        <Button x:Name="OpenDiskMapBtn"
+                                                AutomationProperties.Name="Disk Map"
+                                                Style="{DynamicResource PillButton}"
+                                                Padding="8,5" Margin="6,0,0,0"
+                                                Click="OpenDiskMap_Click"
+                                                ToolTip="Disk Map">
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Text="&#xE8B7;" FontFamily="{DynamicResource IconFont}" FontSize="11" Margin="0,0,4,0" VerticalAlignment="Center"/>
+                                                <TextBlock Text="Disk Map" FontSize="10.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                            </StackPanel>
+                                        </Button>
                                     </StackPanel>
 
                                     <!-- Rescan Button -->
