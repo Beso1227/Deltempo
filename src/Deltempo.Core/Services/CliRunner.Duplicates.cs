@@ -11,12 +11,73 @@ namespace WinTempCleaner.Services;
 
 public static partial class CliRunner
 {
+    private static async Task<int> HandlePerceptualDuplicatesAsync(string targetPath, long minSizeBytes, bool isJson)
+    {
+        var snapshot = await FolderScanHistoryService.ScanFolderAsync(targetPath);
+        var images = snapshot.Entries
+            .Where(e => e.SizeBytes >= minSizeBytes)
+            .Select(e => Path.Combine(snapshot.RootPath, e.RelativePath))
+            .Where(NearDuplicateImageService.IsImagePath)
+            .ToList();
+
+        var groups = await NearDuplicateImageService.FindNearDuplicatesAsync(images);
+
+        if (isJson)
+        {
+            var jsonPayload = new
+            {
+                targetPath,
+                perceptual = true,
+                filesScanned = snapshot.FileCount,
+                imageFiles = images.Count,
+                nearDuplicateGroupsCount = groups.Count,
+                groups = groups.Select(g => new
+                {
+                    files = g.Files.Select(f => new
+                    {
+                        path = f.FilePath,
+                        sizeBytes = f.SizeBytes,
+                        dHash = f.DHash.ToString("X16", System.Globalization.CultureInfo.InvariantCulture),
+                        hammingToReference = f.HammingToReference,
+                    }),
+                }),
+            };
+            Console.WriteLine(JsonSerializer.Serialize(jsonPayload, new JsonSerializerOptions { WriteIndented = true }));
+            return 0;
+        }
+
+        Console.WriteLine($"  Scanned {snapshot.FileCount:N0} files ({images.Count:N0} images) in {targetPath}");
+        if (groups.Count == 0)
+        {
+            Console.ForegroundColor = ConsoleColor.Green;
+            Console.WriteLine("  No near-duplicate images found.");
+            Console.ResetColor();
+            return 0;
+        }
+
+        Console.ForegroundColor = ConsoleColor.Yellow;
+        Console.WriteLine($"  Found {groups.Count:N0} near-duplicate image groups (perceptual matches are report-only; review each group before removing anything):\n");
+        Console.ResetColor();
+        int groupIndex = 1;
+        foreach (var group in groups.Take(25))
+        {
+            Console.WriteLine($"  [{groupIndex++}] {group.Files.Count} similar images:");
+            foreach (var file in group.Files)
+            {
+                Console.WriteLine($"      {TargetFolderInfo.FormatBytes(file.SizeBytes)} | dHash {file.DHash:X16} | distance {file.HammingToReference} | {file.FilePath}");
+            }
+        }
+
+        return 0;
+    }
+
     private static async Task<int> HandleDuplicatesAsync(string[] args)
     {
         bool isJson = HasFlag(args, "--json", "-j");
         bool isDelete = HasFlag(args, "--delete", "-d");
         bool isDryRun = HasFlag(args, "--dry-run");
         bool autoConfirm = HasFlag(args, "--yes", "-y");
+        bool isPerceptual = HasFlag(args, "--perceptual") || HasFlag(args, "--image");
 
         string targetPath = Directory.GetCurrentDirectory();
         if (args.Length > 1 && !args[1].StartsWith("-"))
@@ -53,6 +114,11 @@ public static partial class CliRunner
                 Console.ResetColor();
             }
             return 1;
+        }
+
+        if (isPerceptual)
+        {
+            return await HandlePerceptualDuplicatesAsync(targetPath, minSizeBytes, isJson);
         }
 
         if (!isJson)
