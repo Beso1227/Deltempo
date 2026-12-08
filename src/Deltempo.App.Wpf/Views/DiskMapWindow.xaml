@@ -115,8 +115,10 @@
                         Tag="TREEMAP" Click="DiskMapViewMode_Click"/>
                 <Button x:Name="DiskMapViewSunburstBtn" Style="{DynamicResource PillButton}" Padding="9,4" Margin="0,0,6,0"
                         Tag="SUNBURST" Click="DiskMapViewMode_Click"/>
-                <Button x:Name="DiskMapViewCirclesBtn" Style="{DynamicResource PillButton}" Padding="9,4"
+                <Button x:Name="DiskMapViewCirclesBtn" Style="{DynamicResource PillButton}" Padding="9,4" Margin="0,0,6,0"
                         Tag="CIRCLES" Click="DiskMapViewMode_Click"/>
+                <Button x:Name="DiskMapViewCityBtn" Style="{DynamicResource PillButton}" Padding="9,4"
+                        Tag="CITY" Click="DiskMapViewMode_Click"/>
                 <CheckBox x:Name="DiskMapUndoVaultCheckBox" Margin="14,2,0,0"
                           Foreground="{DynamicResource TextMediumBrush}" FontSize="12"
                           Checked="DiskMapUndoVault_Toggled" Unchecked="DiskMapUndoVault_Toggled"/>

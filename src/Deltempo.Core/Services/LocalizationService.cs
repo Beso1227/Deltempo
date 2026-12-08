@@ -216,7 +216,8 @@ public static class LocalizationService
             ["DiskMapHumanAudio"] = "audio files",
             ["DiskMapViewTreemap"] = "Treemap",
             ["DiskMapViewSunburst"] = "Sunburst",
-            ["DiskMapViewCircles"] = "Circles"
+            ["DiskMapViewCircles"] = "Circles",
+            ["DiskMapViewCity"] = "City"
         },
         ["ar"] = new()
         {
@@ -394,7 +395,8 @@ public static class LocalizationService
             ["DiskMapHumanAudio"] = "ملفات صوتية",
             ["DiskMapViewTreemap"] = "خريطة شجرية",
             ["DiskMapViewSunburst"] = "مخطط شمسي",
-            ["DiskMapViewCircles"] = "دوائر"
+            ["DiskMapViewCircles"] = "دوائر",
+            ["DiskMapViewCity"] = "مدينة"
         },
         ["es"] = new()
         {
@@ -572,7 +574,8 @@ public static class LocalizationService
             ["DiskMapHumanAudio"] = "archivos de audio",
             ["DiskMapViewTreemap"] = "Mapa",
             ["DiskMapViewSunburst"] = "Solar",
-            ["DiskMapViewCircles"] = "Círculos"
+            ["DiskMapViewCircles"] = "Círculos",
+            ["DiskMapViewCity"] = "Ciudad"
         },
         ["fr"] = new()
         {
@@ -750,7 +753,8 @@ public static class LocalizationService
             ["DiskMapHumanAudio"] = "fichiers audio",
             ["DiskMapViewTreemap"] = "Carte",
             ["DiskMapViewSunburst"] = "Soleil",
-            ["DiskMapViewCircles"] = "Cercles"
+            ["DiskMapViewCircles"] = "Cercles",
+            ["DiskMapViewCity"] = "Ville"
         },
         ["de"] = new()
         {
@@ -929,6 +933,7 @@ public static class LocalizationService
             ["DiskMapViewTreemap"] = "Treemap",
             ["DiskMapViewSunburst"] = "Sonnenburst",
             ["DiskMapViewCircles"] = "Kreise",
+            ["DiskMapViewCity"] = "Stadt",
         }
     };
 

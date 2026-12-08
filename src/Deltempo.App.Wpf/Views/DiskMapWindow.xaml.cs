@@ -48,6 +48,7 @@ public partial class DiskMapWindow : Window
         DiskMapViewTreemapBtn.Content = LocalizationService.Get("DiskMapViewTreemap");
         DiskMapViewSunburstBtn.Content = LocalizationService.Get("DiskMapViewSunburst");
         DiskMapViewCirclesBtn.Content = LocalizationService.Get("DiskMapViewCircles");
+        DiskMapViewCityBtn.Content = LocalizationService.Get("DiskMapViewCity");
         DiskMapSteamBtn.Content = LocalizationService.Get("DiskMapSteam");
         DiskMapAskBtn.Content = LocalizationService.Get("DiskMapQueryAsk");
         DiskMapFilterBtn.Content = LocalizationService.Get("DiskMapQueryFilter");
@@ -563,6 +564,13 @@ public partial class DiskMapWindow : Window
             return;
         }
 
+        if (_viewMode == "CITY")
+        {
+            RenderCity(current, w, h);
+            UpdateBudgetLine();
+            return;
+        }
+
         if (_viewMode == "SUNBURST")
         {
             RenderSunburst(current, w, h);
@@ -871,6 +879,97 @@ public partial class DiskMapWindow : Window
                 DiskMapCanvas.Children.Add(label);
             }
         }
+    }
+
+    private void RenderCity(DiskFolderNode current, double w, double h)
+    {
+        var layout = TreemapLayoutEngine.CalculateTreeLayout(current, 0, 0, 100, 100, maxDepth: 1);
+        double maxHeight = Math.Min(h * 0.34, 220);
+        var boxes = DiskCityGeometry.BuildBoxes(layout.Tiles, DateTime.UtcNow, maxHeight);
+
+        double groundScaleX = (w * 0.86) / 200;
+        double groundScaleY = groundScaleX * 0.5;
+        double originX = w / 2;
+        double originY = maxHeight + (h * 0.06);
+
+        Point Project(double fx, double fy, double heightPx)
+        {
+            return new Point(
+                originX + ((fx - fy) * groundScaleX),
+                originY + ((fx + fy) * groundScaleY) - heightPx);
+        }
+
+        foreach (var box in boxes)
+        {
+            double x0 = box.FootprintX, y0 = box.FootprintY;
+            double x1 = x0 + box.FootprintWidth, y1 = y0 + box.FootprintHeight;
+            double bh = Math.Max(2, box.HeightPx);
+
+            var a = Project(x0, y0, 0);
+            var b = Project(x1, y0, 0);
+            var c = Project(x1, y1, 0);
+            var d = Project(x0, y1, 0);
+            var aT = Project(x0, y0, bh);
+            var bT = Project(x1, y0, bh);
+            var cT = Project(x1, y1, bh);
+            var dT = Project(x0, y1, bh);
+
+            var (background, borderBrush) = TileColors(box.Node);
+            bool isSelected = ReferenceEquals(box.Node, _selected);
+            string stroke = isSelected ? "#00F2B0" : borderBrush;
+            double strokeWidth = isSelected ? 2.5 : 1;
+
+            void AddFace(Point[] points, double shadeFactor)
+            {
+                var polygon = new System.Windows.Shapes.Polygon
+                {
+                    Points = new PointCollection(points),
+                    Fill = new SolidColorBrush(Shade(Hex(background), shadeFactor)),
+                    Stroke = new SolidColorBrush(Hex(stroke)),
+                    StrokeThickness = strokeWidth,
+                    Cursor = Cursors.Hand,
+                    ToolTip = BuildTooltip(box.Node),
+                };
+                polygon.MouseLeftButtonDown += (s, ev) =>
+                {
+                    OnTileClicked(box.Node);
+                    ev.Handled = true;
+                };
+                DiskMapCanvas.Children.Add(polygon);
+            }
+
+            AddFace(new[] { d, c, cT, dT }, 0.55);
+            AddFace(new[] { b, c, cT, bT }, 0.75);
+            AddFace(new[] { aT, bT, cT, dT }, 1.18);
+
+            if (box.FootprintWidth * groundScaleX > 64 && box.HeightPx > 4)
+            {
+                var center = Project(x0 + (box.FootprintWidth / 2), y0 + (box.FootprintHeight / 2), bh);
+                var label = new TextBlock
+                {
+                    Text = box.Node.Name,
+                    FontSize = 9.5,
+                    FontWeight = FontWeights.SemiBold,
+                    Foreground = new SolidColorBrush(Hex("#F8FAFC")),
+                    TextTrimming = TextTrimming.CharacterEllipsis,
+                    MaxWidth = Math.Max(20, box.FootprintWidth * groundScaleX),
+                    IsHitTestVisible = false,
+                };
+                Canvas.SetLeft(label, center.X - 30);
+                Canvas.SetTop(label, center.Y - 14);
+                DiskMapCanvas.Children.Add(label);
+            }
+        }
+    }
+
+    private static Color Shade(Color color, double factor)
+    {
+        byte Scale(byte component)
+        {
+            return (byte)Math.Clamp(component * factor, 0, 255);
+        }
+
+        return Color.FromRgb(Scale(color.R), Scale(color.G), Scale(color.B));
     }
 
     private void AddTile(TreeTile tile)
