@@ -181,7 +181,11 @@ public static class LocalizationService
             ["DiskMapFiles"] = "files",
             ["DiskMapRefused"] = "could not be read",
             ["DiskMapChangedSince"] = "since previous scan",
-            ["DiskMapReclaim"] = "Reclaim score"
+            ["DiskMapReclaim"] = "Reclaim score",
+            ["DiskMapOffload"] = "Offload...",
+            ["DiskMapOffloadConfirm"] = "Copy this file to the chosen drive, verify it byte for byte, and only then move the original to the Recycle Bin?",
+            ["DiskMapOffloaded"] = "Offloaded and verified.",
+            ["DiskMapOffloadFailed"] = "Offload failed. The original was left where it was."
         },
         ["ar"] = new()
         {
@@ -324,7 +328,11 @@ public static class LocalizationService
             ["DiskMapFiles"] = "ملفات",
             ["DiskMapRefused"] = "تعذّر قراءتها",
             ["DiskMapChangedSince"] = "منذ الفحص السابق",
-            ["DiskMapReclaim"] = "درجة الاسترداد"
+            ["DiskMapReclaim"] = "درجة الاسترداد",
+            ["DiskMapOffload"] = "نقل إلى محرك آخر...",
+            ["DiskMapOffloadConfirm"] = "نسخ هذا الملف إلى المحرك المختار والتحقق منه بايتًا بايتًا، ثم فقط نقل الأصل إلى سلة المحذوفات؟",
+            ["DiskMapOffloaded"] = "تم النقل والتحقق.",
+            ["DiskMapOffloadFailed"] = "فشل النقل. تُرك الأصل في مكانه."
         },
         ["es"] = new()
         {
@@ -467,7 +475,11 @@ public static class LocalizationService
             ["DiskMapFiles"] = "archivos",
             ["DiskMapRefused"] = "no se pudieron leer",
             ["DiskMapChangedSince"] = "desde el análisis anterior",
-            ["DiskMapReclaim"] = "Puntuación de recuperación"
+            ["DiskMapReclaim"] = "Puntuación de recuperación",
+            ["DiskMapOffload"] = "Mover a otra unidad...",
+            ["DiskMapOffloadConfirm"] = "¿Copiar este archivo a la unidad elegida, verificarlo byte a byte y solo entonces mover el original a la Papelera?",
+            ["DiskMapOffloaded"] = "Movido y verificado.",
+            ["DiskMapOffloadFailed"] = "El traslado falló. El original quedó donde estaba."
         },
         ["fr"] = new()
         {
@@ -610,7 +622,11 @@ public static class LocalizationService
             ["DiskMapFiles"] = "fichiers",
             ["DiskMapRefused"] = "illisibles",
             ["DiskMapChangedSince"] = "depuis l'analyse précédente",
-            ["DiskMapReclaim"] = "Score de récupération"
+            ["DiskMapReclaim"] = "Score de récupération",
+            ["DiskMapOffload"] = "Déplacer vers un autre disque...",
+            ["DiskMapOffloadConfirm"] = "Copier ce fichier vers le disque choisi, le vérifier octet par octet, puis seulement mettre l'original dans la Corbeille ?",
+            ["DiskMapOffloaded"] = "Déplacé et vérifié.",
+            ["DiskMapOffloadFailed"] = "Le déplacement a échoué. L'original est resté à sa place."
         },
         ["de"] = new()
         {
@@ -753,7 +769,11 @@ public static class LocalizationService
             ["DiskMapFiles"] = "Dateien",
             ["DiskMapRefused"] = "konnten nicht gelesen werden",
             ["DiskMapChangedSince"] = "seit dem letzten Scan",
-            ["DiskMapReclaim"] = "Rückgewinnungswert"
+            ["DiskMapReclaim"] = "Rückgewinnungswert",
+            ["DiskMapOffload"] = "Auf anderes Laufwerk auslagern...",
+            ["DiskMapOffloadConfirm"] = "Diese Datei auf das gewählte Laufwerk kopieren, Byte für Byte prüfen und erst dann das Original in den Papierkorb verschieben?",
+            ["DiskMapOffloaded"] = "Ausgelagert und geprüft.",
+            ["DiskMapOffloadFailed"] = "Die Auslagerung ist fehlgeschlagen. Das Original blieb an Ort und Stelle."
         }
     };
 

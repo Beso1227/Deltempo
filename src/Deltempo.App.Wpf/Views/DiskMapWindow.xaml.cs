@@ -35,10 +35,12 @@ public partial class DiskMapWindow : Window
         DiskMapSubtitleText.Text = LocalizationService.Get("DiskMapSubtitle");
         DiskMapBrowseBtn.Content = LocalizationService.Get("DiskMapBrowse");
         DiskMapScanBtn.Content = LocalizationService.Get("DiskMapScan");
+        DiskMapOffloadBtn.Content = LocalizationService.Get("DiskMapOffload");
         DiskMapRecycleBtn.Content = LocalizationService.Get("DiskMapRecycleFile");
         DiskMapCloseBtn.Content = LocalizationService.Get("DiskMapClose");
         DiskMapEmptyText.Text = LocalizationService.Get("DiskMapNoScan");
         DiskMapRecycleBtn.IsEnabled = false;
+        DiskMapOffloadBtn.IsEnabled = false;
     }
 
     private void DiskMapBrowse_Click(object sender, RoutedEventArgs e)
@@ -135,6 +137,7 @@ public partial class DiskMapWindow : Window
 
         _selected = null;
         DiskMapRecycleBtn.IsEnabled = false;
+        DiskMapOffloadBtn.IsEnabled = false;
         DiskMapDetailsText.Text = string.Empty;
     }
 
@@ -168,6 +171,66 @@ public partial class DiskMapWindow : Window
     private void DiskMapClose_Click(object sender, RoutedEventArgs e)
     {
         Close();
+    }
+
+    private async void DiskMapOffload_Click(object sender, RoutedEventArgs e)
+    {
+        if (_selected == null || !_selected.IsFile || _snapshot == null || _busy)
+        {
+            return;
+        }
+
+        var dialog = new Microsoft.Win32.OpenFolderDialog
+        {
+            Title = LocalizationService.Get("DiskMapOffload"),
+            Multiselect = false,
+        };
+        if (dialog.ShowDialog(this) != true)
+        {
+            return;
+        }
+
+        var confirm = MessageBox.Show(
+            this,
+            LocalizationService.Get("DiskMapOffloadConfirm"),
+            LocalizationService.Get("DiskMap"),
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Question);
+        if (confirm != MessageBoxResult.Yes)
+        {
+            return;
+        }
+
+        string sourcePath = _selected.FullPath;
+        string relative = _selected.RelativePath;
+        _busy = true;
+        DiskMapOffloadBtn.IsEnabled = false;
+        DiskMapRecycleBtn.IsEnabled = false;
+        try
+        {
+            var result = await OffloadService.OffloadFilesAsync(new[] { sourcePath }, dialog.FolderName);
+            var item = result.Items[0];
+            if (item.Status == OffloadItemStatus.Offloaded)
+            {
+                _snapshot.Entries.RemoveAll(entry =>
+                    string.Equals(entry.RelativePath, relative, StringComparison.OrdinalIgnoreCase));
+                _snapshot.TotalBytes = _snapshot.Entries.Sum(entry => entry.SizeBytes);
+                _snapshot.FileCount = _snapshot.Entries.Count;
+                RebuildTreePreservingNav();
+                DiskMapStatusText.Text = $"{LocalizationService.Get("DiskMapOffloaded")} {item.DestinationPath}";
+                Render();
+            }
+            else
+            {
+                DiskMapStatusText.Text = $"{LocalizationService.Get("DiskMapOffloadFailed")} {item.Detail}";
+                DiskMapOffloadBtn.IsEnabled = true;
+                DiskMapRecycleBtn.IsEnabled = true;
+            }
+        }
+        finally
+        {
+            _busy = false;
+        }
     }
 
     private void DiskMapRecycle_Click(object sender, RoutedEventArgs e)
@@ -314,6 +377,7 @@ public partial class DiskMapWindow : Window
         {
             _selected = node;
             DiskMapRecycleBtn.IsEnabled = true;
+            DiskMapOffloadBtn.IsEnabled = true;
             var current = CurrentNode;
             double percent = current != null && current.SizeBytes > 0
                 ? node.SizeBytes * 100d / current.SizeBytes
@@ -346,6 +410,7 @@ public partial class DiskMapWindow : Window
         {
             _selected = node;
             DiskMapRecycleBtn.IsEnabled = false;
+            DiskMapOffloadBtn.IsEnabled = false;
             DiskMapDetailsText.Text =
                 $"{node.Name} — {node.FoldedItemCount} {LocalizationService.Get("DiskMapFiles")} · {TargetFolderInfo.FormatBytes(node.SizeBytes)}";
             Render();
@@ -355,6 +420,7 @@ public partial class DiskMapWindow : Window
         _nav.Add(node);
         _selected = null;
         DiskMapRecycleBtn.IsEnabled = false;
+        DiskMapOffloadBtn.IsEnabled = false;
         DiskMapDetailsText.Text = string.Empty;
         Render();
     }
@@ -387,6 +453,7 @@ public partial class DiskMapWindow : Window
                 _nav.RemoveRange(index + 1, _nav.Count - index - 1);
                 _selected = null;
                 DiskMapRecycleBtn.IsEnabled = false;
+                DiskMapOffloadBtn.IsEnabled = false;
                 DiskMapDetailsText.Text = string.Empty;
                 Render();
             };
