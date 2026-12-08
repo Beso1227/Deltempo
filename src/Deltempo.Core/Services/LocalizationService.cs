@@ -224,7 +224,15 @@ public static class LocalizationService
             ["DiskMapSteamShader"] = "Shader-Cache",
             ["DiskMapSteam"] = "Steam libraries",
             ["DiskMapSteamNone"] = "Steam was not found on this machine.",
-            ["DiskMapSteamShader"] = "shader cache"
+            ["DiskMapSteamShader"] = "shader cache",
+            ["DiskMapHuman"] = "≈ {0} {1} wie die hier (Ø {2} pro Stück)",
+            ["DiskMapHumanPhotos"] = "Fotos",
+            ["DiskMapHumanVideos"] = "Videos",
+            ["DiskMapHumanAudio"] = "Audiodateien",
+            ["DiskMapHuman"] = "≈ {0} {1} like the ones here (avg {2} each)",
+            ["DiskMapHumanPhotos"] = "photos",
+            ["DiskMapHumanVideos"] = "videos",
+            ["DiskMapHumanAudio"] = "audio files"
         },
         ["ar"] = new()
         {
@@ -395,7 +403,11 @@ public static class LocalizationService
             ["DiskMapQueryMatches"] = "ملفات مطابقة",
             ["DiskMapSteam"] = "مكتبات Steam",
             ["DiskMapSteamNone"] = "لم يتم العثور على Steam على هذا الجهاز.",
-            ["DiskMapSteamShader"] = "ذاكرة التخزين المؤقت للتظليل"
+            ["DiskMapSteamShader"] = "ذاكرة التخزين المؤقت للتظليل",
+            ["DiskMapHuman"] = "≈ {0} {1} كالتي هنا (المتوسط {2} لكل منها)",
+            ["DiskMapHumanPhotos"] = "صور",
+            ["DiskMapHumanVideos"] = "مقاطع فيديو",
+            ["DiskMapHumanAudio"] = "ملفات صوتية"
         },
         ["es"] = new()
         {
@@ -566,7 +578,11 @@ public static class LocalizationService
             ["DiskMapQueryMatches"] = "archivos coinciden",
             ["DiskMapSteam"] = "Bibliotecas de Steam",
             ["DiskMapSteamNone"] = "Steam no se encontró en este equipo.",
-            ["DiskMapSteamShader"] = "caché de shaders"
+            ["DiskMapSteamShader"] = "caché de shaders",
+            ["DiskMapHuman"] = "≈ {0} {1} como los de aquí (media {2} cada uno)",
+            ["DiskMapHumanPhotos"] = "fotos",
+            ["DiskMapHumanVideos"] = "vídeos",
+            ["DiskMapHumanAudio"] = "archivos de audio"
         },
         ["fr"] = new()
         {
@@ -737,7 +753,11 @@ public static class LocalizationService
             ["DiskMapQueryMatches"] = "fichiers correspondent",
             ["DiskMapSteam"] = "Bibliothèques Steam",
             ["DiskMapSteamNone"] = "Steam introuvable sur ce PC.",
-            ["DiskMapSteamShader"] = "cache de shaders"
+            ["DiskMapSteamShader"] = "cache de shaders",
+            ["DiskMapHuman"] = "≈ {0} {1} comme ceux d'ici (moy. {2} chacun)",
+            ["DiskMapHumanPhotos"] = "photos",
+            ["DiskMapHumanVideos"] = "vidéos",
+            ["DiskMapHumanAudio"] = "fichiers audio"
         },
         ["de"] = new()
         {
@@ -923,7 +943,15 @@ public static class LocalizationService
             ["DiskMapSteamShader"] = "Shader-Cache",
             ["DiskMapSteam"] = "Steam libraries",
             ["DiskMapSteamNone"] = "Steam was not found on this machine.",
-            ["DiskMapSteamShader"] = "shader cache"
+            ["DiskMapSteamShader"] = "shader cache",
+            ["DiskMapHuman"] = "≈ {0} {1} wie die hier (Ø {2} pro Stück)",
+            ["DiskMapHumanPhotos"] = "Fotos",
+            ["DiskMapHumanVideos"] = "Videos",
+            ["DiskMapHumanAudio"] = "Audiodateien",
+            ["DiskMapHuman"] = "≈ {0} {1} like the ones here (avg {2} each)",
+            ["DiskMapHumanPhotos"] = "photos",
+            ["DiskMapHumanVideos"] = "videos",
+            ["DiskMapHumanAudio"] = "audio files"
         }
     };
 

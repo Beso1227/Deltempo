@@ -796,6 +796,30 @@ public partial class DiskMapWindow : Window
         string extra = node.IsFoldedOther
             ? $"\n{node.FoldedItemCount} {LocalizationService.Get("DiskMapFiles")}"
             : string.Empty;
+
+        if (!node.IsFile && !node.IsFoldedOther && _snapshot != null && node.SizeBytes >= 1024L * 1024 * 1024)
+        {
+            var entries = (_filteredEntries ?? _snapshot.Entries).Where(e =>
+                node.RelativePath.Length == 0 ||
+                e.RelativePath.StartsWith(node.RelativePath + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase));
+            var scale = HumanScaleService.Describe(entries);
+            if (scale != null)
+            {
+                string kindLabel = LocalizationService.Get(scale.Kind switch
+                {
+                    MediaKind.Photo => "DiskMapHumanPhotos",
+                    MediaKind.Video => "DiskMapHumanVideos",
+                    _ => "DiskMapHumanAudio",
+                });
+                extra += "\n" + string.Format(
+                    CultureInfo.CurrentCulture,
+                    LocalizationService.Get("DiskMapHuman"),
+                    scale.Count,
+                    kindLabel,
+                    TargetFolderInfo.FormatBytes(scale.AverageBytes));
+            }
+        }
+
         return $"{node.Name}\n{LocalizationService.Get("DiskMapSize")}: {TargetFolderInfo.FormatBytes(node.SizeBytes)}{extra}\n{node.FullPath}";
     }
 
