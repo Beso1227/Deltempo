@@ -194,7 +194,19 @@ public static class LocalizationService
             ["DiskMapCredentialConfirm"] = "Move this credential file into your .ssh folder? This is a rename only; the file contents are never read.",
             ["DiskMapCredentialMoved"] = "Moved into .ssh.",
             ["DiskMapCredentialNone"] = "No misplaced credential files found in this scan.",
-            ["DiskMapLive"] = "Live"
+            ["DiskMapLive"] = "Live",
+            ["DiskMapBudget"] = "Ordnerbudget",
+            ["DiskMapBudgetPrompt"] = "Legen Sie ein Größenbudget für diesen Ordner fest (z. B. 10GB):",
+            ["DiskMapBudgetSave"] = "Budget speichern",
+            ["DiskMapBudgetClear"] = "Budget entfernen",
+            ["DiskMapForecast"] = "Prognose",
+            ["DiskMapBudgetBreach"] = "voraussichtliche Überschreitung",
+            ["DiskMapBudget"] = "Folder budget",
+            ["DiskMapBudgetPrompt"] = "Set a size budget for this folder (e.g. 10GB):",
+            ["DiskMapBudgetSave"] = "Save budget",
+            ["DiskMapBudgetClear"] = "Clear budget",
+            ["DiskMapForecast"] = "Forecast",
+            ["DiskMapBudgetBreach"] = "projected breach"
         },
         ["ar"] = new()
         {
@@ -350,7 +362,13 @@ public static class LocalizationService
             ["DiskMapCredentialConfirm"] = "نقل ملف بيانات الاعتماد هذا إلى مجلد ‎.ssh؟ هذه إعادة تسمية فقط؛ لا يتم قراءة محتويات الملف أبدًا.",
             ["DiskMapCredentialMoved"] = "تم النقل إلى ‎.ssh.",
             ["DiskMapCredentialNone"] = "لم يتم العثور على ملفات بيانات اعتماد في غير مكانها في هذا الفحص.",
-            ["DiskMapLive"] = "مباشر"
+            ["DiskMapLive"] = "مباشر",
+            ["DiskMapBudget"] = "ميزانية المجلد",
+            ["DiskMapBudgetPrompt"] = "حدد ميزانية حجم لهذا المجلد (مثال 10GB):",
+            ["DiskMapBudgetSave"] = "حفظ الميزانية",
+            ["DiskMapBudgetClear"] = "مسح الميزانية",
+            ["DiskMapForecast"] = "التوقع",
+            ["DiskMapBudgetBreach"] = "الاختراق المتوقع"
         },
         ["es"] = new()
         {
@@ -506,7 +524,13 @@ public static class LocalizationService
             ["DiskMapCredentialConfirm"] = "¿Mover este archivo de credenciales a tu carpeta .ssh? Es solo un cambio de nombre; el contenido nunca se lee.",
             ["DiskMapCredentialMoved"] = "Movido a .ssh.",
             ["DiskMapCredentialNone"] = "No se encontraron credenciales mal ubicadas en este análisis.",
-            ["DiskMapLive"] = "En vivo"
+            ["DiskMapLive"] = "En vivo",
+            ["DiskMapBudget"] = "Presupuesto de carpeta",
+            ["DiskMapBudgetPrompt"] = "Establece un presupuesto de tamaño para esta carpeta (p. ej. 10GB):",
+            ["DiskMapBudgetSave"] = "Guardar presupuesto",
+            ["DiskMapBudgetClear"] = "Quitar presupuesto",
+            ["DiskMapForecast"] = "Pronóstico",
+            ["DiskMapBudgetBreach"] = "superación proyectada"
         },
         ["fr"] = new()
         {
@@ -662,7 +686,13 @@ public static class LocalizationService
             ["DiskMapCredentialConfirm"] = "Déplacer ce fichier d'identifiant dans votre dossier .ssh ? Il s'agit d'un simple renommage ; le contenu n'est jamais lu.",
             ["DiskMapCredentialMoved"] = "Déplacé dans .ssh.",
             ["DiskMapCredentialNone"] = "Aucun identifiant mal placé trouvé dans cette analyse.",
-            ["DiskMapLive"] = "En direct"
+            ["DiskMapLive"] = "En direct",
+            ["DiskMapBudget"] = "Budget du dossier",
+            ["DiskMapBudgetPrompt"] = "Définissez un budget de taille pour ce dossier (ex. 10GB) :",
+            ["DiskMapBudgetSave"] = "Enregistrer le budget",
+            ["DiskMapBudgetClear"] = "Effacer le budget",
+            ["DiskMapForecast"] = "Prévision",
+            ["DiskMapBudgetBreach"] = "dépassement projeté"
         },
         ["de"] = new()
         {
@@ -818,7 +848,19 @@ public static class LocalizationService
             ["DiskMapCredentialConfirm"] = "Diese Zugangsdaten-Datei in Ihren .ssh-Ordner verschieben? Das ist nur eine Umbenennung; der Inhalt wird nie gelesen.",
             ["DiskMapCredentialMoved"] = "Nach .ssh verschoben.",
             ["DiskMapCredentialNone"] = "Keine fehlplatzierten Zugangsdaten in diesem Scan gefunden.",
-            ["DiskMapLive"] = "Live"
+            ["DiskMapLive"] = "Live",
+            ["DiskMapBudget"] = "Ordnerbudget",
+            ["DiskMapBudgetPrompt"] = "Legen Sie ein Größenbudget für diesen Ordner fest (z. B. 10GB):",
+            ["DiskMapBudgetSave"] = "Budget speichern",
+            ["DiskMapBudgetClear"] = "Budget entfernen",
+            ["DiskMapForecast"] = "Prognose",
+            ["DiskMapBudgetBreach"] = "voraussichtliche Überschreitung",
+            ["DiskMapBudget"] = "Folder budget",
+            ["DiskMapBudgetPrompt"] = "Set a size budget for this folder (e.g. 10GB):",
+            ["DiskMapBudgetSave"] = "Save budget",
+            ["DiskMapBudgetClear"] = "Clear budget",
+            ["DiskMapForecast"] = "Forecast",
+            ["DiskMapBudgetBreach"] = "projected breach"
         }
     };
 

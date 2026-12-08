@@ -12,6 +12,7 @@
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
@@ -48,13 +49,27 @@
                       Checked="DiskMapLive_Toggled" Unchecked="DiskMapLive_Toggled"/>
         </Grid>
 
+        <!-- Budget + forecast line -->
+        <Grid Grid.Row="2" Margin="0,0,0,8">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <Button x:Name="DiskMapBudgetBtn" Grid.Column="0"
+                    Style="{DynamicResource PillButton}" Padding="12,6"
+                    Click="DiskMapBudget_Click"/>
+            <TextBlock x:Name="DiskMapBudgetText" Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center"
+                       FontSize="12" Foreground="{DynamicResource TextMutedBrush}"
+                       TextTrimming="CharacterEllipsis"/>
+        </Grid>
+
         <!-- Breadcrumbs -->
-        <ScrollViewer Grid.Row="2" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" Margin="0,0,0,8">
+        <ScrollViewer Grid.Row="3" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" Margin="0,0,0,8">
             <WrapPanel x:Name="DiskMapBreadcrumbPanel"/>
         </ScrollViewer>
 
         <!-- Map -->
-        <Border Grid.Row="3" Background="{DynamicResource SurfaceCardBrush}"
+        <Border Grid.Row="4" Background="{DynamicResource SurfaceCardBrush}"
                 BorderBrush="{DynamicResource HairlineBorderBrush}" BorderThickness="1"
                 CornerRadius="12" ClipToBounds="True">
             <Grid>
@@ -67,7 +82,7 @@
         </Border>
 
         <!-- Details + vault toggle -->
-        <Grid Grid.Row="4" Margin="0,10,0,0">
+        <Grid Grid.Row="5" Margin="0,10,0,0">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="Auto"/>
@@ -81,7 +96,7 @@
         </Grid>
 
         <!-- Footer -->
-        <Grid Grid.Row="5" Margin="0,8,0,0">
+        <Grid Grid.Row="6" Margin="0,8,0,0">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="Auto"/>

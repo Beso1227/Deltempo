@@ -22,6 +22,13 @@ public enum AiCacheRetentionMode
     Days90
 }
 
+/// <summary>One folder size budget: warn (and project a breach) past this many bytes.</summary>
+public sealed class FolderBudgetSetting
+{
+    public string Path { get; set; } = string.Empty;
+    public long LimitBytes { get; set; }
+}
+
 public class AppSettings
 {
     public bool MinimizeToTray { get; set; } = true;
@@ -162,6 +169,11 @@ public class AppSettings
     public bool UndoVaultEnabled { get; set; } = false;
     public long UndoVaultMaxBytes { get; set; } = 0;
     public int UndoVaultRetentionDays { get; set; } = 30;
+    public List<FolderBudgetSetting> FolderBudgets { get; set; } = new();
+    public bool AutoCleanPreviewFirstRun { get; set; } = true;
+    public long AutoCleanMaxBytesPerRun { get; set; } = 0;
+    public long AutoCleanMaxBytesPerWeek { get; set; } = 0;
+    public long AutoCleanAskAboveBytes { get; set; } = 0;
 }
 
 public static class SettingsService
@@ -350,6 +362,13 @@ public static class SettingsService
         settings.CustomPathExclusions ??= new List<string>();
         settings.CustomExtensionExclusions ??= new List<string>();
         settings.TrimExcludedProcessNames ??= new List<string>();
+        settings.FolderBudgets ??= new List<FolderBudgetSetting>();
+        settings.FolderBudgets.RemoveAll(b => b == null || string.IsNullOrWhiteSpace(b.Path) || b.LimitBytes <= 0);
+        settings.UndoVaultRetentionDays = Math.Clamp(settings.UndoVaultRetentionDays, 1, 365);
+        settings.UndoVaultMaxBytes = Math.Max(0, settings.UndoVaultMaxBytes);
+        settings.AutoCleanMaxBytesPerRun = Math.Max(0, settings.AutoCleanMaxBytesPerRun);
+        settings.AutoCleanMaxBytesPerWeek = Math.Max(0, settings.AutoCleanMaxBytesPerWeek);
+        settings.AutoCleanAskAboveBytes = Math.Max(0, settings.AutoCleanAskAboveBytes);
 
         // System.Text.Json rebuilds the dictionary with its default comparer, so the
         // case-insensitive one declared on the property does not survive a round trip.

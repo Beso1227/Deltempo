@@ -43,6 +43,7 @@ public partial class DiskMapWindow : Window
         DiskMapVolumeBtn.Content = LocalizationService.Get("DiskMapVolume");
         DiskMapUndoVaultCheckBox.Content = LocalizationService.Get("DiskMapUndoVault");
         DiskMapUndoVaultCheckBox.IsChecked = SettingsService.Current.UndoVaultEnabled;
+        DiskMapBudgetBtn.Content = LocalizationService.Get("DiskMapBudget");
         DiskMapLiveCheckBox.Content = LocalizationService.Get("DiskMapLive");
         _liveTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
         _liveTimer.Tick += LiveTimer_Tick;
@@ -467,6 +468,161 @@ public partial class DiskMapWindow : Window
         {
             AddTile(tile);
         }
+
+        UpdateBudgetLine();
+    }
+
+    private List<FolderScanSnapshot> SnapshotsForCurrentRoot()
+    {
+        var snapshots = _snapshot == null
+            ? new List<FolderScanSnapshot>()
+            : FolderScanHistoryService.LoadSnapshots(_snapshot.RootPath);
+        if (_snapshot != null && (snapshots.Count == 0 || snapshots[^1].CreatedUtc != _snapshot.CreatedUtc))
+        {
+            snapshots.Add(_snapshot);
+        }
+
+        return snapshots;
+    }
+
+    private static bool SameFolderPath(string? a, string? b)
+    {
+        return a != null && b != null &&
+            string.Equals(
+                a.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar),
+                b.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar),
+                StringComparison.OrdinalIgnoreCase);
+    }
+
+    private void UpdateBudgetLine()
+    {
+        var current = CurrentNode;
+        if (current == null || _snapshot == null)
+        {
+            DiskMapBudgetText.Text = string.Empty;
+            return;
+        }
+
+        var snapshots = SnapshotsForCurrentRoot();
+        var budget = SettingsService.Current.FolderBudgets
+            .FirstOrDefault(b => SameFolderPath(b.Path, current.FullPath));
+
+        if (budget != null)
+        {
+            var evaluation = FolderForecastService.EvaluateBudget(budget, snapshots);
+            string text = $"{current.Name} — {TargetFolderInfo.FormatBytes(evaluation.UsedBytes)} / {TargetFolderInfo.FormatBytes(evaluation.LimitBytes)} ({evaluation.PercentUsed:0}%)";
+            text += evaluation.Forecast.HasForecast && evaluation.Forecast.ProjectedExhaustionUtc.HasValue
+                ? $" · {LocalizationService.Get("DiskMapBudgetBreach")} {evaluation.Forecast.ProjectedExhaustionUtc.Value.ToLocalTime():yyyy-MM-dd}"
+                : $" · {evaluation.Forecast.Reason}";
+            DiskMapBudgetText.Text = text;
+            return;
+        }
+
+        var probe = FolderForecastService.EvaluateBudget(
+            new FolderBudgetSetting { Path = current.FullPath, LimitBytes = long.MaxValue }, snapshots);
+        DiskMapBudgetText.Text = probe.Forecast.HasForecast && probe.Forecast.ProjectedExhaustionUtc.HasValue
+            ? $"{LocalizationService.Get("DiskMapForecast")}: +{TargetFolderInfo.FormatBytes(Math.Max(0, (long)probe.Forecast.BytesPerDay))}/day → {probe.Forecast.ProjectedExhaustionUtc.Value.ToLocalTime():yyyy-MM-dd}"
+            : string.Empty;
+    }
+
+    private void DiskMapBudget_Click(object sender, RoutedEventArgs e)
+    {
+        var current = CurrentNode;
+        if (current == null || current.IsFile || current.IsFoldedOther)
+        {
+            return;
+        }
+
+        string folderPath = current.FullPath;
+        var existing = SettingsService.Current.FolderBudgets
+            .FirstOrDefault(b => SameFolderPath(b.Path, folderPath));
+
+        var dialog = new Window
+        {
+            Title = LocalizationService.Get("DiskMapBudget"),
+            Owner = this,
+            Width = 430,
+            SizeToContent = SizeToContent.Height,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            Background = (Brush)FindResource("CanvasDarkBrush"),
+        };
+        var panel = new StackPanel { Margin = new Thickness(16) };
+        panel.Children.Add(new TextBlock
+        {
+            Text = $"{folderPath}\n{TargetFolderInfo.FormatBytes(current.SizeBytes)}",
+            Foreground = (Brush)FindResource("TextHighBrush"),
+            TextWrapping = TextWrapping.Wrap,
+        });
+        panel.Children.Add(new TextBlock
+        {
+            Text = LocalizationService.Get("DiskMapBudgetPrompt"),
+            Margin = new Thickness(0, 10, 0, 4),
+            Foreground = (Brush)FindResource("TextMediumBrush"),
+            TextWrapping = TextWrapping.Wrap,
+        });
+
+        var input = new TextBox
+        {
+            Text = existing != null ? TargetFolderInfo.FormatBytes(existing.LimitBytes) : "10GB",
+            FontSize = 13,
+            Padding = new Thickness(6, 4, 6, 4),
+            Margin = new Thickness(0, 0, 0, 10),
+        };
+        panel.Children.Add(input);
+
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
+        void AddButton(string content, bool isDefault, Action onClick)
+        {
+            var button = new Button
+            {
+                Content = content,
+                Style = (Style)FindResource("PillButton"),
+                Padding = new Thickness(12, 6, 12, 6),
+                Margin = new Thickness(8, 0, 0, 0),
+                IsDefault = isDefault,
+            };
+            button.Click += (_, _) => onClick();
+            buttons.Children.Add(button);
+        }
+
+        if (existing != null)
+        {
+            AddButton(LocalizationService.Get("DiskMapBudgetClear"), false, () =>
+            {
+                SettingsService.Update(s => s.FolderBudgets.RemoveAll(b => SameFolderPath(b.Path, folderPath)));
+                dialog.Close();
+                Render();
+            });
+        }
+
+        AddButton(LocalizationService.Get("DiskMapClose"), false, () => dialog.Close());
+        AddButton(LocalizationService.Get("DiskMapBudgetSave"), true, () =>
+        {
+            string text = input.Text.Trim();
+            if (text.Length > 0 && char.IsDigit(text[^1]))
+            {
+                text += "GB";
+            }
+
+            long bytes = CleanerService.ParseSizeStringToBytes(text);
+            if (bytes <= 0)
+            {
+                MessageBox.Show(dialog, text, LocalizationService.Get("DiskMapBudget"), MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            SettingsService.Update(s =>
+            {
+                s.FolderBudgets.RemoveAll(b => SameFolderPath(b.Path, folderPath));
+                s.FolderBudgets.Add(new FolderBudgetSetting { Path = folderPath, LimitBytes = bytes });
+            });
+            dialog.Close();
+            Render();
+        });
+
+        panel.Children.Add(buttons);
+        dialog.Content = panel;
+        dialog.ShowDialog();
     }
 
     private void AddTile(TreeTile tile)
