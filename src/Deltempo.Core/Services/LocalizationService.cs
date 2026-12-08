@@ -217,7 +217,14 @@ public static class LocalizationService
             ["DiskMapViewTreemap"] = "Treemap",
             ["DiskMapViewSunburst"] = "Sunburst",
             ["DiskMapViewCircles"] = "Circles",
-            ["DiskMapViewCity"] = "City"
+            ["DiskMapViewCity"] = "City",
+            ["DiskMapExport"] = "Export",
+            ["DiskMapExportCsv"] = "CSV data (*.csv)",
+            ["DiskMapExportSvg"] = "SVG chart (*.svg)",
+            ["DiskMapExportPng"] = "PNG image (*.png)",
+            ["DiskMapExportTxt"] = "Volume receipt (*.txt)",
+            ["DiskMapExported"] = "Exported.",
+            ["DiskMapExportFailed"] = "Export failed."
         },
         ["ar"] = new()
         {
@@ -396,7 +403,14 @@ public static class LocalizationService
             ["DiskMapViewTreemap"] = "خريطة شجرية",
             ["DiskMapViewSunburst"] = "مخطط شمسي",
             ["DiskMapViewCircles"] = "دوائر",
-            ["DiskMapViewCity"] = "مدينة"
+            ["DiskMapViewCity"] = "مدينة",
+            ["DiskMapExport"] = "تصدير",
+            ["DiskMapExportCsv"] = "CSV data (*.csv)",
+            ["DiskMapExportSvg"] = "SVG chart (*.svg)",
+            ["DiskMapExportPng"] = "PNG image (*.png)",
+            ["DiskMapExportTxt"] = "Volume receipt (*.txt)",
+            ["DiskMapExported"] = "Exported.",
+            ["DiskMapExportFailed"] = "Export failed."
         },
         ["es"] = new()
         {
@@ -575,7 +589,14 @@ public static class LocalizationService
             ["DiskMapViewTreemap"] = "Mapa",
             ["DiskMapViewSunburst"] = "Solar",
             ["DiskMapViewCircles"] = "Círculos",
-            ["DiskMapViewCity"] = "Ciudad"
+            ["DiskMapViewCity"] = "Ciudad",
+            ["DiskMapExport"] = "Exportar",
+            ["DiskMapExportCsv"] = "CSV data (*.csv)",
+            ["DiskMapExportSvg"] = "SVG chart (*.svg)",
+            ["DiskMapExportPng"] = "PNG image (*.png)",
+            ["DiskMapExportTxt"] = "Volume receipt (*.txt)",
+            ["DiskMapExported"] = "Exported.",
+            ["DiskMapExportFailed"] = "Export failed."
         },
         ["fr"] = new()
         {
@@ -754,7 +775,14 @@ public static class LocalizationService
             ["DiskMapViewTreemap"] = "Carte",
             ["DiskMapViewSunburst"] = "Soleil",
             ["DiskMapViewCircles"] = "Cercles",
-            ["DiskMapViewCity"] = "Ville"
+            ["DiskMapViewCity"] = "Ville",
+            ["DiskMapExport"] = "Exporter",
+            ["DiskMapExportCsv"] = "CSV data (*.csv)",
+            ["DiskMapExportSvg"] = "SVG chart (*.svg)",
+            ["DiskMapExportPng"] = "PNG image (*.png)",
+            ["DiskMapExportTxt"] = "Volume receipt (*.txt)",
+            ["DiskMapExported"] = "Exported.",
+            ["DiskMapExportFailed"] = "Export failed."
         },
         ["de"] = new()
         {
@@ -934,6 +962,13 @@ public static class LocalizationService
             ["DiskMapViewSunburst"] = "Sonnenburst",
             ["DiskMapViewCircles"] = "Kreise",
             ["DiskMapViewCity"] = "Stadt",
+            ["DiskMapExport"] = "Exportieren",
+            ["DiskMapExportCsv"] = "CSV data (*.csv)",
+            ["DiskMapExportSvg"] = "SVG chart (*.svg)",
+            ["DiskMapExportPng"] = "PNG image (*.png)",
+            ["DiskMapExportTxt"] = "Volume receipt (*.txt)",
+            ["DiskMapExported"] = "Exported.",
+            ["DiskMapExportFailed"] = "Export failed.",
         }
     };
 

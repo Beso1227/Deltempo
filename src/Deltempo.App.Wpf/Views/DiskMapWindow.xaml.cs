@@ -45,6 +45,7 @@ public partial class DiskMapWindow : Window
         DiskMapVolumeBtn.Content = LocalizationService.Get("DiskMapVolume");
         DiskMapUndoVaultCheckBox.Content = LocalizationService.Get("DiskMapUndoVault");
         DiskMapUndoVaultCheckBox.IsChecked = SettingsService.Current.UndoVaultEnabled;
+        DiskMapExportBtn.Content = LocalizationService.Get("DiskMapExport");
         DiskMapViewTreemapBtn.Content = LocalizationService.Get("DiskMapViewTreemap");
         DiskMapViewSunburstBtn.Content = LocalizationService.Get("DiskMapViewSunburst");
         DiskMapViewCirclesBtn.Content = LocalizationService.Get("DiskMapViewCircles");
@@ -411,6 +412,75 @@ public partial class DiskMapWindow : Window
             _busy = false;
             DiskMapSteamBtn.IsEnabled = true;
         }
+    }
+
+    private void DiskMapExport_Click(object sender, RoutedEventArgs e)
+    {
+        if (_snapshot == null)
+        {
+            return;
+        }
+
+        var dialog = new Microsoft.Win32.SaveFileDialog
+        {
+            Title = LocalizationService.Get("DiskMapExport"),
+            Filter = $"{LocalizationService.Get("DiskMapExportCsv")}|*.csv|{LocalizationService.Get("DiskMapExportSvg")}|*.svg|{LocalizationService.Get("DiskMapExportPng")}|*.png|{LocalizationService.Get("DiskMapExportTxt")}|*.txt",
+            FilterIndex = 1,
+            FileName = "deltempo-diskmap.csv",
+        };
+        if (dialog.ShowDialog(this) != true)
+        {
+            return;
+        }
+
+        try
+        {
+            string extension = Path.GetExtension(dialog.FileName).ToLowerInvariant();
+            switch (extension)
+            {
+                case ".csv":
+                    File.WriteAllText(dialog.FileName, DiskScanExportService.ToCsv(_snapshot));
+                    break;
+                case ".svg":
+                    File.WriteAllText(dialog.FileName, DiskScanExportService.ToSvgTreemap(_snapshot));
+                    break;
+                case ".txt":
+                    File.WriteAllText(dialog.FileName, VolumeAccountingService.FormatReceipt(
+                        VolumeAccountingService.ProbeVolume(_snapshot.RootPath, _snapshot.Entries, _snapshot.RefusedCount)));
+                    break;
+                case ".png":
+                    SaveMapPng(dialog.FileName);
+                    break;
+                default:
+                    DiskMapStatusText.Text = LocalizationService.Get("DiskMapExportFailed");
+                    return;
+            }
+
+            DiskMapStatusText.Text = $"{LocalizationService.Get("DiskMapExported")} {dialog.FileName}";
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            DiskMapStatusText.Text = $"{LocalizationService.Get("DiskMapExportFailed")} {ex.Message}";
+        }
+    }
+
+    private void SaveMapPng(string filePath)
+    {
+        double w = DiskMapCanvas.ActualWidth;
+        double h = DiskMapCanvas.ActualHeight;
+        if (w <= 0 || h <= 0)
+        {
+            throw new InvalidOperationException("Map has no size to render.");
+        }
+
+        var renderTarget = new System.Windows.Media.Imaging.RenderTargetBitmap(
+            (int)w, (int)h, 96, 96, PixelFormats.Pbgra32);
+        renderTarget.Render(DiskMapCanvas);
+
+        var encoder = new System.Windows.Media.Imaging.PngBitmapEncoder();
+        encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(renderTarget));
+        using var stream = new FileStream(filePath, FileMode.Create, FileAccess.Write);
+        encoder.Save(stream);
     }
 
     private void DiskMapVolume_Click(object sender, RoutedEventArgs e)
