@@ -30,6 +30,7 @@
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
             <TextBox x:Name="DiskMapPathTextBox" Grid.Column="0" Height="30"
                      VerticalContentAlignment="Center" Padding="8,0" FontSize="12.5"
@@ -42,6 +43,9 @@
             <Button x:Name="DiskMapScanBtn" Grid.Column="2" Margin="8,0,0,0"
                     Style="{DynamicResource PillButton}" Padding="14,6" FontWeight="SemiBold"
                     Click="DiskMapScan_Click"/>
+            <CheckBox x:Name="DiskMapLiveCheckBox" Grid.Column="3" Margin="10,0,0,0" VerticalAlignment="Center"
+                      Foreground="{DynamicResource TextMediumBrush}" FontSize="12"
+                      Checked="DiskMapLive_Toggled" Unchecked="DiskMapLive_Toggled"/>
         </Grid>
 
         <!-- Breadcrumbs -->

@@ -26,6 +26,9 @@ public partial class DiskMapWindow : Window
     private FolderScanSnapshot? _snapshot;
     private DiskFolderNode? _selected;
     private bool _busy;
+    private FolderLiveWatcher? _watcher;
+    private readonly System.Windows.Threading.DispatcherTimer _liveTimer;
+    private DateTime _liveScanUtc;
 
     public DiskMapWindow()
     {
@@ -40,6 +43,10 @@ public partial class DiskMapWindow : Window
         DiskMapVolumeBtn.Content = LocalizationService.Get("DiskMapVolume");
         DiskMapUndoVaultCheckBox.Content = LocalizationService.Get("DiskMapUndoVault");
         DiskMapUndoVaultCheckBox.IsChecked = SettingsService.Current.UndoVaultEnabled;
+        DiskMapLiveCheckBox.Content = LocalizationService.Get("DiskMapLive");
+        _liveTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
+        _liveTimer.Tick += LiveTimer_Tick;
+        Closed += (_, _) => StopLiveWatch();
         DiskMapOffloadBtn.Content = LocalizationService.Get("DiskMapOffload");
         DiskMapRecycleBtn.Content = LocalizationService.Get("DiskMapRecycleFile");
         DiskMapCloseBtn.Content = LocalizationService.Get("DiskMapClose");
@@ -47,6 +54,73 @@ public partial class DiskMapWindow : Window
         DiskMapRecycleBtn.IsEnabled = false;
         DiskMapOffloadBtn.IsEnabled = false;
         DiskMapMoveCredentialBtn.IsEnabled = false;
+    }
+
+    private void DiskMapLive_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (DiskMapLiveCheckBox.IsChecked == true)
+        {
+            if (_snapshot == null)
+            {
+                DiskMapLiveCheckBox.IsChecked = false;
+                return;
+            }
+
+            _watcher = new FolderLiveWatcher(_snapshot.RootPath);
+            _watcher.Start();
+            _liveScanUtc = DateTime.UtcNow;
+            _liveTimer.Start();
+        }
+        else
+        {
+            StopLiveWatch();
+        }
+    }
+
+    private void StopLiveWatch()
+    {
+        _liveTimer.Stop();
+        _watcher?.Dispose();
+        _watcher = null;
+    }
+
+    private async void LiveTimer_Tick(object? sender, EventArgs e)
+    {
+        if (_watcher == null || _snapshot == null || _busy)
+        {
+            return;
+        }
+
+        var top = _watcher.GetTopWriters(TimeSpan.FromMinutes(1), maxResults: 3);
+        if (top.Count > 0)
+        {
+            DiskMapStatusText.Text = string.Join(" · ", top.Select(w =>
+                $"{w.RelativePath} ({TargetFolderInfo.FormatBytes(w.BytesWritten)})"));
+        }
+
+        var last = _watcher.LastActivityUtc;
+        if (last.HasValue &&
+            last.Value < DateTime.UtcNow.AddSeconds(-3) &&
+            _watcher.HasActivitySince(_liveScanUtc))
+        {
+            _liveScanUtc = DateTime.UtcNow;
+            _busy = true;
+            try
+            {
+                _snapshot = await FolderScanHistoryService.ScanFolderAsync(_snapshot.RootPath);
+                RebuildTreePreservingNav();
+                Render();
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // The watched folder moved under us; the next manual scan will resync.
+                DiskMapStatusText.Text = ex.Message;
+            }
+            finally
+            {
+                _busy = false;
+            }
+        }
     }
 
     private void DiskMapBrowse_Click(object sender, RoutedEventArgs e)

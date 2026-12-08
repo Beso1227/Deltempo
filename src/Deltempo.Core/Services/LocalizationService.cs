@@ -193,7 +193,8 @@ public static class LocalizationService
             ["DiskMapMoveCredential"] = "Move to .ssh",
             ["DiskMapCredentialConfirm"] = "Move this credential file into your .ssh folder? This is a rename only; the file contents are never read.",
             ["DiskMapCredentialMoved"] = "Moved into .ssh.",
-            ["DiskMapCredentialNone"] = "No misplaced credential files found in this scan."
+            ["DiskMapCredentialNone"] = "No misplaced credential files found in this scan.",
+            ["DiskMapLive"] = "Live"
         },
         ["ar"] = new()
         {
@@ -348,7 +349,8 @@ public static class LocalizationService
             ["DiskMapMoveCredential"] = "نقل إلى ‎.ssh",
             ["DiskMapCredentialConfirm"] = "نقل ملف بيانات الاعتماد هذا إلى مجلد ‎.ssh؟ هذه إعادة تسمية فقط؛ لا يتم قراءة محتويات الملف أبدًا.",
             ["DiskMapCredentialMoved"] = "تم النقل إلى ‎.ssh.",
-            ["DiskMapCredentialNone"] = "لم يتم العثور على ملفات بيانات اعتماد في غير مكانها في هذا الفحص."
+            ["DiskMapCredentialNone"] = "لم يتم العثور على ملفات بيانات اعتماد في غير مكانها في هذا الفحص.",
+            ["DiskMapLive"] = "مباشر"
         },
         ["es"] = new()
         {
@@ -503,7 +505,8 @@ public static class LocalizationService
             ["DiskMapMoveCredential"] = "Mover a .ssh",
             ["DiskMapCredentialConfirm"] = "¿Mover este archivo de credenciales a tu carpeta .ssh? Es solo un cambio de nombre; el contenido nunca se lee.",
             ["DiskMapCredentialMoved"] = "Movido a .ssh.",
-            ["DiskMapCredentialNone"] = "No se encontraron credenciales mal ubicadas en este análisis."
+            ["DiskMapCredentialNone"] = "No se encontraron credenciales mal ubicadas en este análisis.",
+            ["DiskMapLive"] = "En vivo"
         },
         ["fr"] = new()
         {
@@ -658,7 +661,8 @@ public static class LocalizationService
             ["DiskMapMoveCredential"] = "Déplacer vers .ssh",
             ["DiskMapCredentialConfirm"] = "Déplacer ce fichier d'identifiant dans votre dossier .ssh ? Il s'agit d'un simple renommage ; le contenu n'est jamais lu.",
             ["DiskMapCredentialMoved"] = "Déplacé dans .ssh.",
-            ["DiskMapCredentialNone"] = "Aucun identifiant mal placé trouvé dans cette analyse."
+            ["DiskMapCredentialNone"] = "Aucun identifiant mal placé trouvé dans cette analyse.",
+            ["DiskMapLive"] = "En direct"
         },
         ["de"] = new()
         {
@@ -813,7 +817,8 @@ public static class LocalizationService
             ["DiskMapMoveCredential"] = "Nach .ssh verschieben",
             ["DiskMapCredentialConfirm"] = "Diese Zugangsdaten-Datei in Ihren .ssh-Ordner verschieben? Das ist nur eine Umbenennung; der Inhalt wird nie gelesen.",
             ["DiskMapCredentialMoved"] = "Nach .ssh verschoben.",
-            ["DiskMapCredentialNone"] = "Keine fehlplatzierten Zugangsdaten in diesem Scan gefunden."
+            ["DiskMapCredentialNone"] = "Keine fehlplatzierten Zugangsdaten in diesem Scan gefunden.",
+            ["DiskMapLive"] = "Live"
         }
     };
 
