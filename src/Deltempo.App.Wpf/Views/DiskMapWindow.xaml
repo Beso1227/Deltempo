@@ -56,6 +56,8 @@
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="2*"/>
             </Grid.ColumnDefinitions>
             <Button x:Name="DiskMapBudgetBtn" Grid.Column="0"
@@ -73,7 +75,10 @@
             <Button x:Name="DiskMapFilterBtn" Grid.Column="3" Margin="8,0,0,0"
                     Style="{DynamicResource PillButton}" Padding="12,6" FontWeight="SemiBold"
                     Click="DiskMapFilter_Click"/>
-            <TextBlock x:Name="DiskMapBudgetText" Grid.Column="4" Margin="12,0,0,0" VerticalAlignment="Center"
+            <Button x:Name="DiskMapSteamBtn" Grid.Column="4" Margin="8,0,0,0"
+                    Style="{DynamicResource PillButton}" Padding="12,6"
+                    Click="DiskMapSteam_Click"/>
+            <TextBlock x:Name="DiskMapBudgetText" Grid.Column="5" Margin="12,0,0,0" VerticalAlignment="Center"
                        FontSize="12" Foreground="{DynamicResource TextMutedBrush}"
                        TextTrimming="CharacterEllipsis"/>
         </Grid>

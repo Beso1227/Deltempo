@@ -44,6 +44,7 @@ public partial class DiskMapWindow : Window
         DiskMapVolumeBtn.Content = LocalizationService.Get("DiskMapVolume");
         DiskMapUndoVaultCheckBox.Content = LocalizationService.Get("DiskMapUndoVault");
         DiskMapUndoVaultCheckBox.IsChecked = SettingsService.Current.UndoVaultEnabled;
+        DiskMapSteamBtn.Content = LocalizationService.Get("DiskMapSteam");
         DiskMapAskBtn.Content = LocalizationService.Get("DiskMapQueryAsk");
         DiskMapFilterBtn.Content = LocalizationService.Get("DiskMapQueryFilter");
         DiskMapQueryTextBox.ToolTip = LocalizationService.Get("DiskMapQueryPlaceholder");
@@ -372,6 +373,39 @@ public partial class DiskMapWindow : Window
         RebuildTreePreservingNav();
         DiskMapStatusText.Text = $"{LocalizationService.Get("DiskMapCredentialMoved")} {result.DestinationPath}";
         Render();
+    }
+
+    private async void DiskMapSteam_Click(object sender, RoutedEventArgs e)
+    {
+        if (_busy)
+        {
+            return;
+        }
+
+        _busy = true;
+        DiskMapSteamBtn.IsEnabled = false;
+        try
+        {
+            var result = await SteamLibraryService.ScanSteamAsync();
+            if (result.Games.Count == 0)
+            {
+                DiskMapStatusText.Text = LocalizationService.Get("DiskMapSteamNone");
+                return;
+            }
+
+            long totalShader = result.Games.Sum(g => g.ShaderCacheBytes ?? 0);
+            DiskMapStatusText.Text =
+                $"{result.Games.Count} · {LocalizationService.Get("DiskMapSteamShader")}: {TargetFolderInfo.FormatBytes(totalShader)}";
+            DiskMapDetailsText.Text = string.Join("\n", result.Games.Take(15).Select(g =>
+                $"{g.Name} ({g.AppId}) — {TargetFolderInfo.FormatBytes(g.MeasuredInstallBytes ?? 0)}" +
+                (g.ReportedSizeBytes.HasValue ? $" / Steam {TargetFolderInfo.FormatBytes(g.ReportedSizeBytes.Value)}" : string.Empty) +
+                $" · {LocalizationService.Get("DiskMapSteamShader")} {TargetFolderInfo.FormatBytes(g.ShaderCacheBytes ?? 0)}"));
+        }
+        finally
+        {
+            _busy = false;
+            DiskMapSteamBtn.IsEnabled = true;
+        }
     }
 
     private void DiskMapVolume_Click(object sender, RoutedEventArgs e)

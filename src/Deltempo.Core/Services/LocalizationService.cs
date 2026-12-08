@@ -218,7 +218,13 @@ public static class LocalizationService
             ["DiskMapQueryPlaceholder"] = "size>500mb ext:mp4 used>1y",
             ["DiskMapQueryIgnored"] = "Ignored",
             ["DiskMapQueryTranslated"] = "Translation shown editable — press Filter to run it.",
-            ["DiskMapQueryMatches"] = "files match"
+            ["DiskMapQueryMatches"] = "files match",
+            ["DiskMapSteam"] = "Steam-Bibliotheken",
+            ["DiskMapSteamNone"] = "Steam wurde auf diesem PC nicht gefunden.",
+            ["DiskMapSteamShader"] = "Shader-Cache",
+            ["DiskMapSteam"] = "Steam libraries",
+            ["DiskMapSteamNone"] = "Steam was not found on this machine.",
+            ["DiskMapSteamShader"] = "shader cache"
         },
         ["ar"] = new()
         {
@@ -386,7 +392,10 @@ public static class LocalizationService
             ["DiskMapQueryPlaceholder"] = "size>500mb ext:mp4 used>1y",
             ["DiskMapQueryIgnored"] = "تم تجاهل",
             ["DiskMapQueryTranslated"] = "تظهر الترجمة قابلة للتحرير — اضغط تصفية للتشغيل.",
-            ["DiskMapQueryMatches"] = "ملفات مطابقة"
+            ["DiskMapQueryMatches"] = "ملفات مطابقة",
+            ["DiskMapSteam"] = "مكتبات Steam",
+            ["DiskMapSteamNone"] = "لم يتم العثور على Steam على هذا الجهاز.",
+            ["DiskMapSteamShader"] = "ذاكرة التخزين المؤقت للتظليل"
         },
         ["es"] = new()
         {
@@ -554,7 +563,10 @@ public static class LocalizationService
             ["DiskMapQueryPlaceholder"] = "size>500mb ext:mp4 used>1y",
             ["DiskMapQueryIgnored"] = "Ignorado",
             ["DiskMapQueryTranslated"] = "Traducción visible y editable: pulsa Filtrar para ejecutarla.",
-            ["DiskMapQueryMatches"] = "archivos coinciden"
+            ["DiskMapQueryMatches"] = "archivos coinciden",
+            ["DiskMapSteam"] = "Bibliotecas de Steam",
+            ["DiskMapSteamNone"] = "Steam no se encontró en este equipo.",
+            ["DiskMapSteamShader"] = "caché de shaders"
         },
         ["fr"] = new()
         {
@@ -722,7 +734,10 @@ public static class LocalizationService
             ["DiskMapQueryPlaceholder"] = "size>500mb ext:mp4 used>1y",
             ["DiskMapQueryIgnored"] = "Ignoré",
             ["DiskMapQueryTranslated"] = "Traduction affichée modifiable — appuyez sur Filtrer pour l'exécuter.",
-            ["DiskMapQueryMatches"] = "fichiers correspondent"
+            ["DiskMapQueryMatches"] = "fichiers correspondent",
+            ["DiskMapSteam"] = "Bibliothèques Steam",
+            ["DiskMapSteamNone"] = "Steam introuvable sur ce PC.",
+            ["DiskMapSteamShader"] = "cache de shaders"
         },
         ["de"] = new()
         {
@@ -902,7 +917,13 @@ public static class LocalizationService
             ["DiskMapQueryPlaceholder"] = "size>500mb ext:mp4 used>1y",
             ["DiskMapQueryIgnored"] = "Ignored",
             ["DiskMapQueryTranslated"] = "Translation shown editable — press Filter to run it.",
-            ["DiskMapQueryMatches"] = "files match"
+            ["DiskMapQueryMatches"] = "files match",
+            ["DiskMapSteam"] = "Steam-Bibliotheken",
+            ["DiskMapSteamNone"] = "Steam wurde auf diesem PC nicht gefunden.",
+            ["DiskMapSteamShader"] = "Shader-Cache",
+            ["DiskMapSteam"] = "Steam libraries",
+            ["DiskMapSteamNone"] = "Steam was not found on this machine.",
+            ["DiskMapSteamShader"] = "shader cache"
         }
     };
 
