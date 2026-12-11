@@ -42,36 +42,23 @@ public static class CliPresentation
     private static readonly char[] SpinnerFrames = { '⠋', '⠙', '⠹', '⠸' };
 
     /// <summary>
-    /// The DELTEMPO block banner. When animation is enabled on a
-    /// wide-enough interactive terminal, a bright sweep travels
-    /// across the letters while an echo outline shifts behind them;
-    /// the fieldset is redrawn in place for about 1.2 seconds and
-    /// then settles into the final static banner. When animation
-    /// is disabled (or the terminal is too narrow), the banner is
-    /// printed once, immediately, exactly as before.
+    /// The continuously animated Slant banner requested for the CLI.
+    /// On a wide interactive terminal it types in once, then keeps
+    /// shimmering indefinitely until Enter is pressed, a key is
+    /// available, the caller cancels, or a safety timeout expires.
+    /// When animation is disabled (or the terminal is too narrow),
+    /// the completed banner is printed once immediately.
     /// </summary>
     public static async Task PrintBannerAsync(string version, bool animate, CancellationToken cancellationToken = default)
     {
-        string[] lines =
-        {
-            "  ██████╗ ███████╗██╗  ████████╗███████╗███╗   ███╗██████╗  ██████╗ ",
-            "  ██╔══██╗██╔════╝██║  ╚══██╔══╝██╔════╝████╗ ████║██╔══██╗██╔═══██╗",
-            "  ██║  ██║█████╗  ██║     ██║   █████╗  ██╔████╔██║██████╔╝██║   ██║",
-            "  ██║  ██║██╔══╝  ██║     ██║   ██╔══╝  ██║╚██╔╝██║██╔═══╝ ██║   ██║",
-            "  ██████╔╝███████╗███████╗██║   ███████╗██║ ╚═╝ ██║██║     ╚██████╔╝",
-            "  ╚═════╝ ╚══════╝╚══════╝╚═╝   ╚══════╝╚═╝     ╚═╝╚═╝      ╚═════╝ ",
-        };
+        string[] lines = SlantBannerLines;
+        string tagline = $"Windows Cleaner and Memory Optimizer (v{version})";
 
-        string tagline = $"       D E L T E M P O - Windows Cleaner and Memory Optimizer (v{version})";
-
-        // Animated frames are fieldWidth (banner + max echo offset)
-        // wide, and the tagline must fit too; +2 is the safety margin
-        // so a line exactly filling the terminal never wraps.
-        int requiredWidth = Math.Max(lines.Max(static l => l.Length) + 3, tagline.Length) + 2;
+        int requiredWidth = Math.Max(lines.Max(static l => l.Length), tagline.Length) + 4;
         bool canAnimate = animate;
         try
         {
-            canAnimate = animate && Console.WindowWidth >= requiredWidth;
+            canAnimate = animate && !Console.IsInputRedirected && Console.WindowWidth >= requiredWidth;
         }
         catch (Exception)
         {
@@ -82,7 +69,13 @@ public static class CliPresentation
 
         if (!canAnimate)
         {
-            PrintStaticBanner(lines, version);
+            // The static fallback keeps the Ocean styling only when
+            // the caller asked for display decoration at all. When
+            // animate is false because output is machine-consumed
+            // (redirected/--json/--silent/NO_COLOR), emit plain
+            // text with zero escape bytes, exactly as the original
+            // banner did — scripts must never ingest ANSI codes.
+            PrintStaticBanner(lines, version, styled: animate);
             return;
         }
 
@@ -92,7 +85,7 @@ public static class CliPresentation
         }
         catch (OperationCanceledException)
         {
-            // Ctrl+C during the intro: leave the last fully drawn
+            // Ctrl+C during the banner: leave the last fully drawn
             // frame on screen and continue into the help text.
             try { Console.ResetColor(); Console.WriteLine(); }
             catch { }
@@ -107,31 +100,57 @@ public static class CliPresentation
         }
     }
 
-    private static void PrintStaticBanner(string[] lines, string version)
+    private static void PrintStaticBanner(string[] lines, string version, bool styled)
     {
-        Console.ForegroundColor = ConsoleColor.Cyan;
+        if (!styled)
+        {
+            foreach (string line in lines)
+            {
+                Console.WriteLine(line.TrimEnd());
+            }
+
+            Console.WriteLine($"       Windows Cleaner and Memory Optimizer (v{version})\n");
+            return;
+        }
+
+        int fieldWidth = lines.Max(static l => l.Length);
+        int gradientWidth = lines.Max(static l => LastNonSpaceIndex(l) + 1);
         foreach (string line in lines)
         {
-            Console.WriteLine(line);
+            string trimmed = line.TrimEnd();
+            Console.WriteLine(StyleOceanLine(trimmed, trimmed.Length, 0, fieldWidth, int.MinValue, gradientWidth));
         }
 
         Console.ForegroundColor = ConsoleColor.DarkCyan;
-        Console.WriteLine($"       D E L T E M P O - Windows Cleaner and Memory Optimizer (v{version})\n");
+        Console.WriteLine($"       Windows Cleaner and Memory Optimizer (v{version})\n");
         Console.ResetColor();
     }
+
+    /// <summary>
+    /// The six-row FIGlet/Slant rendering used by ascii-magic.com
+    /// for lowercase "deltempo". Trailing spaces are trimmed by the
+    /// rendering pipeline; internal spacing is significant.
+    /// </summary>
+    private static readonly string[] SlantBannerLines =
+    {
+        @"       __     ____",
+        @"  ____/ /__  / / /____  ____ ___  ____  ____",
+        @" / __  / _ \/ / __/ _ \/ __ `__ \/ __ \/ __ \",
+        @"/ /_/ /  __/ / /_/  __/ / / / / / /_/ / /_/ /",
+        @"\__,_/\___/_/\__/\___/_/ /_/ /_/ .___/\____/",
+        @"                              /_/",
+    };
 
     private const string AnsiReset = "\u001b[0m";
     private const string AnsiHideCursor = "\u001b[?25l";
     private const string AnsiShowCursor = "\u001b[?25h";
 
     /// <summary>
-    /// Test seam: renders the animated frame sequence (sixteen frames
-    /// at 75 ms, ~1.2 s; sweep travels left-to-right, echo offset
-    /// follows a small triangle wave, final frame settles without
-    /// echo) to an explicit writer instead of the console, so the
-    /// redraw contract can be asserted on a headless host. Production
-    /// code uses <see cref="PrintBannerAsync"/>, which gates on
-    /// terminal width. Both paths share <see cref="RenderBannerFramesAsync"/>.
+    /// Test seam: renders bounded continuous frames to an explicit
+    /// writer instead of the console, so the redraw contract can be
+    /// asserted on a headless host. Production code uses
+    /// <see cref="PrintBannerAsync"/>, which gates on terminal width
+    /// and stops when a key is available.
     /// </summary>
     internal static async Task AnimateBannerToAsync(
         TextWriter output,
@@ -139,12 +158,16 @@ public static class CliPresentation
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(output);
-        string tagline = $"       D E L T E M P O - Windows Cleaner and Memory Optimizer (v{version})";
+        string tagline = $"Windows Cleaner and Memory Optimizer (v{version})";
 
         await output.WriteAsync(AnsiHideCursor).ConfigureAwait(false);
         try
         {
-            await RenderBannerFramesAsync(output, tagline, cancellationToken).ConfigureAwait(false);
+            await RenderBannerFramesAsync(
+                output,
+                tagline,
+                cancellationToken,
+                maxFrames: 40).ConfigureAwait(false);
         }
         finally
         {
@@ -155,7 +178,7 @@ public static class CliPresentation
 
     private static async Task AnimateBannerAsync(string[] lines, string version, CancellationToken cancellationToken)
     {
-        string tagline = $"       D E L T E M P O - Windows Cleaner and Memory Optimizer (v{version})";
+        string tagline = $"Windows Cleaner and Memory Optimizer (v{version})";
 
         Console.Write(AnsiHideCursor);
         try
@@ -164,7 +187,8 @@ public static class CliPresentation
                 Console.Out,
                 tagline,
                 cancellationToken,
-                lines).ConfigureAwait(false);
+                lines,
+                () => Console.KeyAvailable).ConfigureAwait(false);
         }
         finally
         {
@@ -173,120 +197,116 @@ public static class CliPresentation
         }
     }
 
-    private static readonly string[] DefaultBannerLines =
-    {
-        "  ██████╗ ███████╗██╗  ████████╗███████╗███╗   ███╗██████╗  ██████╗ ",
-        "  ██╔══██╗██╔════╝██║  ╚══██╔══╝██╔════╝████╗ ████║██╔══██╗██╔═══██╗",
-        "  ██║  ██║█████╗  ██║     ██║   █████╗  ██╔████╔██║██████╔╝██║   ██║",
-        "  ██║  ██║██╔══╝  ██║     ██║   ██╔══╝  ██║╚██╔╝██║██╔═══╝ ██║   ██║",
-        "  ██████╔╝███████╗███████╗██║   ███████╗██║ ╚═╝ ██║██║     ╚██████╔╝",
-        "  ╚═════╝ ╚══════╝╚══════╝╚═╝   ╚══════╝╚═╝     ╚═╝╚═╝      ╚═════╝ ",
-    };
-
     private static async Task RenderBannerFramesAsync(
         TextWriter output,
         string tagline,
         CancellationToken cancellationToken,
-        string[]? lines = null)
+        string[]? lines = null,
+        Func<bool>? keyAvailable = null,
+        int? maxFrames = null)
     {
-        lines ??= DefaultBannerLines;
-        const int frames = 16;
+        lines ??= SlantBannerLines;
         int bannerWidth = lines.Max(static l => l.Length);
-        int fieldWidth = bannerWidth + 3;
-        // Rows actually written per frame: banner rows + tagline.
-        // The redraw must climb exactly this many rows; climbing
-        // only the banner rows was the second half of the bug.
-        int rowsPerFrame = lines.Length + 1;
-
+        int fieldWidth = Math.Max(bannerWidth, tagline.Length) + 2;
+        int rowsPerFrame = lines.Length + 2;
         bool firstFrame = true;
-        for (int frame = 0; frame < frames; frame++)
+        bool stoppedByKey = false;
+
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        using var combined = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeout.Token);
+
+        for (int frame = 0; maxFrames == null || frame < maxFrames.Value; frame++)
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            bool isFinal = frame == frames - 1;
+            if (keyAvailable?.Invoke() == true)
+            {
+                stoppedByKey = true;
+                break;
+            }
+
+            combined.Token.ThrowIfCancellationRequested();
 
             if (!firstFrame)
             {
                 await output.WriteAsync($"\u001b[{rowsPerFrame}A\r").ConfigureAwait(false);
             }
 
-            int sweepCenter = (int)Math.Round((frame / (double)(frames - 1)) * (fieldWidth + 24)) - 12;
-            int echoOffset = isFinal ? 0 : EchoOffsetForFrame(frame);
+            int visibleColumns = ContinuousVisibleColumns(frame, bannerWidth);
+            int sweepCenter = ContinuousSweepCenter(frame, fieldWidth);
 
+            int gradientWidth = lines.Max(static l => LastNonSpaceIndex(l.TrimEnd()) + 1);
             for (int row = 0; row < lines.Length; row++)
             {
-                string composed = ComposeBannerLine(lines[row], sweepCenter, echoOffset, isFinal, fieldWidth);
+                string composed = StyleOceanLine(
+                    lines[row].TrimEnd(),
+                    visibleColumns,
+                    row,
+                    fieldWidth,
+                    sweepCenter,
+                    gradientWidth);
                 await output.WriteLineAsync(composed).ConfigureAwait(false);
             }
 
-            string fittedTagline = tagline.Length > fieldWidth ? tagline[..fieldWidth] : tagline.PadRight(fieldWidth);
-            await output.WriteLineAsync("\u001b[36m" + fittedTagline + AnsiReset).ConfigureAwait(false);
+            string fittedTagline = "       " + tagline;
+            fittedTagline = fittedTagline.Length > fieldWidth
+                ? fittedTagline[..fieldWidth]
+                : fittedTagline.PadRight(fieldWidth);
+            await output.WriteLineAsync("\u001b[38;2;58;123;213m" + fittedTagline + AnsiReset).ConfigureAwait(false);
+            await output.WriteLineAsync("  Press Enter to continue...".PadRight(fieldWidth)).ConfigureAwait(false);
 
             firstFrame = false;
-            if (!isFinal)
-            {
-                await Task.Delay(75, cancellationToken).ConfigureAwait(false);
-            }
+            await Task.Delay(75, combined.Token).ConfigureAwait(false);
+        }
+
+        if (stoppedByKey)
+        {
+            try { _ = Console.ReadKey(intercept: true); } catch { }
         }
     }
 
-    /// <summary>
-    /// Composes ONE field-width line: the echo copy shifted right
-    /// by <paramref name="echoOffset"/> underneath, the sweep-styled
-    /// main copy on top. Main ink always wins; echo ink shows only
-    /// where the main copy has spaces — the shadow peeking out
-    /// from behind the letters, exactly as intended. The previous
-    /// version concatenated echo + main, doubling the width and
-    /// wrapping every row into the mess in the bug report.
-    /// </summary>
-    private static string ComposeBannerLine(
-        string line,
-        int sweepCenter,
-        int echoOffset,
-        bool isFinal,
-        int fieldWidth)
+    internal static int ContinuousVisibleColumns(int frame, int bannerWidth)
     {
-        // Cell array guarantees exactly fieldWidth visible columns in
-        // every frame, including the settled one (echoOffset 0): the
-        // previous shortcut padded the ANSI-styled string, whose
-        // length counts escape bytes, not visible columns.
-        var cells = new (char Ch, string? Style)[fieldWidth];
-        for (int i = 0; i < fieldWidth; i++)
-        {
-            cells[i] = (' ', null);
-        }
+        // Type-in: reveal about three columns per 75 ms frame until
+        // complete, then leave the text fully visible forever.
+        return Math.Clamp((frame + 1) * 3, 0, bannerWidth);
+    }
 
-        // Echo layer (dim teal), shifted right.
-        for (int column = 0; column < line.Length; column++)
-        {
-            int target = column + echoOffset;
-            char c = line[column];
-            if (target < fieldWidth && c != ' ')
-            {
-                cells[target] = (c, "\u001b[38;2;20;110;120m");
-            }
-        }
+    internal static int ContinuousSweepCenter(int frame, int fieldWidth)
+    {
+        int typeFrames = Math.Max(1, (fieldWidth + 2) / 3);
+        int afterType = Math.Max(0, frame - typeFrames);
+        int cycle = Math.Max(1, fieldWidth + 24);
+        return ((afterType * 3) % cycle) - 12;
+    }
 
-        // Main layer on top; spaces stay transparent so the echo shows.
-        for (int column = 0; column < line.Length && column < fieldWidth; column++)
-        {
-            char c = line[column];
-            if (c != ' ')
-            {
-                cells[column] = (c, SweepStyleFor(column, sweepCenter, isFinal));
-            }
-        }
-
+    internal static string StyleOceanLine(
+        string line,
+        int visibleColumns,
+        int row,
+        int fieldWidth,
+        int shimmerCenter,
+        int? gradientWidth = null)
+    {
+        int visible = Math.Clamp(visibleColumns, 0, line.Length);
+        int effectiveGradientWidth = gradientWidth ?? Math.Max(1, fieldWidth - 2);
         var builder = new System.Text.StringBuilder();
         string? active = null;
-        foreach (var (ch, style) in cells)
+
+        for (int column = 0; column < fieldWidth; column++)
         {
+            char c = column < visible ? line[column] : ' ';
+            string? style = null;
+            if (c != ' ')
+            {
+                style = OceanStyleFor(column, row, effectiveGradientWidth, shimmerCenter);
+            }
+
             if (!string.Equals(style, active, StringComparison.Ordinal))
             {
                 builder.Append(style ?? AnsiReset);
                 active = style;
             }
 
-            builder.Append(ch);
+            builder.Append(c);
         }
 
         if (active != null)
@@ -297,28 +317,68 @@ public static class CliPresentation
         return builder.ToString();
     }
 
-    private static string SweepStyleFor(int column, int sweepCenter, bool isFinal)
+    private static int LastNonSpaceIndex(string line)
     {
-        if (isFinal)
+        for (int i = line.Length - 1; i >= 0; i--)
         {
-            return "\u001b[36m";
+            if (line[i] != ' ')
+            {
+                return i;
+            }
         }
 
-        int distance = Math.Abs(column - sweepCenter);
-        return distance <= 3 ? "\u001b[97m" : distance <= 9 ? "\u001b[96m" : "\u001b[36m";
+        return -1;
     }
 
-    /// <summary>Triangle wave 1→2→3→2→1… so the echo visibly drifts and returns.</summary>
-    private static int EchoOffsetForFrame(int frame)
+    private static string OceanStyleFor(int column, int row, int gradientWidth, int shimmerCenter)
     {
-        int phase = frame % 4;
-        return phase switch
+        // The gradient spans to the banner's rightmost GLYPH, not to
+        // the padded field edge: mapping it to fieldWidth meant the
+        // pure #00f5a0 endpoint fell on padding and never landed on
+        // a letter — the right edge stayed blue (the exact defect in
+        // the user's screenshot: blue->cyan, never reaching green).
+        double t = gradientWidth <= 1 ? 0 : Math.Clamp(column / (double)(gradientWidth - 1), 0, 1);
+        var baseColor = BlendOcean(t);
+
+        // Guard the sentinel before subtracting: Math.Abs(int.MinValue)
+        // overflows. shimmerCenter == int.MinValue means "no shimmer"
+        // (the static banner) and must skip the highlight entirely.
+        if (shimmerCenter != int.MinValue)
         {
-            0 => 1,
-            1 => 2,
-            2 => 3,
-            _ => 2,
-        };
+            long delta = (long)column - shimmerCenter;
+            long distance = Math.Abs(delta);
+            if (distance <= 2)
+            {
+                baseColor = Blend(baseColor, (255, 255, 255), 0.85);
+            }
+            else if (distance <= 7)
+            {
+                baseColor = Blend(baseColor, (210, 250, 255), 0.45);
+            }
+        }
+
+        return $"\u001b[38;2;{baseColor.R};{baseColor.G};{baseColor.B}m";
+    }
+
+    private static (int R, int G, int B) BlendOcean(double t)
+    {
+        // ascii-magic Ocean: #00d2ff -> #3a7bd5 -> #00f5a0.
+        if (t <= 0.5)
+        {
+            return Blend((0, 210, 255), (58, 123, 213), t * 2);
+        }
+
+        return Blend((58, 123, 213), (0, 245, 160), (t - 0.5) * 2);
+    }
+
+    private static (int R, int G, int B) Blend(
+        (int R, int G, int B) from,
+        (int R, int G, int B) to,
+        double amount)
+    {
+        double clamped = Math.Clamp(amount, 0, 1);
+        int Channel(int a, int b) => (int)Math.Round(a + ((b - a) * clamped));
+        return (Channel(from.R, to.R), Channel(from.G, to.G), Channel(from.B, to.B));
     }
 
     /// <summary>

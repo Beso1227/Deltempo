@@ -57,10 +57,13 @@ public class CliPresentationTests
         }
 
         string output = writer.ToString();
-        Assert.Contains("██████╗", output);
-        Assert.Contains("╚═════╝", output);
-        Assert.Contains("D E L T E M P O", output);
-        Assert.Contains("v4.1.0", output);
+        string visible = StripAnsi(output);
+        Assert.Contains("____/ /__", visible);
+        Assert.Contains("\\__,_/\\___/", visible);
+        Assert.Contains("Windows Cleaner and Memory Optimizer (v4.1.0)", output);
+        // animate:false is the machine-consumed path: plain text,
+        // zero escape bytes (see the styled-parameter contract).
+        Assert.DoesNotContain("\u001b[", output, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -90,7 +93,7 @@ public class CliPresentationTests
     }
 
     [Fact]
-    public async Task AnimateBannerToAsync_RedrawsFramesAndSettles()
+    public async Task AnimateBannerToAsync_RedrawsContinuousFrames()
     {
         using var writer = new StringWriter();
         var sw = System.Diagnostics.Stopwatch.StartNew();
@@ -99,38 +102,55 @@ public class CliPresentationTests
 
         string output = writer.ToString();
 
-        // Cursor hidden for the ride, restored at the end.
         Assert.StartsWith("\u001b[?25l", output, StringComparison.Ordinal);
         Assert.EndsWith("\u001b[?25h\u001b[0m", output, StringComparison.Ordinal);
 
-        // 16 frames: 15 in-place redraws (cursor up 7 rows + CR:
-        // 6 banner rows + 1 tagline row written per frame).
-        int redraws = output.Split("\u001b[7A\r", StringSplitOptions.None).Length - 1;
-        Assert.Equal(15, redraws);
+        // The bounded test seam renders 40 frames: 39 in-place
+        // redraws (cursor up 8 rows + CR: 6 banner + tagline + prompt).
+        int redraws = output.Split("\u001b[8A\r", StringSplitOptions.None).Length - 1;
+        Assert.Equal(39, redraws);
 
-        // The sweep really travels: bright core style appears, and
-        // the echo shade appears in early frames only — the final
-        // settled frame has no 20;110;120 echo colour after the
-        // last redraw marker.
-        Assert.Contains("\u001b[97m", output, StringComparison.Ordinal);
-        Assert.Contains("38;2;20;110;120", output, StringComparison.Ordinal);
-        int lastRedraw = output.LastIndexOf("\u001b[7A\r", StringComparison.Ordinal);
-        Assert.True(lastRedraw >= 0);
-        string settled = output[lastRedraw..];
-        Assert.DoesNotContain("38;2;20;110;120", settled, StringComparison.Ordinal);
-        Assert.Contains("v4.1.0", settled, StringComparison.Ordinal);
+        // Type-in completes early, then the shimmer keeps moving:
+        // the Ocean gradient and a near-white highlight both appear.
+        Assert.Contains("38;2;0;210;255", output, StringComparison.Ordinal);
+        Assert.Contains("38;2;58;123;213", output, StringComparison.Ordinal);
+        Assert.Contains("38;2;0;245;160", output, StringComparison.Ordinal);
+        // The shimmer core blends 85% toward white, so it lands
+        // near-white (e.g. 38;2;240;250;253) rather than pure
+        // 255,255,255 — assert a bright core exists, not an exact RGB.
+        var bright = Regex.Matches(output, "38;2;(\\d+);(\\d+);(\\d+)")
+            .Select(m => (R: int.Parse(m.Groups[1].Value), G: int.Parse(m.Groups[2].Value), B: int.Parse(m.Groups[3].Value)))
+            .ToList();
+        Assert.Contains(bright, c => c.R >= 220 && c.G >= 240 && c.B >= 240);
+        Assert.Contains("Press Enter to continue", output, StringComparison.Ordinal);
+        Assert.True(sw.ElapsedMilliseconds >= 2500, $"Expected continuous frames, took {sw.ElapsedMilliseconds}ms.");
+    }
 
-        // 15 inter-frame pauses of 75 ms ≈ 1.1 s of visible motion.
-        Assert.True(sw.ElapsedMilliseconds >= 1000, $"Expected ~1.1s of animation, took {sw.ElapsedMilliseconds}ms.");
+    [Theory]
+    [InlineData(0, 3)]
+    [InlineData(14, 45)]
+    [InlineData(15, 46)]
+    [InlineData(100, 46)]
+    public void ContinuousVisibleColumns_TypesInThenStaysComplete(int frame, int expected)
+    {
+        Assert.Equal(expected, CliPresentation.ContinuousVisibleColumns(frame, bannerWidth: 46));
+    }
+
+    [Fact]
+    public void ContinuousSweepCenter_KeepsMovingAfterTypeIn()
+    {
+        int early = CliPresentation.ContinuousSweepCenter(frame: 20, fieldWidth: 48);
+        int later = CliPresentation.ContinuousSweepCenter(frame: 35, fieldWidth: 48);
+
+        Assert.NotEqual(early, later);
     }
 
     private static string StripAnsi(string text) =>
         Regex.Replace(text, "\u001b\\[[0-9;?]*[A-Za-z]", string.Empty);
 
     [Fact]
-    public async Task AnimateBannerToAsync_EveryFrameFitsFieldWidthAndFinalMatchesStatic()
+    public async Task AnimateBannerToAsync_EveryFrameFitsFieldWidth()
     {
-        // Static banner lines (the reference for field width + settled frame).
         var original = Console.Out;
         using var staticWriter = new StringWriter();
         Console.SetOut(staticWriter);
@@ -143,16 +163,16 @@ public class CliPresentationTests
             Console.SetOut(original);
         }
 
-        string[] staticLines = staticWriter.ToString().Split('\n').Select(l => l.TrimEnd('\r')).ToArray();
+        string[] staticLines = staticWriter.ToString().Split('\n').Select(l => StripAnsi(l).TrimEnd('\r')).ToArray();
         string[] bannerLines = staticLines.Take(6).ToArray();
-        int fieldWidth = bannerLines.Max(l => l.Length) + 3;
+        int fieldWidth = bannerLines.Max(l => l.Length) + 2;
 
         using var writer = new StringWriter();
         await CliPresentation.AnimateBannerToAsync(writer, "4.1.0");
         string output = writer.ToString();
 
-        string[] frames = output.Split("\u001b[7A\r", StringSplitOptions.None);
-        Assert.Equal(16, frames.Length);
+        string[] frames = output.Split("\u001b[8A\r", StringSplitOptions.None);
+        Assert.Equal(40, frames.Length);
 
         for (int f = 0; f < frames.Length; f++)
         {
@@ -166,28 +186,24 @@ public class CliPresentationTests
                 visible = visible[..^1];
             }
 
-            Assert.Equal(7, visible.Length);
+            // Frame 0 begins with the hide-cursor escape followed by
+            // a newline the stripper leaves as an empty first line.
+            if (visible.Length == 9 && visible[0].Length == 0)
+            {
+                visible = visible[1..];
+            }
 
-            // Regression test for the screenshot bug: the old renderer
-            // concatenated echo + main (~144 cols) and wrapped. Every
-            // line of every frame must fit the field width.
+            Assert.Equal(8, visible.Length);
             Assert.All(visible, line => Assert.True(
-                line.Length <= fieldWidth && line.Length <= 78,
+                line.Length <= fieldWidth,
                 $"Frame {f} line of {line.Length} cols exceeds field width {fieldWidth}: '{line}'"));
 
-            bool isFinal = f == frames.Length - 1;
-            if (isFinal)
+            if (f == frames.Length - 1)
             {
-                Assert.DoesNotContain("38;2;20;110;120", frames[f], StringComparison.Ordinal);
-                Assert.DoesNotContain("\u001b[97m", frames[f], StringComparison.Ordinal);
                 for (int row = 0; row < bannerLines.Length; row++)
                 {
                     Assert.Equal(bannerLines[row].TrimEnd(), visible[row].TrimEnd());
                 }
-            }
-            else
-            {
-                Assert.Contains("38;2;20;110;120", frames[f], StringComparison.Ordinal);
             }
         }
     }
