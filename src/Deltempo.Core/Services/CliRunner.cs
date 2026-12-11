@@ -159,6 +159,12 @@ public static partial class CliRunner
                 exitCode = await CliRegistrationService.HandleRegisterCommandAsync(args);
                 break;
 
+            case "report":
+            case "health":
+            case "health-report":
+                exitCode = await HandleHealthReportAsync(args);
+                break;
+
             case "help":
             case "h":
             case "?":
@@ -254,6 +260,7 @@ public static partial class CliRunner
         PrintCmdRow("schedule", "Manage automatic weekly background maintenance in Task Scheduler");
         PrintCmdRow("shell", "Manage Windows Explorer right-click context menu integration");
         PrintCmdRow("status", "System telemetry dashboard with visual ASCII meters & admin status");
+        PrintCmdRow("report [--deep]", "One-call PC health dossier for agents/scripts (--json; --deep adds duplicates + Steam)");
         PrintCmdRow("update", "Check for newer releases on GitHub");
         PrintCmdRow("register", "Opt-in shell integration: user PATH, Win+R alias & PowerShell function");
         PrintCmdRow("register --status", "Show current shell-integration registration state");
