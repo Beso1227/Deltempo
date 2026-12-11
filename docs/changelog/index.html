@@ -118,10 +118,10 @@
   }
 </script>
   <!-- Machine-readable context for AI agents -->
-  <link rel="describedby" href="../llms.txt?v=64b41389b190" title="llms.txt - the LLM-readable context for Deltempo">
-  <link rel="alternate" type="text/plain" href="../llms.txt?v=64b41389b190" title="llms.txt - LLM context for Deltempo">
-  <link rel="alternate" type="text/plain" href="../llms-full.txt?v=64b41389b190" title="llms-full.txt - the complete LLM-readable context for Deltempo">
-  <link rel="alternate" type="application/json" href="../ai-catalog.json?v=64b41389b190" title="AI Agent Catalog">
+  <link rel="describedby" href="../llms.txt?v=32f7b749102f" title="llms.txt - the LLM-readable context for Deltempo">
+  <link rel="alternate" type="text/plain" href="../llms.txt?v=32f7b749102f" title="llms.txt - LLM context for Deltempo">
+  <link rel="alternate" type="text/plain" href="../llms-full.txt?v=32f7b749102f" title="llms-full.txt - the complete LLM-readable context for Deltempo">
+  <link rel="alternate" type="application/json" href="../ai-catalog.json?v=32f7b749102f" title="AI Agent Catalog">
 </head>
 <body>
   <svg class="icon-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false" style="position:absolute;width:0;height:0;overflow:hidden">
@@ -196,12 +196,27 @@
       <p class="section-subtitle">Complete version history, feature additions, and security improvements.</p>
     </div>
 
+    <!-- v4.1.0 -->
+    <div class="double-bezel release-card reveal-on-scroll stagger-1">
+      <div class="card-inner">
+        <div class="release-header">
+          <h2 class="release-version">v4.1.0 (Latest Stable)</h2>
+          <span class="release-tag release-tag-stable">CURRENT STABLE</span>
+        </div>
+        <ul class="release-list">
+          <li><strong>Disk Map:</strong> A hierarchical disk visualizer &mdash; pick any folder and see every file sized by its bytes, with drill-down breadcrumbs and four view modes (Treemap, Sunburst, Circles, and an isometric Disk City where height is staleness). Every scan is saved, so the next one reports exactly what grew, shrank, appeared or vanished; folder budgets project breach dates and the volume receipt accounts for every used byte.</li>
+          <li><strong>Verified Moves:</strong> Offload copies a file to another drive, verifies every byte by SHA-256 hash read back from the destination, writes a manifest &mdash; and only then recycles the original. Any failure rolls the whole batch back. The opt-in Undo Vault keeps verified copies before recycling, so a batch can be restored byte for byte even after the Recycle Bin is emptied.</li>
+          <li><strong>Smarter Cleaning:</strong> Near-duplicate images are found perceptually (resized or re-encoded copies), Steam libraries report shader caches separately from installs, misplaced credentials are flagged by name and location (contents never read), and unattended auto-clean gains rails: a preview-only first run, weekly and per-run byte caps, an ask-first threshold, and a recorded run history.</li>
+        </ul>
+      </div>
+    </div>
+
     <!-- v4.0.4 -->
     <div class="double-bezel release-card reveal-on-scroll stagger-1">
       <div class="card-inner">
         <div class="release-header">
-          <h2 class="release-version">v4.0.4 (Latest Stable)</h2>
-          <span class="release-tag release-tag-stable">CURRENT STABLE</span>
+          <h2 class="release-version">v4.0.4</h2>
+          <span class="release-tag">PREVIOUS</span>
         </div>
         <ul class="release-list">
           <li><strong>Trim Exclusion List:</strong> Settings &rarr; Memory gains a working-set trim exclusion list &mdash; processes you pin there are never trimmed by the RAM engine, Smart Clean or the CLI, on top of the built-in protected list. Enforced centrally in the trim engine.</li>

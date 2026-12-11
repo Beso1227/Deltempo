@@ -3204,7 +3204,7 @@
                                                            FontSize="10.5"
                                                            Foreground="{DynamicResource TextMutedBrush}"/>
                                                 <TextBlock x:Name="SettingsAboutVersion"
-                                                           Text="v4.0.4"
+                                                           Text="v4.1.0"
                                                            FontSize="10"
                                                            Foreground="{DynamicResource ElectricCyanBrush}"
                                                            Margin="0,3,0,0"/>

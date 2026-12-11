@@ -19,7 +19,7 @@
 | Install required | No — portable, runs in place |
 | Architectures | x64, ARM64 |
 | Language | C# / .NET 10, WPF desktop UI |
-| Version | 4.0.4 |
+| Version | 4.1.0 |
 | Tests | 1810 automated tests, 0 failed |
 | UI languages | English, Arabic (RTL), Spanish, French, German |
 | Author | Beso1227 (Basem Hany) |
@@ -281,4 +281,4 @@ Yes. An optional safety shield exempts any file created or modified within the l
 - Changelog: https://beso1227.github.io/Deltempo/changelog/
 - Live download statistics (GitHub Releases API, no visitor tracking): https://beso1227.github.io/Deltempo/downloads/
 - Issues: https://github.com/Beso1227/Deltempo/issues
-- Machine-readable catalog: https://beso1227.github.io/Deltempo/ai-catalog.json?v=64b41389b190
+- Machine-readable catalog: https://beso1227.github.io/Deltempo/ai-catalog.json?v=32f7b749102f
