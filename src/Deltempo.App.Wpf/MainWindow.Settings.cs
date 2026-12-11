@@ -108,6 +108,60 @@ public partial class MainWindow
             : "Local diagnostic logging disabled.", LogLevel.Info);
     }
 
+    /// <summary>
+    /// One-click MCP connection prompt: copies the shared prompt
+    /// (with this machine's real CLI path when provisioned) so the
+    /// user only pastes it into their coding agent, which then
+    /// finds the path, writes its own config, and connects.
+    /// </summary>
+    private void SettingsMcpCopyPrompt_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            string cliPath = CliProvisioningService.StagedCliPath;
+            if (!CliProvisioningService.IsUsableCliBinary(cliPath))
+            {
+                cliPath = CliProvisioningService.FindLocalCliBinary() ?? cliPath;
+            }
+
+            Clipboard.SetText(McpServerService.BuildConnectionPrompt(cliPath));
+
+            if (SettingsMcpStatusText != null)
+            {
+                SettingsMcpStatusText.Text = CliProvisioningService.IsUsableCliBinary(cliPath)
+                    ? "Prompt copied — paste it into your agent."
+                    : "Prompt copied. Note: the CLI binary is not provisioned yet; your agent will download/provision it on first GUI launch or via `deltempo register`.";
+            }
+
+            AddLog("MCP connection prompt copied to clipboard.", LogLevel.Info);
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Trace.WriteLine($"[Deltempo] MCP prompt copy suppressed: {ex.Message}");
+            if (SettingsMcpStatusText != null)
+            {
+                SettingsMcpStatusText.Text = $"Copy failed: {ex.Message}";
+            }
+        }
+    }
+
+    /// <summary>Reflects provisioning state next to the copy button.</summary>
+    private void RefreshMcpSettingsStatus()
+    {
+        if (SettingsMcpStatusText == null) return;
+        try
+        {
+            string cliPath = CliProvisioningService.StagedCliPath;
+            SettingsMcpStatusText.Text = CliProvisioningService.IsUsableCliBinary(cliPath)
+                ? $"Ready — {cliPath}"
+                : "CLI not provisioned yet (first GUI launch provisions it automatically).";
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Trace.WriteLine($"[Deltempo] MCP status refresh suppressed: {ex.Message}");
+        }
+    }
+
     private void SettingsThemeModeComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (SettingsThemeModeComboBox?.SelectedItem is not ComboBoxItem item) return;

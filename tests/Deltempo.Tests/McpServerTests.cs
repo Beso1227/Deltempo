@@ -76,6 +76,39 @@ public class McpServerTests : IDisposable
     }
 
     [Fact]
+    public async Task ToolsList_ContainsAllAgentTools()
+    {
+        var response = await CallAsync("""{"jsonrpc":"2.0","id":2,"method":"tools/list"}""");
+        var names = response.GetProperty("result").GetProperty("tools").EnumerateArray()
+            .Select(t => t.GetProperty("name").GetString())
+            .ToHashSet(StringComparer.Ordinal);
+
+        foreach (string expected in new[]
+                 {
+                     "get_health_report", "get_drive_status", "get_volume_accounting",
+                     "list_scan_history", "diff_scan_history", "find_duplicates",
+                     "find_near_duplicate_images", "list_steam_libraries",
+                     "get_reclaim_opportunities", "get_recent_errors",
+                     "plan_cleanup", "execute_plan",
+                 })
+        {
+            Assert.Contains(expected, names);
+        }
+    }
+
+    [Fact]
+    public void BuildConnectionPrompt_ContainsCopyPasteInstructions()
+    {
+        string prompt = McpServerService.BuildConnectionPrompt(@"C:\Users\test\AppData\Local\Deltempo\bin\deltempo_cli.exe");
+
+        Assert.Contains("Connect Deltempo to yourself via MCP", prompt, StringComparison.Ordinal);
+        Assert.Contains("deltempo_cli.exe", prompt, StringComparison.Ordinal);
+        Assert.Contains("[\"mcp\"]", prompt, StringComparison.Ordinal);
+        Assert.Contains("get_health_report", prompt, StringComparison.Ordinal);
+        Assert.Contains("deltempo register --status", prompt, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task ToolsCall_HealthReportReturnsStructuredContent()
     {
         string escapedRoot = _sandboxDir.Replace("\\", "\\\\");
