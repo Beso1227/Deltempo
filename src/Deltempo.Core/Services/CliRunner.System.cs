@@ -261,9 +261,17 @@ public static partial class CliRunner
             Console.WriteLine("\n  ⬇️ Downloading verified release binary...");
             Console.ResetColor();
 
+            bool animateUpdate = CliPresentation.ShouldAnimate(args);
+            int updateFrame = 0;
             var progress = new Progress<double>(pct =>
             {
-                Console.Write($"\r  Progress: [{pct,5:F1}%]");
+                CliPresentation.RenderProgress(
+                    pct,
+                    "Downloading verified release",
+                    animateUpdate,
+                    updateFrame++,
+                    barWidth: 24,
+                    detailWidth: 40);
             });
 
             try

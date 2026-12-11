@@ -163,7 +163,7 @@ public static partial class CliRunner
             case "h":
             case "?":
             default:
-                PrintHelp();
+                await PrintHelpAsync(args);
                 exitCode = 0;
                 break;
         }
@@ -173,19 +173,11 @@ public static partial class CliRunner
         return exitCode;
     }
 
-    private static void PrintHelp()
+    private static async Task PrintHelpAsync(string[] args)
     {
-        Console.ForegroundColor = ConsoleColor.Cyan;
-        Console.WriteLine(@"  ██████╗ ███████╗██╗  ████████╗███████╗███╗   ███╗██████╗  ██████╗ 
-  ██╔══██╗██╔════╝██║  ╚══██╔══╝██╔════╝████╗ ████║██╔══██╗██╔═══██╗
-  ██║  ██║█████╗  ██║     ██║   █████╗  ██╔████╔██║██████╔╝██║   ██║
-  ██║  ██║██╔══╝  ██║     ██║   ██╔══╝  ██║╚██╔╝██║██╔═══╝ ██║   ██║
-  ██████╔╝███████╗███████╗██║   ███████╗██║ ╚═╝ ██║██║     ╚██████╔╝
-  ╚═════╝ ╚══════╝╚══════╝╚═╝   ╚══════╝╚═╝     ╚═╝╚═╝      ╚═════╝ ");
-
-        Console.ForegroundColor = ConsoleColor.DarkCyan;
-        Console.WriteLine($"       D E L T E M P O - Windows Cleaner and Memory Optimizer (v{UpdateService.CurrentVersion.ToString(3)})\n");
-        Console.ResetColor();
+        await CliPresentation.PrintBannerAsync(
+            UpdateService.CurrentVersion.ToString(3),
+            CliPresentation.ShouldAnimate(args)).ConfigureAwait(false);
 
         Console.ForegroundColor = ConsoleColor.White;
         Console.WriteLine("  Usage: deltempo <command> [subcommand|target] [options]\n");
@@ -275,6 +267,7 @@ public static partial class CliRunner
         PrintOptRow("--yes, -y", "Bypass interactive confirmation prompts (for scripts/CI)");
         PrintOptRow("--json, -j", "Output results in structured machine-readable JSON");
         PrintOptRow("--silent, -s", "Run silently without console output (exit code only)");
+        PrintOptRow("--no-anim", "Disable banner/spinner animation (auto-off for --json, pipes, NO_COLOR)");
         PrintOptRow("--export <file>", "Export a timestamped audit log to the given path");
 
         Console.ForegroundColor = ConsoleColor.Green;

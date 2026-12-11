@@ -57,15 +57,17 @@ public static partial class CliRunner
         }
 
         using var cts = new CancellationTokenSource();
+        bool animate = CliPresentation.ShouldAnimate(args);
+        int progressFrame = 0;
         var progress = new Progress<DeepCleanProgress>(p =>
         {
             if (!silent && !isJson)
             {
-                int barWidth = 24;
-                int filled = (int)(p.OverallPercent * barWidth);
-                string bar = new string('█', filled) + new string('░', Math.Max(0, barWidth - filled));
-                string detail = p.DetailMessage.Length > 48 ? p.DetailMessage.Substring(0, 45) + "..." : p.DetailMessage;
-                Console.Write($"\r  [{bar}] {p.OverallPercent * 100,3:0}% | {detail.PadRight(48)}");
+                CliPresentation.RenderProgress(
+                    p.OverallPercent * 100.0,
+                    p.DetailMessage,
+                    animate,
+                    progressFrame++);
             }
         });
 
@@ -643,13 +645,20 @@ public static partial class CliRunner
         int failedCategories = 0;
 
         int currentIdx = 0;
+        bool animateClean = CliPresentation.ShouldAnimate(args);
         foreach (var target in selectedTargets)
         {
             currentIdx++;
             if (!silent && !isJson)
             {
                 double pct = (double)currentIdx / selectedTargets.Count * 100.0;
-                Console.Write($"\r  [{GetProgressBar(pct, 18)}] {pct,5:F0}% Cleaning {target.Name,-30}");
+                CliPresentation.RenderProgress(
+                    pct,
+                    $"Cleaning {target.Name}",
+                    animateClean,
+                    currentIdx,
+                    barWidth: 18,
+                    detailWidth: 40);
             }
 
             var (freed, filesDel, foldersDel, filesSkip, filesFailed) = await cleanerService.CleanFolderAsync(
@@ -672,7 +681,14 @@ public static partial class CliRunner
 
         if (!silent && !isJson)
         {
-            Console.Write($"\r  [{GetProgressBar(100, 18)}]  100% Completed precision clean                      \n\n");
+            CliPresentation.RenderProgress(
+                100,
+                "Completed precision clean",
+                animateClean,
+                0,
+                barWidth: 18,
+                detailWidth: 40);
+            Console.WriteLine("\n");
         }
 
         var summary = new CleanSummary
