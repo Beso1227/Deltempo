@@ -182,6 +182,10 @@ public static partial class CliRunner
                 exitCode = await HandleMcpAsync(args);
                 break;
 
+            case "ask":
+                exitCode = await HandleAskAsync(args);
+                break;
+
             case "help":
             case "h":
             case "?":
@@ -283,6 +287,7 @@ public static partial class CliRunner
         PrintCmdRow("report [--deep]", "One-call PC health dossier for agents/scripts (--json; --deep adds duplicates + Steam)");
         PrintCmdRow("diagnostics [list|show <id>|open]", "List/read local crash incidents and diagnostics bundles (--json)");
         PrintCmdRow("mcp", "Run the local MCP server for AI agents (stdio; plan/confirm safety)");
+        PrintCmdRow("ask \"...\"", "Plain-words query (translates locally, shows the query, cleanup intent becomes a plan)");
         PrintCmdRow("update", "Check for newer releases on GitHub");
         PrintCmdRow("register", "Opt-in shell integration: user PATH, Win+R alias & PowerShell function");
         PrintCmdRow("register --status", "Show current shell-integration registration state");

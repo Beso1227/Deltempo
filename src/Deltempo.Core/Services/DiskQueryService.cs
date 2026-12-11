@@ -117,6 +117,41 @@ public static class DiskQueryService
             remaining = remaining.Remove(unusedMatch.Index, unusedMatch.Length).Insert(unusedMatch.Index, " ");
         }
 
+        // "not touched for 6 months" / "unused for 90 days" -> used>6mo / used>90d
+        var unusedDuration = Regex.Match(
+            remaining,
+            @"(not|never|haven'?t|hasn'?t|unused)\s+(opened|used|touched|accessed)(\s+(in|for))?\s+(\d+)\s+(months?|weeks?|days?)");
+        if (unusedDuration.Success)
+        {
+            string amount = unusedDuration.Groups[5].Value;
+            string unitWord = unusedDuration.Groups[6].Value;
+            string suffix = unitWord.StartsWith("month", StringComparison.Ordinal) ? "mo"
+                : unitWord.StartsWith("week", StringComparison.Ordinal) ? "w"
+                : "d";
+            conditions.Add($"used>{amount}{suffix}");
+            remaining = remaining.Remove(unusedDuration.Index, unusedDuration.Length).Insert(unusedDuration.Index, " ");
+        }
+
+        // Explicit sizes: "larger than 500 MB", "over 2 GB", "bigger than 100mb"
+        var explicitSize = Regex.Match(
+            remaining,
+            @"(larger|bigger|greater|more)\s+than\s+(\d+(?:[.,]\d+)?)\s*(tb|gb|mb|kb|tib|gib|mib|kib)?\b" +
+            @"|(over|above|at least)\s+(\d+(?:[.,]\d+)?)\s*(tb|gb|mb|kb|tib|gib|mib|kib)?\b");
+        if (explicitSize.Success)
+        {
+            string amount = explicitSize.Groups[2].Success ? explicitSize.Groups[2].Value : explicitSize.Groups[5].Value;
+            string? unit = explicitSize.Groups[3].Success && explicitSize.Groups[3].Value.Length > 0
+                ? explicitSize.Groups[3].Value
+                : explicitSize.Groups[6].Success ? explicitSize.Groups[6].Value : null;
+            string condition = unit == null ? $"size>{amount}mb" : $"size>{amount}{unit.ToLowerInvariant()}";
+            if (!conditions.Contains(condition))
+            {
+                conditions.Add(condition);
+            }
+
+            remaining = remaining.Remove(explicitSize.Index, explicitSize.Length).Insert(explicitSize.Index, " ");
+        }
+
         Consume("videos", "ext:mp4,mkv,avi,mov,wmv,webm");
         Consume("movies", "ext:mp4,mkv,avi,mov,wmv,webm");
         Consume("photos", "ext:jpg,jpeg,png,heic,webp,gif,bmp");
