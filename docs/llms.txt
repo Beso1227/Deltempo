@@ -47,7 +47,7 @@ Package managers: winget — `winget install --id Beso1227.Deltempo --exact`; Sc
 - **Pro Eye-Comfort Themes**: Obsidian Titanium (Dark) and Porcelain Slate (Light) engineered for reduced eye strain and zero glare.
 - **AppData Footprint Report (read-only)**: Largest-first breakdown of what occupies `%LOCALAPPDATA%` and `%APPDATA%`, in the app and via `deltempo appdata-report`. There is no delete code path on either surface. Orphaned Microsoft Store apps are identified from binary AppModel repository evidence, matched on publisher ID, and reported as `LowRisk` and unselected.
 - **Deliberate Refusals**: Deltempo never offers load-bearing paths as cleanup targets, even when they look exactly like scratch: MSI source caches (`%ProgramData%\Package Cache`, `%WinDir%\Installer\$PatchCache$`), the per-user .NET SDK install root, bare driver vendor roots (`C:\NVIDIA`, `C:\AMD`, `C:\Intel`, `C:\Realtek`), `~\.cargo\registry\src`, and Audacity unsaved-session recovery. AppData *durable state* (OneDrive sync databases, Office/Outlook credentials, Credential Manager vaults, recent-file jump lists, SSH and GnuPG keys, the `NTUSER.DAT`/`UsrClass.dat` shell hives) is refused per-directory, so a recursive purge cannot remove it as collateral.
-- **Zero Telemetry & 1834 Automated Tests**: All operations run 100% locally; completely free and open-source under the MIT license with 1834 automated tests enforcing 0 regressions.
+- **Zero Telemetry & 1836 Automated Tests**: All operations run 100% locally; completely free and open-source under the MIT license with 1836 automated tests enforcing 0 regressions.
 
 ## Pages
 
@@ -67,5 +67,5 @@ Package managers: winget — `winget install --id Beso1227.Deltempo --exact`; Sc
 
 ## Machine-readable context
 
-- [Full AI Context](https://beso1227.github.io/Deltempo/llms-full.txt?v=92e094f9d92a): Complete machine-readable capabilities, CLI reference, comparisons, and FAQs
-- [Machine Catalog](https://beso1227.github.io/Deltempo/ai-catalog.json?v=92e094f9d92a): Structured product metadata, also served at the discovery path /.well-known/ai-catalog.json
+- [Full AI Context](https://beso1227.github.io/Deltempo/llms-full.txt?v=7531d5c307d5): Complete machine-readable capabilities, CLI reference, comparisons, and FAQs
+- [Machine Catalog](https://beso1227.github.io/Deltempo/ai-catalog.json?v=7531d5c307d5): Structured product metadata, also served at the discovery path /.well-known/ai-catalog.json

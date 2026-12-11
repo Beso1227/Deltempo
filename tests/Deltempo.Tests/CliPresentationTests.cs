@@ -103,15 +103,16 @@ public class CliPresentationTests
         string output = writer.ToString();
 
         Assert.StartsWith("\u001b[?25l", output, StringComparison.Ordinal);
-        Assert.EndsWith("\u001b[?25h\u001b[0m", output, StringComparison.Ordinal);
-
-        // The bounded test seam renders 40 frames: 39 in-place
-        // redraws (cursor up 7 rows + CR: 6 banner + tagline).
-        // No "Press Enter" prompt row anymore — the shimmer is
-        // ambient and needs no keypress to release the user.
-        int redraws = output.Split("\u001b[7A\r", StringSplitOptions.None).Length - 1;
-        Assert.Equal(39, redraws);
+        // Finite intro: cursor restored, colour reset, blank line
+        // before help text. No Enter prompt anywhere.
+        Assert.Contains("\r\u001b[?25h\u001b[0m", output, StringComparison.Ordinal);
         Assert.DoesNotContain("Press Enter to continue", output, StringComparison.Ordinal);
+
+        // Finite intro frames: type-in (8) + two sweeps. Redraws
+        // climb 7 rows (6 banner + tagline) between frames.
+        int expectedFrames = CliPresentation.IntroFrameCount(bannerWidth: 46, fieldWidth: 48);
+        int redraws = output.Split("\u001b[7A\r", StringSplitOptions.None).Length - 1;
+        Assert.Equal(expectedFrames - 1, redraws);
 
         // Type-in completes early, then the shimmer keeps moving:
         // the flowing Ocean gradient (cyan start, blue middle,
@@ -131,7 +132,46 @@ public class CliPresentationTests
             .Select(m => (R: int.Parse(m.Groups[1].Value), G: int.Parse(m.Groups[2].Value), B: int.Parse(m.Groups[3].Value)))
             .ToList();
         Assert.Contains(bright, c => c.R >= 220 && c.G >= 240 && c.B >= 240);
-        Assert.True(sw.ElapsedMilliseconds >= 2500, $"Expected continuous frames, took {sw.ElapsedMilliseconds}ms.");
+        // Finite intro: ~0.24s type-in + two ~0.5s sweeps ≈ 1.3s.
+        Assert.True(sw.ElapsedMilliseconds >= 1000, $"Expected finite intro motion, took {sw.ElapsedMilliseconds}ms.");
+        Assert.True(sw.ElapsedMilliseconds < 3000, $"Intro must stay snappy, took {sw.ElapsedMilliseconds}ms.");
+    }
+
+    [Fact]
+    public void IntroVisibleColumns_EasesAndCompletesWithinLaunchBudget()
+    {
+        int frames = CliPresentation.LaunchTypeInFrames(bannerWidth: 46);
+        Assert.Equal(46, CliPresentation.IntroVisibleColumns(frames - 1, bannerWidth: 46));
+        Assert.Equal(46, CliPresentation.IntroVisibleColumns(frames + 10, bannerWidth: 46));
+
+        int early = CliPresentation.IntroVisibleColumns(0, bannerWidth: 46);
+        Assert.InRange(early, 10, 30);
+    }
+
+    [Fact]
+    public void IntroNeverConsumesInput()
+    {
+        // Structural guard for the screenshot bug: the intro path must
+        // never poll or read console input. This test reads the
+        // production source directly so regressions fail loudly.
+        string root = Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..");
+        string sourcePath = Path.GetFullPath(Path.Combine(root, "src", "Deltempo.Core", "Services", "CliPresentation.cs"));
+        if (!File.Exists(sourcePath))
+        {
+            // Running from a published test layout; fall back to a
+            // repo-relative search from the current directory.
+            sourcePath = Path.GetFullPath(Path.Combine(Directory.GetCurrentDirectory(), "src", "Deltempo.Core", "Services", "CliPresentation.cs"));
+        }
+
+        if (File.Exists(sourcePath))
+        {
+            string source = File.ReadAllText(sourcePath);
+            Assert.DoesNotContain("Console.KeyAvailable", source, StringComparison.Ordinal);
+            Assert.DoesNotContain("Console.ReadKey", source, StringComparison.Ordinal);
+            Assert.DoesNotContain("StartBanner", source, StringComparison.Ordinal);
+            Assert.DoesNotContain("Console.SetOut", source, StringComparison.Ordinal);
+            Assert.DoesNotContain("Console.SetError", source, StringComparison.Ordinal);
+        }
     }
 
     [Fact]
@@ -224,7 +264,7 @@ public class CliPresentationTests
         string output = writer.ToString();
 
         string[] frames = output.Split("\u001b[7A\r", StringSplitOptions.None);
-        Assert.Equal(40, frames.Length);
+        Assert.Equal(CliPresentation.IntroFrameCount(bannerWidth: 46, fieldWidth: 48), frames.Length);
 
         for (int f = 0; f < frames.Length; f++)
         {

@@ -13,186 +13,6 @@ namespace WinTempCleaner.Services;
 /// piped output, NO_COLOR, --no-anim) turns it off completely, so
 /// scripted and assistive use sees exactly the plain output.
 /// </summary>
-/// <summary>
-/// Handle for the continuously shimmering banner. Dispose (or
-/// <see cref="StopAsync"/>) stops the background redraw loop and
-/// restores the cursor; the last drawn frame remains on screen.
-/// </summary>
-public sealed class BannerAnimationHandle : IDisposable
-{
-    internal static readonly BannerAnimationHandle Completed = new(Task.CompletedTask, null, null, Task.CompletedTask);
-
-    private readonly CancellationTokenSource? _stop;
-    private readonly CancellationTokenSource? _linked;
-    private int _disposed;
-
-    internal BannerAnimationHandle(
-        Task animationTask,
-        CancellationTokenSource? stop,
-        CancellationTokenSource? linked,
-        Task? typeInCompleted = null)
-    {
-        AnimationTask = animationTask;
-        TypeInCompleted = typeInCompleted ?? animationTask;
-        _stop = stop;
-        _linked = linked;
-    }
-
-    public Task AnimationTask { get; }
-    public Task TypeInCompleted { get; }
-    public bool IsCompleted => AnimationTask.IsCompleted;
-
-    public async Task StopAsync()
-    {
-        if (Interlocked.Exchange(ref _disposed, 1) == 0)
-        {
-            try { _stop?.Cancel(); } catch { }
-        }
-
-        try { await AnimationTask.ConfigureAwait(false); }
-        catch (OperationCanceledException) { }
-        finally
-        {
-            _stop?.Dispose();
-            _linked?.Dispose();
-        }
-    }
-
-    public void Dispose()
-    {
-        if (Interlocked.Exchange(ref _disposed, 1) == 0)
-        {
-            try { _stop?.Cancel(); } catch { }
-            // Fire-and-forget cleanup; the animation task performs
-            // its own restore in a finally block.
-            _ = StopAsync();
-        }
-    }
-}
-
-/// <summary>
-/// Banner-side writer: writes only while holding the shared gate,
-/// and exposes the lock-free helpers the pinned loop needs (the
-/// loop itself already holds the gate when calling them).
-/// </summary>
-internal sealed class SynchronouslyGatedWriter : TextWriter
-{
-    private readonly TextWriter _inner;
-    private readonly object _gate;
-
-    public SynchronouslyGatedWriter(TextWriter inner, object gate)
-    {
-        _inner = inner;
-        _gate = gate;
-    }
-
-    public object Gate => _gate;
-
-    public override System.Text.Encoding Encoding => _inner.Encoding;
-
-    public void WriteLocked(string value)
-    {
-        _inner.Write(value);
-    }
-
-    public void WriteLineLocked(string value)
-    {
-        _inner.WriteLine(value);
-    }
-
-    public void FlushLocked()
-    {
-        _inner.Flush();
-    }
-
-    public override void Write(string? value)
-    {
-        lock (_gate)
-        {
-            if (!string.IsNullOrEmpty(value))
-            {
-                _inner.Write(value);
-            }
-        }
-    }
-
-    public override void WriteLine(string? value)
-    {
-        lock (_gate)
-        {
-            _inner.WriteLine(value);
-        }
-    }
-
-    public override void Flush()
-    {
-        lock (_gate)
-        {
-            _inner.Flush();
-        }
-    }
-}
-
-internal sealed class PinnedForegroundWriter : TextWriter
-{
-    private readonly TextWriter _inner;
-    private readonly object _gate;
-    private readonly int _bannerRows;
-
-    public PinnedForegroundWriter(TextWriter inner, object gate, int bannerRows)
-    {
-        _inner = inner;
-        _gate = gate;
-        _bannerRows = bannerRows;
-    }
-
-    public override System.Text.Encoding Encoding => _inner.Encoding;
-
-    public override void Write(string? value)
-    {
-        if (string.IsNullOrEmpty(value))
-        {
-            return;
-        }
-
-        lock (_gate)
-        {
-            ParkCursorBelowBannerLocked();
-            _inner.Write(value);
-            _inner.Flush();
-        }
-    }
-
-    public override void WriteLine(string? value)
-    {
-        lock (_gate)
-        {
-            ParkCursorBelowBannerLocked();
-            _inner.WriteLine(value);
-            _inner.Flush();
-        }
-    }
-
-    public override void Flush()
-    {
-        lock (_gate)
-        {
-            _inner.Flush();
-        }
-    }
-
-    private void ParkCursorBelowBannerLocked()
-    {
-        try
-        {
-            if (Console.CursorTop < _bannerRows)
-            {
-                Console.SetCursorPosition(0, _bannerRows);
-            }
-        }
-        catch { }
-    }
-}
 
 public static class CliPresentation
 {
@@ -223,182 +43,43 @@ public static class CliPresentation
     private static readonly char[] SpinnerFrames = { '⠋', '⠙', '⠹', '⠸' };
 
     /// <summary>
-    /// Starts the continuously animated Slant banner as a background
-    /// task and returns its handle without waiting for a keypress.
-    /// The caller owns the handle: cancel and await it when the
-    /// surrounding command finishes. Disposing the returned object
-    /// also stops the animation. When animation is unavailable,
-    /// prints the completed static banner immediately and returns
-    /// an already-completed/no-op handle.
+    /// Plays the finite Slant banner intro on the calling thread:
+    /// a fast eased type-in, two Ocean shimmer sweeps, and a calm
+    /// settle — then returns. Nothing runs in the background, no
+    /// input is ever polled or consumed, and no console writer is
+    /// swapped, so user keystrokes can never be stolen or
+    /// interleaved with output. When animation is unavailable,
+    /// prints the completed plain banner once, with zero escapes.
     /// </summary>
-    public static BannerAnimationHandle StartBanner(string version, bool animate, CancellationToken cancellationToken = default)
-    {
-        return StartBannerPinned(version, animate, cancellationToken);
-    }
-
-    private static BannerAnimationHandle StartBannerPinned(string version, bool animate, CancellationToken cancellationToken = default)
+    public static async Task PlayBannerIntroAsync(string version, bool animate, CancellationToken cancellationToken = default)
     {
         string[] lines = SlantBannerLines;
         string tagline = $"Windows Cleaner and Memory Optimizer (v{version})";
 
         int requiredWidth = Math.Max(lines.Max(static l => l.Length), tagline.Length) + 4;
         bool canAnimate;
-        int windowHeight;
         try
         {
-            windowHeight = Console.WindowHeight;
-            canAnimate = animate && !Console.IsInputRedirected && !Console.IsErrorRedirected && Console.WindowWidth >= requiredWidth && windowHeight >= 18;
+            canAnimate = animate
+                && !Console.IsInputRedirected
+                && !Console.IsOutputRedirected
+                && !Console.IsErrorRedirected
+                && Console.WindowWidth >= requiredWidth;
         }
         catch (Exception)
         {
-            windowHeight = 0;
             canAnimate = false;
         }
 
         if (!canAnimate)
         {
             PrintStaticBanner(lines, version, styled: false);
-            return BannerAnimationHandle.Completed;
+            return;
         }
 
-        int bannerRows = lines.Length + 1;
-        var gate = new object();
-        TextWriter originalOut = Console.Out;
-        TextWriter originalError = Console.Error;
-        var bannerWriter = new SynchronouslyGatedWriter(originalOut, gate);
-        var foregroundWriter = new PinnedForegroundWriter(originalOut, gate, bannerRows);
-        var foregroundError = new PinnedForegroundWriter(originalError, gate, bannerRows);
-
-        var stop = new CancellationTokenSource();
-        var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, stop.Token);
-        var typeIn = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        Console.SetOut(foregroundWriter);
-        Console.SetError(foregroundError);
-
-        var task = Task.Run(async () =>
-        {
-            try
-            {
-                await RunPinnedBannerAsync(
-                    bannerWriter,
-                    tagline,
-                    linked.Token,
-                    lines,
-                    bannerRows,
-                    typeIn).ConfigureAwait(false);
-            }
-            catch (OperationCanceledException)
-            {
-                typeIn.TrySetResult();
-            }
-            finally
-            {
-                lock (gate)
-                {
-                    try
-                    {
-                        // Leave the settled banner pinned, show the
-                        // cursor, and park it just below the reserved
-                        // block before handing the writers back.
-                        Console.SetCursorPosition(0, bannerRows);
-                        Console.Write(AnsiShowCursor);
-                        Console.ResetColor();
-                        originalOut.Flush();
-                    }
-                    catch { }
-                }
-
-                Console.SetOut(originalOut);
-                Console.SetError(originalError);
-            }
-        }, CancellationToken.None);
-        return new BannerAnimationHandle(task, stop, linked, typeIn.Task);
-    }
-
-    private static async Task RunPinnedBannerAsync(
-        SynchronouslyGatedWriter bannerWriter,
-        string tagline,
-        CancellationToken cancellationToken,
-        string[] lines,
-        int bannerRows,
-        TaskCompletionSource typeIn)
-    {
-        int bannerWidth = lines.Max(static l => l.Length);
-        int fieldWidth = Math.Max(bannerWidth, tagline.Length) + 2;
-        int gradientWidth = lines.Max(static l => LastNonSpaceIndex(l.TrimEnd()) + 1);
-        int typeInFrames = LaunchTypeInFrames(bannerWidth);
-        bool signalled = false;
-
-        for (int frame = 0; ; frame++)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-
-            lock (bannerWriter.Gate)
-            {
-                try
-                {
-                    Console.SetCursorPosition(0, 0);
-                }
-                catch { }
-
-                for (int row = 0; row < lines.Length; row++)
-                {
-                    int visible = ContinuousVisibleColumns(frame, bannerWidth);
-                    int sweep = ContinuousSweepCenter(frame, fieldWidth);
-                    string composed = StyleOceanLine(
-                        lines[row].TrimEnd(),
-                        visible,
-                        row,
-                        fieldWidth,
-                        sweep,
-                        gradientWidth,
-                        frame);
-                    bannerWriter.WriteLineLocked(composed);
-                }
-
-                string fittedTagline = "       " + tagline;
-                fittedTagline = fittedTagline.Length > fieldWidth
-                    ? fittedTagline[..fieldWidth]
-                    : fittedTagline.PadRight(fieldWidth);
-                bannerWriter.WriteLineLocked("\u001b[38;2;58;123;213m" + fittedTagline + AnsiReset);
-
-                // Park directly below the pinned block so foreground
-                // writes resume underneath the logo, never inside it.
-                try
-                {
-                    Console.SetCursorPosition(0, bannerRows);
-                }
-                catch { }
-
-                bannerWriter.FlushLocked();
-            }
-
-            if (!signalled && frame + 1 >= typeInFrames)
-            {
-                signalled = true;
-                typeIn.TrySetResult();
-            }
-
-            int delayMs = frame + 1 < typeInFrames ? LaunchFrameDelayMs : ShimmerFrameDelayMs;
-            await Task.Delay(delayMs, cancellationToken).ConfigureAwait(false);
-        }
-    }
-
-    /// <summary>
-    /// Compatibility wrapper: starts the background banner and waits
-    /// briefly for its type-in phase to complete, but never waits
-    /// for Enter and never blocks the caller indefinitely. Existing
-    /// callers that await this method continue into help text while
-    /// the shimmer keeps running through the returned handle's task.
-    /// Prefer <see cref="StartBanner"/> for new code.
-    /// </summary>
-    public static async Task PrintBannerAsync(string version, bool animate, CancellationToken cancellationToken = default)
-    {
-        BannerAnimationHandle? handle = null;
         try
         {
-            handle = StartBanner(version, animate, cancellationToken);
-            await handle.TypeInCompleted.ConfigureAwait(false);
+            await RenderIntroFramesAsync(Console.Out, tagline, cancellationToken, lines).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {
@@ -410,10 +91,16 @@ public static class CliPresentation
             try { Console.ResetColor(); }
             catch { }
         }
-        finally
-        {
-            handle?.Dispose();
-        }
+    }
+
+    /// <summary>
+    /// Compatibility wrapper kept for existing callers/tests. It now
+    /// awaits the complete finite intro instead of leaving a
+    /// background shimmer running concurrently with foreground text.
+    /// </summary>
+    public static Task PrintBannerAsync(string version, bool animate, CancellationToken cancellationToken = default)
+    {
+        return PlayBannerIntroAsync(version, animate, cancellationToken);
     }
 
     private static void PrintStaticBanner(string[] lines, string version, bool styled)
@@ -462,11 +149,11 @@ public static class CliPresentation
     private const string AnsiShowCursor = "\u001b[?25h";
 
     /// <summary>
-    /// Test seam: renders bounded continuous frames to an explicit
+    /// Test seam: renders the finite intro frames to an explicit
     /// writer instead of the console, so the redraw contract can be
     /// asserted on a headless host. Production code uses
-    /// <see cref="StartBanner"/>, which gates on terminal width and
-    /// runs the shimmer in the background until stopped.
+    /// <see cref="PlayBannerIntroAsync"/>, which gates on terminal
+    /// width and plays synchronously before any other output.
     /// </summary>
     internal static async Task AnimateBannerToAsync(
         TextWriter output,
@@ -482,13 +169,13 @@ public static class CliPresentation
             await RenderBannerFramesAsync(
                 output,
                 tagline,
-                cancellationToken,
-                maxFrames: 40).ConfigureAwait(false);
+                cancellationToken).ConfigureAwait(false);
         }
         finally
         {
-            await output.WriteAsync(AnsiShowCursor).ConfigureAwait(false);
+            await output.WriteAsync($"\r{AnsiShowCursor}").ConfigureAwait(false);
             await output.WriteAsync(AnsiReset).ConfigureAwait(false);
+            await output.WriteLineAsync().ConfigureAwait(false);
         }
     }
 
@@ -497,29 +184,28 @@ public static class CliPresentation
         string tagline,
         CancellationToken cancellationToken,
         string[]? lines = null,
-        int? maxFrames = null,
-        TaskCompletionSource? typeInCompleted = null)
+        int? maxFrames = null)
     {
         lines ??= SlantBannerLines;
         int bannerWidth = lines.Max(static l => l.Length);
         int fieldWidth = Math.Max(bannerWidth, tagline.Length) + 2;
         int rowsPerFrame = lines.Length + 1;
         int gradientWidth = lines.Max(static l => LastNonSpaceIndex(l.TrimEnd()) + 1);
-        int typeInFrames = LaunchTypeInFrames(bannerWidth);
-        bool firstFrame = true;
-        bool signalledTypeIn = false;
+        int totalFrames = maxFrames ?? IntroFrameCount(bannerWidth, fieldWidth);
 
-        for (int frame = 0; maxFrames == null || frame < maxFrames.Value; frame++)
+        bool firstFrame = true;
+        for (int frame = 0; frame < totalFrames; frame++)
         {
             cancellationToken.ThrowIfCancellationRequested();
+            bool isFinal = frame == totalFrames - 1;
 
             if (!firstFrame)
             {
                 await output.WriteAsync($"\u001b[{rowsPerFrame}A\r").ConfigureAwait(false);
             }
 
-            int visibleColumns = ContinuousVisibleColumns(frame, bannerWidth);
-            int sweepCenter = ContinuousSweepCenter(frame, fieldWidth);
+            int visibleColumns = IntroVisibleColumns(frame, bannerWidth);
+            int sweepCenter = isFinal ? int.MinValue : IntroSweepCenter(frame, bannerWidth, fieldWidth);
 
             for (int row = 0; row < lines.Length; row++)
             {
@@ -529,7 +215,8 @@ public static class CliPresentation
                     row,
                     fieldWidth,
                     sweepCenter,
-                    gradientWidth);
+                    gradientWidth,
+                    frame);
                 await output.WriteLineAsync(composed).ConfigureAwait(false);
             }
 
@@ -540,18 +227,75 @@ public static class CliPresentation
             await output.WriteLineAsync("\u001b[38;2;58;123;213m" + fittedTagline + AnsiReset).ConfigureAwait(false);
 
             firstFrame = false;
-
-            if (!signalledTypeIn && frame + 1 >= typeInFrames)
+            if (!isFinal)
             {
-                signalledTypeIn = true;
-                typeInCompleted?.TrySetResult();
+                int delayMs = frame + 1 < LaunchTypeInFrames(bannerWidth) ? LaunchFrameDelayMs : ShimmerFrameDelayMs;
+                await Task.Delay(delayMs, cancellationToken).ConfigureAwait(false);
             }
+        }
+    }
 
-            int delayMs = frame + 1 < typeInFrames ? LaunchFrameDelayMs : ShimmerFrameDelayMs;
-            await Task.Delay(delayMs, cancellationToken).ConfigureAwait(false);
+    private static async Task RenderIntroFramesAsync(
+        TextWriter output,
+        string tagline,
+        CancellationToken cancellationToken,
+        string[] lines)
+    {
+        await output.WriteAsync(AnsiHideCursor).ConfigureAwait(false);
+        try
+        {
+            await RenderBannerFramesAsync(output, tagline, cancellationToken, lines).ConfigureAwait(false);
+        }
+        finally
+        {
+            try
+            {
+                await output.WriteAsync($"\r{AnsiShowCursor}").ConfigureAwait(false);
+                await output.WriteAsync(AnsiReset).ConfigureAwait(false);
+                await output.WriteLineAsync().ConfigureAwait(false);
+                await output.FlushAsync().ConfigureAwait(false);
+            }
+            catch { }
+        }
+    }
+
+    internal static int IntroFrameCount(int bannerWidth, int fieldWidth)
+    {
+        return LaunchTypeInFrames(bannerWidth) + SweepFrames(fieldWidth, sweeps: 2);
+    }
+
+    internal static int SweepFrames(int fieldWidth, int sweeps)
+    {
+        // One sweep = 12 frames at 90ms ≈ 1.1s… too slow for an intro.
+        // Use 8 frames/sweep (~0.72s) so two sweeps finish in ~1.4s.
+        return 8 * Math.Max(1, sweeps);
+    }
+
+    internal static int IntroVisibleColumns(int frame, int bannerWidth)
+    {
+        // Eased type-in: reveals quickly at first, decelerates into
+        // the final columns so the word lands instead of snapping.
+        int frames = LaunchTypeInFrames(bannerWidth);
+        if (frame >= frames - 1)
+        {
+            return bannerWidth;
         }
 
-        typeInCompleted?.TrySetResult();
+        double progress = (frame + 1) / (double)frames;
+        double eased = 1.0 - Math.Pow(1.0 - progress, 3.0);
+        return Math.Clamp((int)Math.Round(eased * bannerWidth), 0, bannerWidth);
+    }
+
+    internal static int IntroSweepCenter(int frame, int bannerWidth, int fieldWidth)
+    {
+        int sweepFrame = Math.Max(0, frame - LaunchTypeInFrames(bannerWidth));
+        int framesPerSweep = SweepFrames(fieldWidth, sweeps: 1);
+        int within = framesPerSweep <= 0 ? 0 : sweepFrame % framesPerSweep;
+        double phase = framesPerSweep <= 0 ? 0 : within / (double)framesPerSweep;
+        // Ease in-out across the field with a 12-column lead/tail so
+        // the comet enters and leaves cleanly between sweeps.
+        double eased = 0.5 - (0.5 * Math.Cos(phase * Math.PI));
+        return (int)Math.Round((eased * (fieldWidth + 24)) - 12);
     }
 
     /// <summary>Frame interval while the banner is writing itself in (~0.24s total).</summary>
@@ -578,10 +322,15 @@ public static class CliPresentation
 
     internal static int ContinuousSweepCenter(int frame, int fieldWidth)
     {
+        // Kept for compatibility with older tests/callers: a smooth
+        // eased shimmer position that eases in-out across the field
+        // and loops, starting only after the type-in completes.
         int typeFrames = LaunchTypeInFrames(fieldWidth);
         int afterType = Math.Max(0, frame - typeFrames);
         int cycle = Math.Max(1, fieldWidth + 24);
-        return ((afterType * 3) % cycle) - 12;
+        double phase = (afterType * 3 % cycle) / (double)cycle;
+        double eased = 0.5 - (0.5 * Math.Cos(phase * Math.PI * 2.0));
+        return (int)Math.Round((eased * (fieldWidth + 24)) - 12);
     }
 
     internal static string StyleOceanLine(
