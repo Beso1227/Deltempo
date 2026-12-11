@@ -13,6 +13,63 @@ namespace WinTempCleaner.Services;
 /// piped output, NO_COLOR, --no-anim) turns it off completely, so
 /// scripted and assistive use sees exactly the plain output.
 /// </summary>
+/// <summary>
+/// Handle for the continuously shimmering banner. Dispose (or
+/// <see cref="StopAsync"/>) stops the background redraw loop and
+/// restores the cursor; the last drawn frame remains on screen.
+/// </summary>
+public sealed class BannerAnimationHandle : IDisposable
+{
+    internal static readonly BannerAnimationHandle Completed = new(Task.CompletedTask, null, null, Task.CompletedTask);
+
+    private readonly CancellationTokenSource? _stop;
+    private readonly CancellationTokenSource? _linked;
+    private int _disposed;
+
+    internal BannerAnimationHandle(
+        Task animationTask,
+        CancellationTokenSource? stop,
+        CancellationTokenSource? linked,
+        Task? typeInCompleted = null)
+    {
+        AnimationTask = animationTask;
+        TypeInCompleted = typeInCompleted ?? animationTask;
+        _stop = stop;
+        _linked = linked;
+    }
+
+    public Task AnimationTask { get; }
+    public Task TypeInCompleted { get; }
+    public bool IsCompleted => AnimationTask.IsCompleted;
+
+    public async Task StopAsync()
+    {
+        if (Interlocked.Exchange(ref _disposed, 1) == 0)
+        {
+            try { _stop?.Cancel(); } catch { }
+        }
+
+        try { await AnimationTask.ConfigureAwait(false); }
+        catch (OperationCanceledException) { }
+        finally
+        {
+            _stop?.Dispose();
+            _linked?.Dispose();
+        }
+    }
+
+    public void Dispose()
+    {
+        if (Interlocked.Exchange(ref _disposed, 1) == 0)
+        {
+            try { _stop?.Cancel(); } catch { }
+            // Fire-and-forget cleanup; the animation task performs
+            // its own cursor restoration in a finally block.
+            _ = StopAsync();
+        }
+    }
+}
+
 public static class CliPresentation
 {
     private static readonly string[] MachineFlags = { "--json", "-j", "--silent", "-s", "--no-anim" };
@@ -42,61 +99,101 @@ public static class CliPresentation
     private static readonly char[] SpinnerFrames = { '⠋', '⠙', '⠹', '⠸' };
 
     /// <summary>
-    /// The continuously animated Slant banner requested for the CLI.
-    /// On a wide interactive terminal it types in once, then keeps
-    /// shimmering indefinitely until Enter is pressed, a key is
-    /// available, the caller cancels, or a safety timeout expires.
-    /// When animation is disabled (or the terminal is too narrow),
-    /// the completed banner is printed once immediately.
+    /// Starts the continuously animated Slant banner as a background
+    /// task and returns its handle without waiting for a keypress.
+    /// The caller owns the handle: cancel and await it when the
+    /// surrounding command finishes. Disposing the returned object
+    /// also stops the animation. When animation is unavailable,
+    /// prints the completed static banner immediately and returns
+    /// an already-completed/no-op handle.
     /// </summary>
-    public static async Task PrintBannerAsync(string version, bool animate, CancellationToken cancellationToken = default)
+    public static BannerAnimationHandle StartBanner(string version, bool animate, CancellationToken cancellationToken = default)
     {
         string[] lines = SlantBannerLines;
         string tagline = $"Windows Cleaner and Memory Optimizer (v{version})";
 
         int requiredWidth = Math.Max(lines.Max(static l => l.Length), tagline.Length) + 4;
-        bool canAnimate = animate;
+        bool canAnimate;
         try
         {
             canAnimate = animate && !Console.IsInputRedirected && Console.WindowWidth >= requiredWidth;
         }
         catch (Exception)
         {
-            // A headless/test console may not report a width; the
-            // static banner below is the safe rendering.
             canAnimate = false;
         }
 
         if (!canAnimate)
         {
-            // The static fallback keeps the Ocean styling only when
-            // the caller asked for display decoration at all. When
-            // animate is false because output is machine-consumed
-            // (redirected/--json/--silent/NO_COLOR), emit plain
-            // text with zero escape bytes, exactly as the original
-            // banner did — scripts must never ingest ANSI codes.
             PrintStaticBanner(lines, version, styled: animate);
-            return;
+            return BannerAnimationHandle.Completed;
         }
 
+        var stop = new CancellationTokenSource();
+        var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, stop.Token);
+        var typeIn = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var task = Task.Run(async () =>
+        {
+            try
+            {
+                string tagline = $"Windows Cleaner and Memory Optimizer (v{version})";
+                Console.Write(AnsiHideCursor);
+                try
+                {
+                    await RenderBannerFramesAsync(
+                        Console.Out,
+                        tagline,
+                        linked.Token,
+                        lines,
+                        typeInCompleted: typeIn).ConfigureAwait(false);
+                }
+                finally
+                {
+                    try
+                    {
+                        Console.Write($"\r{AnsiShowCursor}");
+                        Console.ResetColor();
+                    }
+                    catch { }
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                typeIn.TrySetResult();
+            }
+        }, CancellationToken.None);
+        return new BannerAnimationHandle(task, stop, linked, typeIn.Task);
+    }
+
+    /// <summary>
+    /// Compatibility wrapper: starts the background banner and waits
+    /// briefly for its type-in phase to complete, but never waits
+    /// for Enter and never blocks the caller indefinitely. Existing
+    /// callers that await this method continue into help text while
+    /// the shimmer keeps running through the returned handle's task.
+    /// Prefer <see cref="StartBanner"/> for new code.
+    /// </summary>
+    public static async Task PrintBannerAsync(string version, bool animate, CancellationToken cancellationToken = default)
+    {
+        BannerAnimationHandle? handle = null;
         try
         {
-            await AnimateBannerAsync(lines, version, cancellationToken).ConfigureAwait(false);
+            handle = StartBanner(version, animate, cancellationToken);
+            await handle.TypeInCompleted.ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {
-            // Ctrl+C during the banner: leave the last fully drawn
-            // frame on screen and continue into the help text.
             try { Console.ResetColor(); Console.WriteLine(); }
             catch { }
         }
         catch (Exception)
         {
-            // Redrawing is decorative. If the terminal refuses cursor
-            // movement mid-animation, restore colour and continue;
-            // any frames already drawn remain readable.
             try { Console.ResetColor(); }
             catch { }
+        }
+        finally
+        {
+            handle?.Dispose();
         }
     }
 
@@ -149,8 +246,8 @@ public static class CliPresentation
     /// Test seam: renders bounded continuous frames to an explicit
     /// writer instead of the console, so the redraw contract can be
     /// asserted on a headless host. Production code uses
-    /// <see cref="PrintBannerAsync"/>, which gates on terminal width
-    /// and stops when a key is available.
+    /// <see cref="StartBanner"/>, which gates on terminal width and
+    /// runs the shimmer in the background until stopped.
     /// </summary>
     internal static async Task AnimateBannerToAsync(
         TextWriter output,
@@ -176,54 +273,26 @@ public static class CliPresentation
         }
     }
 
-    private static async Task AnimateBannerAsync(string[] lines, string version, CancellationToken cancellationToken)
-    {
-        string tagline = $"Windows Cleaner and Memory Optimizer (v{version})";
-
-        Console.Write(AnsiHideCursor);
-        try
-        {
-            await RenderBannerFramesAsync(
-                Console.Out,
-                tagline,
-                cancellationToken,
-                lines,
-                () => Console.KeyAvailable).ConfigureAwait(false);
-        }
-        finally
-        {
-            Console.Write(AnsiShowCursor);
-            Console.ResetColor();
-        }
-    }
-
     private static async Task RenderBannerFramesAsync(
         TextWriter output,
         string tagline,
         CancellationToken cancellationToken,
         string[]? lines = null,
-        Func<bool>? keyAvailable = null,
-        int? maxFrames = null)
+        int? maxFrames = null,
+        TaskCompletionSource? typeInCompleted = null)
     {
         lines ??= SlantBannerLines;
         int bannerWidth = lines.Max(static l => l.Length);
         int fieldWidth = Math.Max(bannerWidth, tagline.Length) + 2;
-        int rowsPerFrame = lines.Length + 2;
+        int rowsPerFrame = lines.Length + 1;
+        int gradientWidth = lines.Max(static l => LastNonSpaceIndex(l.TrimEnd()) + 1);
+        int typeInFrames = Math.Max(1, (bannerWidth + 2) / 3);
         bool firstFrame = true;
-        bool stoppedByKey = false;
-
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
-        using var combined = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeout.Token);
+        bool signalledTypeIn = false;
 
         for (int frame = 0; maxFrames == null || frame < maxFrames.Value; frame++)
         {
-            if (keyAvailable?.Invoke() == true)
-            {
-                stoppedByKey = true;
-                break;
-            }
-
-            combined.Token.ThrowIfCancellationRequested();
+            cancellationToken.ThrowIfCancellationRequested();
 
             if (!firstFrame)
             {
@@ -233,7 +302,6 @@ public static class CliPresentation
             int visibleColumns = ContinuousVisibleColumns(frame, bannerWidth);
             int sweepCenter = ContinuousSweepCenter(frame, fieldWidth);
 
-            int gradientWidth = lines.Max(static l => LastNonSpaceIndex(l.TrimEnd()) + 1);
             for (int row = 0; row < lines.Length; row++)
             {
                 string composed = StyleOceanLine(
@@ -251,16 +319,19 @@ public static class CliPresentation
                 ? fittedTagline[..fieldWidth]
                 : fittedTagline.PadRight(fieldWidth);
             await output.WriteLineAsync("\u001b[38;2;58;123;213m" + fittedTagline + AnsiReset).ConfigureAwait(false);
-            await output.WriteLineAsync("  Press Enter to continue...".PadRight(fieldWidth)).ConfigureAwait(false);
 
             firstFrame = false;
-            await Task.Delay(75, combined.Token).ConfigureAwait(false);
+
+            if (!signalledTypeIn && frame + 1 >= typeInFrames)
+            {
+                signalledTypeIn = true;
+                typeInCompleted?.TrySetResult();
+            }
+
+            await Task.Delay(75, cancellationToken).ConfigureAwait(false);
         }
 
-        if (stoppedByKey)
-        {
-            try { _ = Console.ReadKey(intercept: true); } catch { }
-        }
+        typeInCompleted?.TrySetResult();
     }
 
     internal static int ContinuousVisibleColumns(int frame, int bannerWidth)

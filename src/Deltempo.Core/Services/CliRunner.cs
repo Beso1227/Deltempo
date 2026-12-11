@@ -175,9 +175,22 @@ public static partial class CliRunner
 
     private static async Task PrintHelpAsync(string[] args)
     {
-        await CliPresentation.PrintBannerAsync(
+        // Ambient banner: types in, then keeps shimmering in place
+        // while the help text below it renders. No Enter press, no
+        // prompt — it stops automatically when help finishes.
+        using var banner = CliPresentation.StartBanner(
             UpdateService.CurrentVersion.ToString(3),
-            CliPresentation.ShouldAnimate(args)).ConfigureAwait(false);
+            CliPresentation.ShouldAnimate(args));
+        try
+        {
+            if (banner.TypeInCompleted != Task.CompletedTask)
+            {
+                await banner.TypeInCompleted.ConfigureAwait(false);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
 
         Console.ForegroundColor = ConsoleColor.White;
         Console.WriteLine("  Usage: deltempo <command> [subcommand|target] [options]\n");
@@ -285,6 +298,9 @@ public static partial class CliRunner
         Console.WriteLine("    deltempo status --json");
         Console.WriteLine("    deltempo appdata-report --top 15");
         Console.WriteLine("    deltempo register --status");
+
+        await banner.StopAsync().ConfigureAwait(false);
+        Console.WriteLine();
     }
 
     private static void PrintCmdRow(string name, string desc)

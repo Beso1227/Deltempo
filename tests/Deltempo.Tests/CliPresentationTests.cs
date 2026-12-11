@@ -106,9 +106,12 @@ public class CliPresentationTests
         Assert.EndsWith("\u001b[?25h\u001b[0m", output, StringComparison.Ordinal);
 
         // The bounded test seam renders 40 frames: 39 in-place
-        // redraws (cursor up 8 rows + CR: 6 banner + tagline + prompt).
-        int redraws = output.Split("\u001b[8A\r", StringSplitOptions.None).Length - 1;
+        // redraws (cursor up 7 rows + CR: 6 banner + tagline).
+        // No "Press Enter" prompt row anymore — the shimmer is
+        // ambient and needs no keypress to release the user.
+        int redraws = output.Split("\u001b[7A\r", StringSplitOptions.None).Length - 1;
         Assert.Equal(39, redraws);
+        Assert.DoesNotContain("Press Enter to continue", output, StringComparison.Ordinal);
 
         // Type-in completes early, then the shimmer keeps moving:
         // the Ocean gradient and a near-white highlight both appear.
@@ -122,7 +125,6 @@ public class CliPresentationTests
             .Select(m => (R: int.Parse(m.Groups[1].Value), G: int.Parse(m.Groups[2].Value), B: int.Parse(m.Groups[3].Value)))
             .ToList();
         Assert.Contains(bright, c => c.R >= 220 && c.G >= 240 && c.B >= 240);
-        Assert.Contains("Press Enter to continue", output, StringComparison.Ordinal);
         Assert.True(sw.ElapsedMilliseconds >= 2500, $"Expected continuous frames, took {sw.ElapsedMilliseconds}ms.");
     }
 
@@ -171,7 +173,7 @@ public class CliPresentationTests
         await CliPresentation.AnimateBannerToAsync(writer, "4.1.0");
         string output = writer.ToString();
 
-        string[] frames = output.Split("\u001b[8A\r", StringSplitOptions.None);
+        string[] frames = output.Split("\u001b[7A\r", StringSplitOptions.None);
         Assert.Equal(40, frames.Length);
 
         for (int f = 0; f < frames.Length; f++)
@@ -193,7 +195,7 @@ public class CliPresentationTests
                 visible = visible[1..];
             }
 
-            Assert.Equal(8, visible.Length);
+            Assert.Equal(7, visible.Length);
             Assert.All(visible, line => Assert.True(
                 line.Length <= fieldWidth,
                 $"Frame {f} line of {line.Length} cols exceeds field width {fieldWidth}: '{line}'"));
