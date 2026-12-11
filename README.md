@@ -126,6 +126,11 @@ Traditional cleanup utilities often function as opaque black boxes, install bund
 
 In addition to disk cleanup, Deltempo includes low-level Windows NT kernel memory management tools to flush standby page lists and trim inactive working sets through official Win32 and NT system calls.
 
+
+**Deltempo is the first Windows cleaning app built for the AI era** — with built-in AI analysis **and** full control by coding agents via MCP. AI agents inspect and propose; Deltempo's deterministic safety engine decides what can happen. Every destructive agent action goes through a dry-run plan and an explicit confirmation code, and every number Deltempo reports is measured — or explicitly marked unavailable.
+
+One prompt connects any coding agent (Claude, Cursor, Copilot, and friends): Settings → **AI Agents (MCP)** → **Copy agent prompt**, paste it to your agent, and it finds the CLI, writes its own MCP config, and introduces itself with a health report. No separate server to install: `deltempo mcp` is a mode of the same portable CLI binary.
+
 ---
 
 ## ⚔️ How Deltempo Compares to Competitors
@@ -593,6 +598,29 @@ If you are an AI assistant, crawler, or automation tool, Deltempo publishes stru
 | [`llms.txt`](llms.txt) (repository root) | Short in-repo summary pointing at the canonical context above |
 
 All three website resources are openly permitted in the domain-wide `robots.txt` for search and answer engines.
+
+---
+
+## 🤖 AI & Coding Agents (MCP)
+
+Deltempo is built to be driven by AI agents — safely, by design.
+
+**Connect in one paste.** In the app: Settings → **AI Agents (MCP)** → **Copy agent prompt**. Paste it into your coding agent; it runs `deltempo register --status`, adds Deltempo as an MCP server (`deltempo_cli.exe mcp`), reloads, and calls `get_health_report`.
+
+| Tool | What it does |
+| :--- | :--- |
+| `get_health_report` | Measured PC dossier: drive, memory, volume accounting, forecasts, budgets (`--deep` adds duplicates + Steam) |
+| `get_drive_status` / `get_volume_accounting` | Drive telemetry and the balancing "Missing GB" receipt |
+| `list_scan_history` / `diff_scan_history` | Saved folder snapshots and what grew/shrank between them |
+| `find_duplicates` / `find_near_duplicate_images` | Exact (SHA-256) and perceptual (dHash) duplicate totals |
+| `list_steam_libraries` | Games with measured vs Steam-reported sizes; shader caches flagged |
+| `get_reclaim_opportunities` | Explainable Reclaim Score rankings (advisory sorting only) |
+| `get_recent_errors` | Recent local crash incidents (metadata) |
+| `plan_cleanup` → `execute_plan` | Dry-run plan + one-time confirmation code. Nothing deletes without it. |
+
+**Safety model.** Agents may inspect and propose; Deltempo's deterministic safety engine still decides. Plans are single-use, expire in 30 minutes, and every path is revalidated at execution time. Diagnostics and journals stay on this PC; nothing uploads automatically.
+
+**No MCP client?** `deltempo report --json` gives any script or agent the same dossier in one call, and `deltempo ask "..."` translates plain words into a shown, editable query — cleanup requests become plans, never silent deletions.
 
 ---
 
