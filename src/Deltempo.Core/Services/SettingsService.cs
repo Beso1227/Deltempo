@@ -49,6 +49,16 @@ public class AppSettings
     /// Nothing is ever uploaded.
     /// </summary>
     public bool DiagnosticLoggingEnabled { get; set; } = true;
+
+    /// <summary>
+    /// Include the recent (redacted) log tail in copied diagnostic
+    /// bundles. On by default: it is usually what makes a report
+    /// actionable. Turning it off still captures the exception.
+    /// </summary>
+    public bool DiagnosticIncludeLogTail { get; set; } = true;
+
+    /// <summary>How many incident bundles to keep locally (oldest pruned first).</summary>
+    public int DiagnosticMaxBundlesKept { get; set; } = 20;
     public bool SendToRecycleBin { get; set; } = false;
     public bool LowDiskAlertEnabled { get; set; } = true;
     public int LowDiskAlertThresholdGb { get; set; } = 10;
@@ -360,6 +370,7 @@ public static class SettingsService
         settings.MemoryAutoOptimizeIntervalHours = Math.Clamp(settings.MemoryAutoOptimizeIntervalHours, 1, 72);
         settings.MemoryAutoOptimizeFreeRamThresholdPercent = Math.Clamp(settings.MemoryAutoOptimizeFreeRamThresholdPercent, 5, 95);
         settings.AutoCleanIdleMinutes = Math.Clamp(settings.AutoCleanIdleMinutes, 1, 120);
+        settings.DiagnosticMaxBundlesKept = Math.Clamp(settings.DiagnosticMaxBundlesKept, 1, 100);
         settings.CustomPathExclusions ??= new List<string>();
         settings.CustomExtensionExclusions ??= new List<string>();
         settings.TrimExcludedProcessNames ??= new List<string>();
