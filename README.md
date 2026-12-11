@@ -416,7 +416,7 @@ scoop bucket add deltempo https://github.com/Beso1227/Deltempo
 scoop install deltempo/deltempo
 ```
 
-Winget installs the portable GUI build shimmed as `deltempo` (x64 and ARM64); Scoop installs both the GUI and the `deltempo_cli` headless binary. A Chocolatey package is prepared in [`packaging/chocolatey`](packaging/chocolatey) and will be listed on chocolatey.org (`choco install deltempo -y` once published).
+Winget installs the portable GUI build shimmed as `deltempo` (x64 and ARM64); Scoop installs both the GUI and the `deltempo_cli` headless binary.
 
 ### Option 4: The `deltempo` Command
 

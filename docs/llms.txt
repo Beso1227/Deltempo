@@ -6,7 +6,7 @@ Deltempo safely purges disposable system, developer, and browser caches, recover
 
 One-line install: `irm https://beso1227.github.io/Deltempo/win | iex`
 
-Package managers: winget — `winget install --id Beso1227.Deltempo --exact`; Scoop — `scoop bucket add deltempo https://github.com/Beso1227/Deltempo` then `scoop install deltempo/deltempo`. A Chocolatey package (`choco install deltempo -y`) is prepared in the repository and listed once published.
+Package managers: winget — `winget install --id Beso1227.Deltempo --exact`; Scoop — `scoop bucket add deltempo https://github.com/Beso1227/Deltempo` then `scoop install deltempo/deltempo`.
 
 **Quick answers**
 
@@ -67,5 +67,5 @@ Package managers: winget — `winget install --id Beso1227.Deltempo --exact`; Sc
 
 ## Machine-readable context
 
-- [Full AI Context](https://beso1227.github.io/Deltempo/llms-full.txt?v=32f7b749102f): Complete machine-readable capabilities, CLI reference, comparisons, and FAQs
-- [Machine Catalog](https://beso1227.github.io/Deltempo/ai-catalog.json?v=32f7b749102f): Structured product metadata, also served at the discovery path /.well-known/ai-catalog.json
+- [Full AI Context](https://beso1227.github.io/Deltempo/llms-full.txt?v=283e33bc2111): Complete machine-readable capabilities, CLI reference, comparisons, and FAQs
+- [Machine Catalog](https://beso1227.github.io/Deltempo/ai-catalog.json?v=283e33bc2111): Structured product metadata, also served at the discovery path /.well-known/ai-catalog.json

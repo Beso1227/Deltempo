@@ -45,7 +45,7 @@ winget install --id Beso1227.Deltempo --exact
 scoop bucket add deltempo https://github.com/Beso1227/Deltempo
 scoop install deltempo/deltempo
 ```
-Winget installs the portable GUI build shimmed as `deltempo` on PATH (x64 and ARM64). Scoop installs both the GUI and the `deltempo_cli` headless binary with a Start-menu shortcut. A Chocolatey package is prepared in `packaging/chocolatey` in the repository and will be listed on chocolatey.org (`choco install deltempo -y` once published). Verify any download against the release's `checksums.sha256`.
+Winget installs the portable GUI build shimmed as `deltempo` on PATH (x64 and ARM64). Scoop installs both the GUI and the `deltempo_cli` headless binary with a Start-menu shortcut. Verify any download against the release's `checksums.sha256`.
 
 **From source:**
 ```powershell
@@ -281,4 +281,4 @@ Yes. An optional safety shield exempts any file created or modified within the l
 - Changelog: https://beso1227.github.io/Deltempo/changelog/
 - Live download statistics (GitHub Releases API, no visitor tracking): https://beso1227.github.io/Deltempo/downloads/
 - Issues: https://github.com/Beso1227/Deltempo/issues
-- Machine-readable catalog: https://beso1227.github.io/Deltempo/ai-catalog.json?v=32f7b749102f
+- Machine-readable catalog: https://beso1227.github.io/Deltempo/ai-catalog.json?v=283e33bc2111
