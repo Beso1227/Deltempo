@@ -114,10 +114,16 @@ public class CliPresentationTests
         Assert.DoesNotContain("Press Enter to continue", output, StringComparison.Ordinal);
 
         // Type-in completes early, then the shimmer keeps moving:
-        // the Ocean gradient and a near-white highlight both appear.
-        Assert.Contains("38;2;0;210;255", output, StringComparison.Ordinal);
-        Assert.Contains("38;2;58;123;213", output, StringComparison.Ordinal);
-        Assert.Contains("38;2;0;245;160", output, StringComparison.Ordinal);
+        // the flowing Ocean gradient (cyan start, blue middle,
+        // green end) and a near-white highlight all appear. The
+        // flow shifts stops by design, so assert colour families
+        // instead of exact RGB anchors.
+        var palette = Regex.Matches(output, "38;2;(\\d+);(\\d+);(\\d+)")
+            .Select(m => (R: int.Parse(m.Groups[1].Value), G: int.Parse(m.Groups[2].Value), B: int.Parse(m.Groups[3].Value)))
+            .ToList();
+        Assert.Contains(palette, c => c.G >= 190 && c.B >= 230 && c.R <= 60);   // cyan start
+        Assert.Contains(palette, c => c.R >= 30 && c.R <= 90 && c.G >= 100 && c.B >= 190); // blue middle
+        Assert.Contains(palette, c => c.G >= 210 && c.B <= 200 && c.R <= 60);   // green end
         // The shimmer core blends 85% toward white, so it lands
         // near-white (e.g. 38;2;240;250;253) rather than pure
         // 255,255,255 — assert a bright core exists, not an exact RGB.
@@ -149,6 +155,37 @@ public class CliPresentationTests
     public void ContinuousVisibleColumns_TypesInThenStaysComplete(int frame, int expected)
     {
         Assert.Equal(expected, CliPresentation.ContinuousVisibleColumns(frame, bannerWidth: 46));
+    }
+
+    [Fact]
+    public void IsSparkleCell_IsDeterministicAndSparse()
+    {
+        // Same inputs -> same answer, always (no RNG state).
+        Assert.Equal(
+            CliPresentation.IsSparkleCell(10, 2, 123),
+            CliPresentation.IsSparkleCell(10, 2, 123));
+
+        // Sparse: over a broad grid/frame sweep only a small
+        // fraction of cells sparkle in any given frame.
+        int sparkles = 0;
+        int total = 0;
+        for (int frame = 0; frame < 80; frame++)
+        {
+            for (int row = 0; row < 6; row++)
+            {
+                for (int column = 0; column < 46; column++)
+                {
+                    total++;
+                    if (CliPresentation.IsSparkleCell(column, row, frame))
+                    {
+                        sparkles++;
+                    }
+                }
+            }
+        }
+
+        Assert.True(sparkles > 0, "Expected at least one sparkle in the sweep.");
+        Assert.True(sparkles < total / 50, $"Sparkles should be sparse, got {sparkles}/{total}.");
     }
 
     [Fact]

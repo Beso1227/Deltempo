@@ -64,9 +64,133 @@ public sealed class BannerAnimationHandle : IDisposable
         {
             try { _stop?.Cancel(); } catch { }
             // Fire-and-forget cleanup; the animation task performs
-            // its own cursor restoration in a finally block.
+            // its own restore in a finally block.
             _ = StopAsync();
         }
+    }
+}
+
+/// <summary>
+/// Banner-side writer: writes only while holding the shared gate,
+/// and exposes the lock-free helpers the pinned loop needs (the
+/// loop itself already holds the gate when calling them).
+/// </summary>
+internal sealed class SynchronouslyGatedWriter : TextWriter
+{
+    private readonly TextWriter _inner;
+    private readonly object _gate;
+
+    public SynchronouslyGatedWriter(TextWriter inner, object gate)
+    {
+        _inner = inner;
+        _gate = gate;
+    }
+
+    public object Gate => _gate;
+
+    public override System.Text.Encoding Encoding => _inner.Encoding;
+
+    public void WriteLocked(string value)
+    {
+        _inner.Write(value);
+    }
+
+    public void WriteLineLocked(string value)
+    {
+        _inner.WriteLine(value);
+    }
+
+    public void FlushLocked()
+    {
+        _inner.Flush();
+    }
+
+    public override void Write(string? value)
+    {
+        lock (_gate)
+        {
+            if (!string.IsNullOrEmpty(value))
+            {
+                _inner.Write(value);
+            }
+        }
+    }
+
+    public override void WriteLine(string? value)
+    {
+        lock (_gate)
+        {
+            _inner.WriteLine(value);
+        }
+    }
+
+    public override void Flush()
+    {
+        lock (_gate)
+        {
+            _inner.Flush();
+        }
+    }
+}
+
+internal sealed class PinnedForegroundWriter : TextWriter
+{
+    private readonly TextWriter _inner;
+    private readonly object _gate;
+    private readonly int _bannerRows;
+
+    public PinnedForegroundWriter(TextWriter inner, object gate, int bannerRows)
+    {
+        _inner = inner;
+        _gate = gate;
+        _bannerRows = bannerRows;
+    }
+
+    public override System.Text.Encoding Encoding => _inner.Encoding;
+
+    public override void Write(string? value)
+    {
+        if (string.IsNullOrEmpty(value))
+        {
+            return;
+        }
+
+        lock (_gate)
+        {
+            ParkCursorBelowBannerLocked();
+            _inner.Write(value);
+            _inner.Flush();
+        }
+    }
+
+    public override void WriteLine(string? value)
+    {
+        lock (_gate)
+        {
+            ParkCursorBelowBannerLocked();
+            _inner.WriteLine(value);
+            _inner.Flush();
+        }
+    }
+
+    public override void Flush()
+    {
+        lock (_gate)
+        {
+            _inner.Flush();
+        }
+    }
+
+    private void ParkCursorBelowBannerLocked()
+    {
+        try
+        {
+            if (Console.CursorTop < _bannerRows)
+            {
+                Console.SetCursorPosition(0, _bannerRows);
+            }
+        }
+        catch { }
     }
 }
 
@@ -109,60 +233,155 @@ public static class CliPresentation
     /// </summary>
     public static BannerAnimationHandle StartBanner(string version, bool animate, CancellationToken cancellationToken = default)
     {
+        return StartBannerPinned(version, animate, cancellationToken);
+    }
+
+    private static BannerAnimationHandle StartBannerPinned(string version, bool animate, CancellationToken cancellationToken = default)
+    {
         string[] lines = SlantBannerLines;
         string tagline = $"Windows Cleaner and Memory Optimizer (v{version})";
 
         int requiredWidth = Math.Max(lines.Max(static l => l.Length), tagline.Length) + 4;
         bool canAnimate;
+        int windowHeight;
         try
         {
-            canAnimate = animate && !Console.IsInputRedirected && Console.WindowWidth >= requiredWidth;
+            windowHeight = Console.WindowHeight;
+            canAnimate = animate && !Console.IsInputRedirected && !Console.IsErrorRedirected && Console.WindowWidth >= requiredWidth && windowHeight >= 18;
         }
         catch (Exception)
         {
+            windowHeight = 0;
             canAnimate = false;
         }
 
         if (!canAnimate)
         {
-            PrintStaticBanner(lines, version, styled: animate);
+            PrintStaticBanner(lines, version, styled: false);
             return BannerAnimationHandle.Completed;
         }
+
+        int bannerRows = lines.Length + 1;
+        var gate = new object();
+        TextWriter originalOut = Console.Out;
+        TextWriter originalError = Console.Error;
+        var bannerWriter = new SynchronouslyGatedWriter(originalOut, gate);
+        var foregroundWriter = new PinnedForegroundWriter(originalOut, gate, bannerRows);
+        var foregroundError = new PinnedForegroundWriter(originalError, gate, bannerRows);
 
         var stop = new CancellationTokenSource();
         var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, stop.Token);
         var typeIn = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        Console.SetOut(foregroundWriter);
+        Console.SetError(foregroundError);
+
         var task = Task.Run(async () =>
         {
             try
             {
-                string tagline = $"Windows Cleaner and Memory Optimizer (v{version})";
-                Console.Write(AnsiHideCursor);
-                try
-                {
-                    await RenderBannerFramesAsync(
-                        Console.Out,
-                        tagline,
-                        linked.Token,
-                        lines,
-                        typeInCompleted: typeIn).ConfigureAwait(false);
-                }
-                finally
-                {
-                    try
-                    {
-                        Console.Write($"\r{AnsiShowCursor}");
-                        Console.ResetColor();
-                    }
-                    catch { }
-                }
+                await RunPinnedBannerAsync(
+                    bannerWriter,
+                    tagline,
+                    linked.Token,
+                    lines,
+                    bannerRows,
+                    typeIn).ConfigureAwait(false);
             }
             catch (OperationCanceledException)
             {
                 typeIn.TrySetResult();
             }
+            finally
+            {
+                lock (gate)
+                {
+                    try
+                    {
+                        // Leave the settled banner pinned, show the
+                        // cursor, and park it just below the reserved
+                        // block before handing the writers back.
+                        Console.SetCursorPosition(0, bannerRows);
+                        Console.Write(AnsiShowCursor);
+                        Console.ResetColor();
+                        originalOut.Flush();
+                    }
+                    catch { }
+                }
+
+                Console.SetOut(originalOut);
+                Console.SetError(originalError);
+            }
         }, CancellationToken.None);
         return new BannerAnimationHandle(task, stop, linked, typeIn.Task);
+    }
+
+    private static async Task RunPinnedBannerAsync(
+        SynchronouslyGatedWriter bannerWriter,
+        string tagline,
+        CancellationToken cancellationToken,
+        string[] lines,
+        int bannerRows,
+        TaskCompletionSource typeIn)
+    {
+        int bannerWidth = lines.Max(static l => l.Length);
+        int fieldWidth = Math.Max(bannerWidth, tagline.Length) + 2;
+        int gradientWidth = lines.Max(static l => LastNonSpaceIndex(l.TrimEnd()) + 1);
+        int typeInFrames = LaunchTypeInFrames(bannerWidth);
+        bool signalled = false;
+
+        for (int frame = 0; ; frame++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            lock (bannerWriter.Gate)
+            {
+                try
+                {
+                    Console.SetCursorPosition(0, 0);
+                }
+                catch { }
+
+                for (int row = 0; row < lines.Length; row++)
+                {
+                    int visible = ContinuousVisibleColumns(frame, bannerWidth);
+                    int sweep = ContinuousSweepCenter(frame, fieldWidth);
+                    string composed = StyleOceanLine(
+                        lines[row].TrimEnd(),
+                        visible,
+                        row,
+                        fieldWidth,
+                        sweep,
+                        gradientWidth,
+                        frame);
+                    bannerWriter.WriteLineLocked(composed);
+                }
+
+                string fittedTagline = "       " + tagline;
+                fittedTagline = fittedTagline.Length > fieldWidth
+                    ? fittedTagline[..fieldWidth]
+                    : fittedTagline.PadRight(fieldWidth);
+                bannerWriter.WriteLineLocked("\u001b[38;2;58;123;213m" + fittedTagline + AnsiReset);
+
+                // Park directly below the pinned block so foreground
+                // writes resume underneath the logo, never inside it.
+                try
+                {
+                    Console.SetCursorPosition(0, bannerRows);
+                }
+                catch { }
+
+                bannerWriter.FlushLocked();
+            }
+
+            if (!signalled && frame + 1 >= typeInFrames)
+            {
+                signalled = true;
+                typeIn.TrySetResult();
+            }
+
+            int delayMs = frame + 1 < typeInFrames ? LaunchFrameDelayMs : ShimmerFrameDelayMs;
+            await Task.Delay(delayMs, cancellationToken).ConfigureAwait(false);
+        }
     }
 
     /// <summary>
@@ -328,8 +547,6 @@ public static class CliPresentation
                 typeInCompleted?.TrySetResult();
             }
 
-            // Writing phase is snappy (~30ms/frame, done in <0.5s);
-            // the endless shimmer afterwards runs at a calm 90ms.
             int delayMs = frame + 1 < typeInFrames ? LaunchFrameDelayMs : ShimmerFrameDelayMs;
             await Task.Delay(delayMs, cancellationToken).ConfigureAwait(false);
         }
@@ -337,13 +554,13 @@ public static class CliPresentation
         typeInCompleted?.TrySetResult();
     }
 
-    /// <summary>Frame interval while the banner is still writing itself in.</summary>
+    /// <summary>Frame interval while the banner is writing itself in (~0.24s total).</summary>
     internal const int LaunchFrameDelayMs = 30;
 
     /// <summary>Frame interval for the endless post-type-in shimmer.</summary>
     internal const int ShimmerFrameDelayMs = 90;
 
-    /// <summary>Columns revealed per launch frame: fast enough to finish in well under half a second.</summary>
+    /// <summary>Columns revealed per launch frame: the 46-column word lands in ~8 frames.</summary>
     internal const int LaunchColumnsPerFrame = 6;
 
     internal static int LaunchTypeInFrames(int bannerWidth)
@@ -353,9 +570,9 @@ public static class CliPresentation
 
     internal static int ContinuousVisibleColumns(int frame, int bannerWidth)
     {
-        // Writing animation: reveal a chunky slice per frame so the
-        // whole 46-column Slant word lands in ~8 frames (~0.25-0.45s
-        // including the type-in signal), then stay fully visible.
+        // Snappy writing animation: reveal a chunky slice per frame so
+        // the whole word lands in well under half a second, then stay
+        // fully visible forever (the shimmer keeps moving on top).
         return Math.Clamp((frame + 1) * LaunchColumnsPerFrame, 0, bannerWidth);
     }
 
@@ -373,7 +590,8 @@ public static class CliPresentation
         int row,
         int fieldWidth,
         int shimmerCenter,
-        int? gradientWidth = null)
+        int? gradientWidth = null,
+        int frame = 0)
     {
         int visible = Math.Clamp(visibleColumns, 0, line.Length);
         int effectiveGradientWidth = gradientWidth ?? Math.Max(1, fieldWidth - 2);
@@ -386,7 +604,7 @@ public static class CliPresentation
             string? style = null;
             if (c != ' ')
             {
-                style = OceanStyleFor(column, row, effectiveGradientWidth, shimmerCenter);
+                style = OceanStyleFor(column, row, effectiveGradientWidth, shimmerCenter, frame);
             }
 
             if (!string.Equals(style, active, StringComparison.Ordinal))
@@ -419,7 +637,25 @@ public static class CliPresentation
         return -1;
     }
 
-    private static string OceanStyleFor(int column, int row, int gradientWidth, int shimmerCenter)
+    internal static bool IsSparkleCell(int column, int row, int frame)
+    {
+        // Deterministic pseudo-random sparkle field: a cell lights up
+        // for one frame every ~3 seconds, seeded by position+time so
+        // the twinkle walks across the logo without any RNG state.
+        unchecked
+        {
+            uint hash = (uint)((column * 374761393) ^ (row * 668265263) ^ (frame * 2246822519));
+            hash = (hash ^ (hash >> 13)) * 1274126177u;
+            hash ^= hash >> 16;
+            int cycle = frame / 40;
+            uint cycleHash = (uint)((column * 2246822519) ^ (row * 3266489917) ^ (cycle * 668265263));
+            cycleHash = (cycleHash ^ (cycleHash >> 13)) * 1274126177u;
+            cycleHash ^= cycleHash >> 16;
+            return (hash % 997) < 3 && (int)(cycleHash % 40) == frame % 40;
+        }
+    }
+
+    private static string OceanStyleFor(int column, int row, int gradientWidth, int shimmerCenter, int frame = 0)
     {
         // The gradient spans to the banner's rightmost GLYPH, not to
         // the padded field edge: mapping it to fieldWidth meant the
@@ -427,7 +663,24 @@ public static class CliPresentation
         // a letter — the right edge stayed blue (the exact defect in
         // the user's screenshot: blue->cyan, never reaching green).
         double t = gradientWidth <= 1 ? 0 : Math.Clamp(column / (double)(gradientWidth - 1), 0, 1);
-        var baseColor = BlendOcean(t);
+
+        // Gentle colour flow: the whole Ocean gradient breathes
+        // left-right over ~4 seconds so the logo feels alive even
+        // when the shimmer band is elsewhere.
+        double flow = Math.Sin((frame * 0.11) + (t * Math.PI * 2.0)) * 0.08;
+        var baseColor = BlendOcean(Math.Clamp(t + flow, 0, 1));
+
+        // Vertical wave: rows brighten in a slow travelling pulse so
+        // the letters feel like they are floating, not pasted on.
+        double wave = 0.5 + (0.5 * Math.Sin((frame * 0.16) - (row * 0.85)));
+        baseColor = Blend(baseColor, (255, 255, 255), wave * 0.10);
+
+        // Sparse deterministic sparkles: a few glyphs flare near-white
+        // in rotating hash-selected cells — starlight on the letters.
+        if (IsSparkleCell(column, row, frame))
+        {
+            baseColor = Blend(baseColor, (255, 255, 255), 0.92);
+        }
 
         // Guard the sentinel before subtracting: Math.Abs(int.MinValue)
         // overflows. shimmerCenter == int.MinValue means "no shimmer"
