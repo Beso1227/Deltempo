@@ -1,0 +1,52 @@
+name: Crash report
+description: Report a crash with a redacted Deltempo diagnostics bundle
+title: "Crash report: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. Deltempo's crash dialog can prefill most of this for you — if you are already looking at one, use its **Report on GitHub** button instead of typing by hand.
+
+        Nothing was uploaded automatically. Please remove anything personal before submitting; the diagnostics below are redacted by Deltempo (secrets, usernames, and file contents are stripped).
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: Describe the error in your own words and what you were doing when it happened.
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Numbered steps that trigger the problem, if you can reproduce it.
+    validations:
+      required: false
+
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics (redacted)
+      description: Paste the diagnostics copied by Deltempo's crash dialog, or attach the ZIP/log file from the diagnostics folder.
+      placeholder: "Incident ID, error code, exception chain, and recent log lines go here."
+    validations:
+      required: false
+
+  - type: input
+    id: version
+    attributes:
+      label: Deltempo version
+      placeholder: "e.g. 4.1.0"
+    validations:
+      required: true
+
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version
+      placeholder: "e.g. Windows 11 24H2 (build 26100)"
+    validations:
+      required: false

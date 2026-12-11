@@ -165,6 +165,12 @@ public static partial class CliRunner
                 exitCode = await HandleHealthReportAsync(args);
                 break;
 
+            case "diagnostics":
+            case "diagnostic":
+            case "diag":
+                exitCode = HandleDiagnostics(args);
+                break;
+
             case "help":
             case "h":
             case "?":
@@ -261,6 +267,7 @@ public static partial class CliRunner
         PrintCmdRow("shell", "Manage Windows Explorer right-click context menu integration");
         PrintCmdRow("status", "System telemetry dashboard with visual ASCII meters & admin status");
         PrintCmdRow("report [--deep]", "One-call PC health dossier for agents/scripts (--json; --deep adds duplicates + Steam)");
+        PrintCmdRow("diagnostics [list|show <id>|open]", "List/read local crash incidents and diagnostics bundles (--json)");
         PrintCmdRow("update", "Check for newer releases on GitHub");
         PrintCmdRow("register", "Opt-in shell integration: user PATH, Win+R alias & PowerShell function");
         PrintCmdRow("register --status", "Show current shell-integration registration state");

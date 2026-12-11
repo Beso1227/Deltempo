@@ -3,6 +3,7 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Windows;
+using WinTempCleaner.Core.Diagnostics;
 using WinTempCleaner.Core.Safety;
 using WinTempCleaner.Core.Update;
 using WinTempCleaner.Services;
@@ -108,20 +109,51 @@ public partial class App : System.Windows.Application
             return;
         }
 
+        AppDomain.CurrentDomain.UnhandledException += (_, e) =>
+        {
+            if (e.ExceptionObject is Exception ex)
+            {
+                DiagnosticIncidentService.Capture(ex, "gui-appdomain", DiagnosticSeverity.Fatal);
+            }
+        };
+        TaskScheduler.UnobservedTaskException += (_, e) =>
+        {
+            DiagnosticIncidentService.Capture(e.Exception, "gui-task", DiagnosticSeverity.Background);
+            e.SetObserved();
+        };
+
         DispatcherUnhandledException += (s, args) =>
         {
+            DiagnosticIncident incident;
             try
             {
-                var logFile = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Deltempo", "crash.log");
-                if (!PathSecurity.HasReparsePointComponent(logFile))
+                incident = DiagnosticIncidentService.Capture(
+                    args.Exception, "gui-dispatcher", DiagnosticSeverity.Fatal);
+            }
+            catch (Exception ex)
+            {
+                Trace.WriteLine($"[Deltempo] Incident capture suppressed: {ex.Message}");
+                return;
+            }
+
+            // Fatal path: the dispatcher event has no Handled flag set by
+            // default, so WPF terminates after this handler. Show the
+            // professional crash dialog first when a window exists;
+            // the dialog itself never throws back into crash handling.
+            try
+            {
+                if (MainWindow != null)
                 {
-                    Directory.CreateDirectory(Path.GetDirectoryName(logFile)!);
-                    File.AppendAllText(logFile, $"[{DateTime.Now}] Crash: {args.Exception}\n");
+                    var dialog = new WinTempCleaner.Views.CrashReportWindow(incident)
+                    {
+                        Owner = MainWindow,
+                    };
+                    dialog.ShowDialog();
                 }
             }
             catch (Exception ex)
             {
-                Trace.WriteLine($"[Deltempo] Suppressed exception: {ex.Message}");
+                Trace.WriteLine($"[Deltempo] Crash dialog suppressed: {ex.Message}");
             }
         };
 
