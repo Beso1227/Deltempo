@@ -21,7 +21,7 @@
     <a href="README.ja.md">🇯🇵 日本語</a>
   </p>
 
-  <p><strong>Limpiador de disco y optimizador de RAM gratuito y de código abierto para Windows 10 y 11. Recupera de 10 a 40+ GB de archivos temporales, residuos de AppData y cachés de shaders de la GPU — además de un desinstalador profundo y un buscador de archivos duplicados. Cero telemetría, sin anuncios, sin instalador.</strong></p>
+  <p><strong>Limpiador de Windows y optimizador de memoria gratuito y de código abierto: una alternativa a CCleaner sin telemetría, construida para la era de la IA. Análisis de IA integrado y control total mediante agentes de código vía MCP. Mapa de disco, historial de escaneos, descarga verificada/Bóveda de deshacer, duplicados, desinstalador profundo y diagnósticos de fallos. Winget · Scoop · PowerShell en una línea.</strong></p>
 
   <p>
     <a href="https://github.com/Beso1227/Deltempo/releases/latest/download/Deltempo.exe"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/badges/download-windows.svg"><img alt="Descarga la última versión de Deltempo para Windows" src="docs/assets/badges/download-windows.svg" height="48" /></picture></a>
@@ -89,296 +89,289 @@
 
 <a id="at-a-glance"></a>
 
-## De un vistazo
+## La primera app de limpieza para Windows construida para la era de la IA
 
-| Propiedad | Detalle |
-| :--- | :--- |
-| **Sitio web oficial** | [beso1227.github.io/Deltempo](https://beso1227.github.io/Deltempo/) |
-| **Plataforma** | Windows 10 y 11 (64 bits / x64) |
-| **Versión** | v4.1.0 (versión de producción) |
-| **Licencia** | Código abierto ([MIT](LICENSE)) |
-| **Interfaces** | GUI moderna de escritorio (WPF Fluent) y CLI de terminal sin interfaz |
-| **Distribución** | Ejecutable portátil de archivo único (autocontenido, sin instalador) |
-| **Cobertura de pruebas** | 1872 pruebas automatizadas (100% de aprobación, 0 fallidas, 0 omitidas), fuzzing adversarial del sistema de archivos |
-| **Disponibilidad de la CLI** | El comando `deltempo` se autoinstala en el primer inicio de la GUI — sin configuración manual |
-| **Telemetría** | Cero telemetría. Las operaciones de escaneo, limpieza, memoria y desinstalación se ejecutan 100% sin conexión |
-| **Motor de seguridad** | Planificación en dos fases (`SCAN → PLAN → PROTECT → REVALIDATE → CLEAN`) con 5 niveles de riesgo y registro transaccional |
-| **Rechazos deliberados** | Rutas que parecen cachés pero son imprescindibles nunca se ofrecen como destino — cachés de origen MSI, instalaciones del SDK de .NET por usuario, raíces de proveedores de controladores «desnudas», `registry\src` de Cargo y los datos de recuperación de sesiones de Audacity. Ver [§2.1](#21-what-deltempo-refuses-to-delete). |
-| **Informe de ocupación de AppData** | Informe de solo lectura del espacio ocupado en AppData, ordenado de mayor a menor, tanto en la app como con `deltempo appdata-report`. Solo informa: no existe ninguna ruta de borrado en ninguna de las dos superficies. |
-| **Desinstalador de aplicaciones** | Desinstalador masivo silencioso, motor BCU, limpieza de residuos en AppData y en el registro, y borrado forzado de aplicaciones dañadas |
-| **Puntos de restauración** | Puntos de restauración del sistema de Windows opcionales antes de desinstalar (controlados por el usuario, desactivados de forma predeterminada) |
-| **Inteligencia sobre los servicios de inicio** | Explica: *«¿Algo saldrá mal si lo desactivo?»* mediante 3 veredictos de seguridad, heurísticas sin conexión e IA con varios modelos |
-| **Gestor de procesos** | Listado de procesos en tiempo real con extracción de iconos de aplicaciones de alta resolución (High-DPI) y análisis del uso de memoria |
-| **Integración con WinUtil** | Lanzador en 1 clic de [Chris Titus Tech WinUtil](https://christitus.com/win) (CTT), de Chris Titus |
-| **Motor de memoria** | Llamadas nativas al kernel NT de Windows (`NtSetSystemInformation`, `EmptyWorkingSet`) |
-| **Centro de preferencias** | Centro de control categorizado de 4 pestañas (*Actualizaciones*, *General*, *Memoria*, *Almacenamiento y seguridad*) |
-| **Guardián de la bandeja** | Icono Win32 nativo de alta resolución (High-DPI) (`LoadCrispTrayIcon`) con telemetría de RAM en vivo y Boost en 1 clic |
-| **Temas y accesibilidad** | Modo claro profesional Porcelain Slate, confortable para la vista, modo oscuro Obsidian y compatibilidad completa con el diseño RTL del árabe |
-| **Actualizaciones** | Canales de versiones Estable y Beta verificados criptográficamente (SHA-256) con preparación atómica |
+**Deltempo combina un limpiador de Windows de precisión, un desinstalador profundo, un gestor de procesos/inicio en tiempo real, optimización de memoria nativa del kernel NT, herramientas de reparación del sistema, inteligencia de disco medida y una capa de control para agentes de código en una sola app portátil de código abierto.**
 
+> **Los agentes de IA inspeccionan y proponen. El motor de seguridad determinista de Deltempo decide qué puede ocurrir.**
 
-**Deltempo is the first Windows cleaning app built for the AI era** — with built-in AI analysis **and** full control by coding agents via MCP. AI agents inspect and propose; Deltempo's deterministic safety engine decides what can happen. Every destructive agent action goes through a dry-run plan and an explicit confirmation code, and every number Deltempo reports is measured — or explicitly marked unavailable.
-
-One prompt connects any coding agent (Claude, Cursor, Copilot, and friends): Settings → **AI Agents (MCP)** → **Copy agent prompt**, paste it to your agent, and it finds the CLI, writes its own MCP config, and introduces itself with a health report. No separate server to install: `deltempo mcp` is a mode of the same portable CLI binary.
+Conecta cualquier agente de código compatible con MCP con un solo pegar — Ajustes → **Agentes de IA (MCP)** → **Copiar prompt del agente** — y el agente podrá inspeccionar tu PC, explicar qué ocupa espacio, ordenar oportunidades de recuperación y preparar planes de limpieza en seco. Nada se borra sin un código de confirmación explícito de un solo uso. Cada cifra se mide, se deriva de datos medidos o se marca explícitamente como no disponible.
 
 ---
 
-## ¿Qué es Deltempo?
+## Por qué existe Deltempo
 
-**Deltempo** es una suite de mantenimiento de Windows moderna, de alto rendimiento y de código abierto, diseñada para recuperar espacio de almacenamiento de forma segura, desinstalar a fondo software persistente, supervisar el impacto de las aplicaciones de inicio en el arranque y optimizar la memoria del sistema. Elimina cachés de aplicaciones desechables, restos huérfanos de instaladores, artefactos de compilación y logs obsoletos del sistema sin tocar documentos personales, credenciales del navegador ni componentes críticos del sistema operativo.
+La mayoría de los limpiadores te pide confiar en una caja negra. Deltempo se construyó con la idea contraria:
 
-Las utilidades de limpieza tradicionales suelen funcionar como cajas negras opacas, instalar adware incluido o dejar residuos profundos en el registro. Deltempo se basa en una **arquitectura con la seguridad primero**: las rutas candidatas se clasifican en niveles de riesgo explícitos, se simulan antes de eliminarlas, se confinan a los directorios raíz autorizados y se vuelven a validar justo antes de la eliminación para protegerse contra condiciones de carrera en el sistema de archivos.
-
-Además de la limpieza de disco, Deltempo incluye herramientas de gestión de memoria de bajo nivel del kernel NT de Windows para vaciar las listas de páginas en espera (standby) y recortar conjuntos de trabajo inactivos mediante las llamadas oficiales de sistema Win32 y NT.
-
----
-
-## ⚔️ Cómo se compara Deltempo con la competencia
-
-La mayoría de las utilidades de limpieza y optimización de Windows incluyen adware comercial, requieren servicios en segundo plano invasivos, reservan funciones esenciales para planes de pago o dependen de bases de código obsoletas.
-
-Deltempo es completamente de código abierto, no contiene telemetría, no requiere instalación y ofrece una suite integral de extremo a extremo que combina limpieza precisa, desinstalación profunda de software, gestión de memoria a nivel de kernel e inteligencia sobre los servicios de inicio.
-
-| Capacidades / Funciones | **Deltempo** | **CCleaner** | **BleachBit** | **Bulk Crap Uninstaller** | **Windows Storage Sense** |
-| :--- | :---: | :---: | :---: | :---: | :---: |
-| **Licencia y código fuente** | **MIT de código abierto (C# 14 / .NET 10)** | Propietario / Comercial | GPLv3 de código abierto (Python/GTK) | Apache 2.0 de código abierto (.NET) | Propietario (Microsoft) |
-| **Telemetría y privacidad** | **Cero telemetría (100% sin conexión)** | ⚠️ Rastreadores y recopilación de datos | ✅ Cero telemetría | Telemetría mínima | Telemetría de diagnóstico de Windows |
-| **Adware incluido / ventas cruzadas** | **Ninguno / Nunca** | ⚠️ Paquetes de adware históricos y ventas cruzadas | Ninguno | Ninguno | Ninguno |
-| **Motor de memoria** | **Kernel NT nativo (`NtSetSystemInformation`)** | ⚠️ Básico (solo en la versión Pro de pago) | ❌ Ninguno | ❌ Ninguno | ❌ Ninguno |
-| **Desinstalador profundo de aplicaciones** | **Masivo silencioso + erradicación de residuos** | ⚠️ Básico (la versión Pro de pago permite la limpieza profunda) | ❌ Ninguno | ✅ Completo | ❌ Solo «Quitar programas» básico |
-| **Puntos de restauración opcionales** | **Opcional (elección del usuario, desactivados de forma predeterminada)** | ⚠️ Función automática / de pago | ❌ Ninguno | Opcional | Conmutador manual del sistema |
-| **Inteligencia sobre los servicios de inicio** | **Sí («¿Se romperá algo?» con veredictos de 3 niveles)** | ❌ Simple lista de conmutadores de activado/desactivado | ❌ Ninguno | Lista detallada del registro | Métricas básicas del Administrador de tareas |
-| **Eliminador de residuos** | **AppData, ProgramData, registro y accesos directos** | ⚠️ Solo en la versión Pro de pago | ❌ Ninguno | ✅ Búsqueda manual en el registro | ❌ Ninguno |
-| **Cachés de desarrollo y shaders** | **NuGet, npm, pip, Cargo, Gradle, shaders de GPU** | ❌ Solo navegador y Windows | ⚠️ Parcial | ❌ Ninguno | ❌ Ninguno |
-| **Descubrimiento de archivos grandes** | **Categorizado por IA (>50 MB, con clasificación de riesgo)** | ❌ Búsqueda básica de archivos | ❌ Ninguno | ❌ Ninguno | Desglose básico por unidad |
-| **Reparación de archivos del sistema** | **SFC, DISM y CHKDSK integrados** | ❌ Utilidad independiente de pago | ❌ Ninguno | ❌ Ninguno | Símbolo del sistema manual |
-| **Integración con WinUtil (Chris Titus)** | **Lanzador con privilegios elevados en 1 clic** (utilidad de terceros de Chris Titus) | ❌ Ninguno | ❌ Ninguno | ❌ Ninguno | ❌ Ninguno |
-| **Interfaz moderna y confort visual** | **Obsidian oscuro y Porcelain Slate claro (WPF)** | Obsoleto / Abrumado | Interfaz heredada de GTK2/3 | Interfaz heredada de WinForms | Configuración integrada de Windows |
-| **Paridad total con la CLI** | **Sí (CLI de `deltempo` con `--json` y simulación)** | ⚠️ Opciones de comando limitadas | CLI básica | CLI básica | ❌ Ninguno |
-| **Distribución** | **Archivo único portátil (68 MB, sin instalador)** | Requiere instalador y servicios | Instalador o ZIP portátil | Requiere instalador y entorno de ejecución | Integrado en el SO |
+- **Medido, nunca inventado.** Los totales de escaneo provienen de un recorrido real. Las incógnitas se nombran. “Liberado” significa verificado tras la ejecución — no copiado de una estimación previa.
+- **Seguridad antes de borrar.** Los archivos se clasifican por niveles de riesgo, se planifican primero, se limitan a raíces autorizadas, se protegen cuando se modificaron recientemente y se revalidan justo antes de eliminarlos.
+- **Sin instalación requerida.** Deltempo es una GUI portátil de un solo archivo más una CLI de consola compañera. Sin cuenta, sin anuncios, sin ofertas integradas, sin servicio en segundo plano y sin telemetría. Incluye 1872 pruebas automatizadas (100 % aprobadas, 0 fallidas, 0 omitidas) más fuzzing adversarial del sistema de archivos.
+- **Humanos y agentes usan los mismos hechos.** La GUI, la CLI JSON, el comando `ask`, el informe de salud y el servidor MCP exponen el mismo estado medido y las mismas decisiones de seguridad.
+- **Las rutas de reparación quedan visibles.** Cuando un archivo o ubicación no debe tocarse, Deltempo explica el rechazo en lugar de ocultarlo en silencio o adivinar.
 
 ---
 
-## 🌟 Funciones principales en detalle
+## Todas las funciones de un vistazo
 
-### ✨ What's new in 4.1.0 — built for the AI era
+### 🧹 Limpieza de almacenamiento de precisión — más de 26 ámbitos
 
-- **Disk Map** — see every byte: pick any folder and size every file by its bytes (Treemap, Sunburst, Circles, and an isometric Disk City where height means staleness). Drill with breadcrumbs, filter with a query grammar (`size>500mb ext:mp4 used>1y`), watch live changes, and export CSV/SVG/PNG.
-- **History that explains itself** — every scan is saved. Trends show what grew and shrank, folder budgets project breach dates, and the **Missing GB receipt** balances used space line-by-line with an explicit Unaccounted gap — never a made-up number.
-- **Verified moves** — **Offload** copies to another drive, verifies every byte by SHA-256 read back from the destination, writes a manifest, and only then recycles the original. The opt-in **Undo Vault** keeps verified copies before batch recycling so a run can be restored byte-for-byte even after the Recycle Bin is emptied.
-- **Duplicate hunting, two engines** — exact duplicates by staged SHA-256, plus **perceptual near-duplicates** (dHash) for resized/re-encoded images. Report-only by design.
-- **Explainable Reclaim Score** — ranks reclaim opportunities by size, age, regenerability, duplicates, download marks, and backups elsewhere; unmeasured signals lower confidence instead of scoring zero. It sorts and explains — safety tiers still gate deletion.
-- **Steam, solved honestly** — real `libraryfolders.vdf` parsing, measured install size next to Steam's own figure, and only the **shader cache** ever presented as reclaimable.
-- **Misplaced-credential finder** — keys and `.env` files outside their homes, matched by name/location only. Contents are never read, and there is deliberately no delete button — only a confirmed rename into `.ssh`.
-- **Verified-speed scanning** — single-pass enumeration, 20k-file fixture in ~1.2s end-to-end, plus an opt-in NTFS **$MFT turbo** walk (admin + NTFS, honest refusal otherwise).
-- **Crash reporting that respects you** — a professional dialog with the redacted incident bundle: **Copy diagnostics**, **Copy log file**, **Open folder**, and **Report on GitHub** with a prefilled issue. Nothing uploads automatically; `deltempo diagnostics list|show|open` mirrors it in the terminal.
-- **RAM, refined** — user trim-exclusion list (Settings → Memory) on top of the protected-process refusals, and **middle-click the tray icon** to purge standby memory instantly.
-- **AutoClean with rails** — preview-only first run, per-run/weekly byte caps, an ask-first threshold, and a recorded run history. Unattended cleaning that can prove what it did.
+> Cachés y registros desechables en Windows, navegadores, juegos, herramientas de desarrollo, apps de mensajería y la Microsoft Store — clasificados antes de ofrecerse.
 
-### 1. 🧹 Limpiador de almacenamiento preciso con más de 26 ámbitos
+- Más de 26 ámbitos registrados para temporales de usuario/sistema, cachés de navegador, cachés de shaders de GPU y juegos, paquetes de desarrollo, cachés de mensajería/multimedia, registros, volcados, miniaturas, residuos de Windows Update, datos de Delivery Optimization y más.
+- **Escudo de seguridad de 24 horas** opcional: los archivos modificados recientemente se protegen de la limpieza por defecto.
+- **Simulación primero** donde importa, con vistas previas por categoría antes de ejecutar.
+- **Modo Papelera de reciclaje** para borrado recuperable, o borrado permanente solo cuando se selecciona explícitamente.
+- **Revalidación TOCTOU** justo antes de eliminar: se vuelven a comprobar rutas canónicas, atributos, límites y estado de seguridad.
+- **Rechazos deliberados** para ubicaciones críticas que solo parecen cachés — cachés fuente de MSI, raíces de instalación .NET por usuario, raíces raíz de proveedores de controladores, fuentes extraídas de Cargo, datos de recuperación de Audacity, datos de reversión de Defender, ajustes de EA Desktop.
+- Detección de apps huérfanas de Microsoft Store desde evidencia del repositorio AppModel, reportada con cautela y nunca preseleccionada.
 
-Deltempo ataca datos desechables en entornos de sistema, desarrollo y juegos sin tocar documentos del usuario, tokens de autenticación activos ni configuraciones personales:
+### 🗺️ Mapa de disco — ve exactamente dónde está cada byte
 
-* **Ámbitos del sistema operativo**: Temporal de usuario (`%TEMP%`), Temporal de Windows (`C:\Windows\Temp`), Prefetch, cachés de descarga de Windows Update (`SoftwareDistribution\Download`), restos de la actualización de Windows (`$WINDOWS.~BT`), cachés de Optimización de la distribución, Informe de errores de Windows (`WER`), volcados de memoria y cachés de fuentes y miniaturas.
-* **Shaders de GPU y juegos**: Caché OTA de NVIDIA App / GeForce Experience, caché de AMD Radeon Software, cachés de shaders de DirectX (`D3DSCache`), pipelines de Vulkan (`GLCache`), pre-caché de shaders de Steam y cachés web del lanzador de Epic Games.
-* **Ecosistema de desarrollo**: Caché local de NuGet v3, caché de npm, caché de pip, caché de destino de Cargo (Rust), cachés de Gradle, instantáneas temporales del emulador de Android Studio y cachés de extensiones de VS Code.
-* **Navegadores modernos y comunicación**: Directorios de caché desechables de perfiles Chromium (Chrome, Edge, Brave, Opera, Vivaldi, Arc) y de perfiles Gecko (Firefox), con **las sesiones de inicio de sesión estrictamente preservadas**; cachés multimedia de Discord, Slack y Spotify.
-* **Escudo de seguridad (>24 h)**: Barrera de seguridad opcional que exime cualquier archivo creado o modificado en las últimas 24 horas para evitar interferir con instaladores en segundo plano activos o editores en ejecución.
-* **Protección TOCTOU**: Verifica los límites, los atributos y las rutas canónicas de los archivos justo antes de eliminarlos para eliminar las condiciones de carrera.
-* **Detección de aplicaciones huérfanas de Microsoft Store**: Los directorios de AppData cuyo paquete MSIX propietario ya no está instalado se identifican a partir de evidencia binaria del repositorio `AppModel` —nombre de familia del paquete, analizado y cotejado por el ID de publicador— en lugar de mediante heurísticas sobre el nombre del directorio. Los hallazgos se informan como `LowRisk` y nunca se preseleccionan para su eliminación.
+> Convierte cualquier carpeta en un mapa interactivo: cada archivo dimensionado por sus bytes, cada carpeta explorable, cada escaneo recordado.
 
-<a id="21-what-deltempo-refuses-to-delete"></a>
+- Elige cualquier carpeta o unidad. Los resultados aparecen como **Treemap**, **Sunburst**, **Círculos** o la vista isométrica **Disk City**.
+- Haz clic en carpetas para entrar; las rutas de navegación te devuelven arriba.
+- Colorea por tamaño, contexto de edad/seguridad o la puntuación de recuperación explicable.
+- La cola se pliega en un cubo “Otros” sin cambiar los totales — menos fichas, nunca menos bytes declarados.
+- **Historial de escaneos:** cada escaneo se guarda. Compara dos escaneos cualesquiera para ver qué se añadió, eliminó, creció o menguó.
+- **Vigilancia en vivo:** los archivos cambiados pulsan en su lugar y los escritores más activos se ordenan por crecimiento observado.
+- **Gramática de consultas:** filtra con expresiones como `size>500mb ext:mp4 used>1y`, más traducción a palabras llanas mostrada antes de ejecutarse.
+- **Tooltips a escala humana:** contexto calculado solo desde las fotos/vídeos/audio propios de esa carpeta cuando existen suficientes archivos comparables.
+- **Exportar:** datos CSV, gráfico SVG, captura PNG o el recibo de volumen equilibrado.
 
-### 2.1 Lo que Deltempo se niega a borrar
+### 📊 Tendencias, presupuestos, previsiones y el recibo de GB perdidos
 
-Un limpiador que solo conoce lo que es seguro eliminar es peligroso, porque «temporal» y «desechable» suelen ser la misma mentira. Varias rutas que a simple vista parecen exactamente un área de compilación o de descarga son en realidad imprescindibles, y Deltempo se niega a tocarlas por construcción: las rutas están ausentes de los resolutores de ámbito y `ProtectionPolicy` las deniega de forma independiente, de modo que ningún ajuste, conmutador u opción de la CLI puede ofrecerlas:
+- **Tendencias** grafica el total de bytes entre instantáneas guardadas y resume el cambio neto desde el escaneo anterior.
+- Las **previsiones de disco lleno y de presupuesto** usan regresión lineal solo cuando existe historial estable suficiente. Poco historial, un intervalo menor de un día, uso decreciente o crecimiento errático devuelven un rechazo honesto en lugar de una fecha inventada.
+- Los **presupuestos de carpeta** muestran uso frente a límite y la fecha proyectada de superación.
+- La **contabilidad de volumen** reconcilia total/usado/libre con líneas medidas para archivos recorridos, archivos de memoria del kernel, Papelera de reciclaje, almacenamiento VSS y el almacén de componentes cuando corresponde. El resto se denomina **Sin contabilizar** — nunca se pliega en otra línea para parecer ordenado.
+- Los **registros de escaneo más recientes primero** hacen el crecimiento atribuible en lugar de misterioso.
 
-| Ruta rechazada | Por qué eliminarla resulta destructiva |
-| :--- | :--- |
-| `%ProgramData%\Package Cache`<br>`%WinDir%\Installer\$PatchCache$` | Las cachés de origen MSI que `msiexec` necesita para **reparar** y **desinstalar** los productos instalados. Al eliminarlas se rompen de forma permanente Modificar/Reparar y la vía de desinstalación de Programas y características en todo el equipo. |
-| `%LOCALAPPDATA%\Microsoft\dotnet` | La **raíz de instalación** por usuario del SDK y del entorno de ejecución de .NET (los hosts `dotnet.exe`, `sdk\`, `packs\`, `shared\`), no una caché. Solo es desechable el directorio temporal de compilación `%TEMP%\.net`. |
-| `C:\NVIDIA`, `C:\AMD`, `C:\Intel`, `C:\Realtek` | Las raíces de proveedores «desnudas» en las que un instalador de controladores extrae su contenido. Una limpieza ejecutada a mitad de instalación eliminaría la carga útil que el instalador aún no ha consumido y que no puede volver a descargar. Solo se limpian subdirectorios de preparación concretos. |
-| `~\.cargo\registry\src` | El código fuente de crates **extraído** contra el que compila `cargo build --offline`. Su directorio hermano `registry\cache` sí se limpia; `src` no, porque vaciar uno sin el otro es una operación de todo o nada que este modelo por destino no puede expresar de forma segura. |
-| `%LOCALAPPDATA%\Audacity\SessionData` | Datos de **recuperación** de sesiones sin guardar, no temporales. Al eliminarlos se destruyen grabaciones en curso que nunca se guardaron. |
-| `%ProgramData%\Microsoft\Windows Defender\Definition Updates\Backup` | Copias de **reversión** de las definiciones de Defender. Al eliminarlas se pierde la posibilidad de revertir una actualización de definiciones defectuosa. |
-| `%LOCALAPPDATA%\Electronic Arts\EA Desktop\UserConfig` | Ajustes de la aplicación EA Desktop, no una caché. |
+### ♻️ Traslados verificados: descarga y Bóveda de deshacer
 
-Estas rutas se rechazan por partida doble: se han excluido de los resolutores de ámbito *y*, además, `ProtectionPolicy` las deniega de forma independiente. Por tanto, una regresión en un resolutor, un paquete de reglas proporcionado por el usuario o una entrada de configuración obsoleta no pueden reintroducirlas.
+- **Descargar (Offload)** copia archivos a otra unidad, verifica cada copia byte a byte con SHA-256 leído desde el destino, escribe un manifiesto, revierte todo el lote si algo falla, y solo entonces recicla los originales. Nunca sobrescribe destinos existentes.
+- **Bóveda de deshacer (Undo Vault)** guarda opcionalmente copias verificadas por hash antes de reciclar por lotes, con límites de tamaño, poda por retención y restauración byte a byte (incluidas marcas de tiempo) incluso después de vaciar la Papelera.
+- Un archivo demasiado grande para proteger se deja sin borrar en vez de borrarse sin protección.
 
-Esta lista se aplica en el código y está cubierta por `CleanerServiceTests`: cada exclusión tiene una prueba que comprueba que la ruta está ausente *y* una aserción complementaria que demuestra que el material temporal legítimo de esa misma lista sigue presente, de modo que la corrección no pueda degenerar en una eliminación demasiado amplia.
+### 🔍 Archivos grandes, duplicados e inteligencia de recuperación
 
----
+- **Inspector de archivos grandes** con grupos categorizados por IA, niveles de riesgo, ordenación, veredictos explicables, movimiento a la Papelera, revelar en el Explorador e inspección puntual.
+- Los **duplicados exactos** se encuentran por etapas — agrupación por tamaño, hash de cabecera y SHA-256 completo — para que el escaneo siga rápido sin debilitar la prueba.
+- Las **imágenes casi duplicadas** usan agrupación perceptual dHash para copias redimensionadas/recodificadas. Es solo informe: la similitud perceptual no se trata como identidad de bytes.
+- La **puntuación de recuperación explicable** ordena las oportunidades usando percentil de tamaño, evidencia de edad/último uso, regenerabilidad, existencia de duplicados, marcas de descarga de Windows y copias de seguridad comprobables en otros lugares. Las señales no medidas reducen la confianza y se nombran; cero nunca sustituye a “desconocido”. La puntuación ordena y explica — los niveles de seguridad siguen decidiendo el borrado.
+- La **contabilidad de volumen** expone el recibo equilibrado en lugar de fingir que los archivos visibles explican cada byte usado.
 
-### 2. 📦 Desinstalador profundo de aplicaciones y eliminador de residuos
+### 🎮 Inteligencia de juegos y aplicaciones
 
-Olvídate del bloatware persistente, del software a medio desinstalar y de los asistentes de desinstalación desordenados:
+- **Bibliotecas de Steam:** análisis real de `libraryfolders.vdf`, tamaños de instalación medidos junto a los reportados por Steam; instalación base, caché de shaders y contenido de Workshop medidos por separado. Solo la caché de shaders se presenta como recuperable porque se regenera.
+- **Informe de huella de AppData:** cuenta de solo lectura, de mayor a menor, del consumo de AppData con evidencia de apps huérfanas de la Store.
+- **Desinstalador profundo:** inventario de registro y Store, eliminación silenciosa masiva, puntos de restauración opcionales, limpieza residual de AppData/ProgramData/registro/inicio/accesos directos y borrado forzado para instaladores rotos.
+- **Buscador de credenciales extraviadas:** encuentra archivos tipo clave fuera de su hogar por nombre/ubicación solamente. El contenido nunca se lee; no hay botón de borrado — solo un renombre confirmado a su hogar adecuado.
 
-* **Inventario unificado de aplicaciones**: Analiza los hives de registro de 64 y 32 bits (`HKLM`, `HKCU`) junto con los paquetes modernos de Windows Store (AppX/UWP). Muestra el tamaño real de instalación, la verificación del editor, la versión y las fechas de instalación.
-* **Punto de restauración del sistema opcional**: A diferencia de otras utilidades que obligan a crear un lento punto de restauración de 2 minutos o lo omiten por completo, Deltempo deja el control total en tus manos. Un conmutador dedicado te permite decidir si se crea un punto de restauración antes de desinstalar (**desactivado de forma predeterminada**).
-* **Eliminación masiva silenciosa de varias aplicaciones**: Selecciona varias aplicaciones e inicia la desinstalación desatendida sin tener que pasar por decenas de diálogos repetitivos del instalador.
-* **Barrido profundo de residuos**: Cuando el desinstalador de una aplicación termina, el explorador de Deltempo busca restos huérfanos:
-  * Ramas del registro: `HKCU\Software\<Vendor>`, `HKLM\Software\<Vendor>`, `HKLM\Software\WOW6432Node\<Vendor>`.
-  * Directorios del sistema de archivos: `%LocalAppData%\<App>`, `%AppData%\<App>`, `%ProgramData%\<App>`, `%ProgramFiles%\<App>`.
-  * Entradas de inicio y accesos directos huérfanos del menú Inicio.
-* **Borrado forzado de software dañado**: Si un desinstalador está dañado, ausente o devuelve errores, Deltempo limpia a la fuerza todos los directorios relacionados y elimina sus claves del registro de forma limpia.
+### ⚡ Inicio, procesos e inteligencia del sistema
 
----
+- Administrador de inicio con valoraciones de impacto y veredictos de tres niveles “¿se romperá algo si lo desactivo?”.
+- Desactivaciones de inicio reversibles mediante un área de respaldo del registro propia de Deltempo.
+- Administrador de procesos en tiempo real con huella de memoria, iconos, contexto de editor/ruta, recorte de working set y terminación protegida.
+- Inteligencia de servicios/inicio usando evidencia local determinista, con enriquecimiento de IA en línea opcional solo cuando está activado.
+- Descripciones de apps y evidencia de identidad ayudan a distinguir componentes reales del sistema de lanzadores desechables.
 
-### 3. ⚡ Optimizador de memoria nativo del kernel NT de Windows
+### 🧠 Optimización nativa de memoria de Windows
 
-A diferencia de los «limpiadores de RAM» de consumo que simplemente fuerzan la memoria al archivo de intercambio y ralentizan tu PC, Deltempo utiliza llamadas nativas y documentadas al kernel NT de Windows:
+- Usa mecanismos documentados de Windows/NT como gestión de la lista de reserva, recorte de working sets, gestión de la caché del sistema, gestión de páginas modificadas y zonas de memoria relacionadas.
+- **Exclusiones de recorte:** fija procesos en Ajustes → Memoria cuyos working sets nunca deben recortarse por el motor de RAM, Smart Clean o las rutas de impulso de la CLI.
+- Los rechazos de procesos protegidos siguen siendo centrales; las exclusiones del usuario añaden una capa en lugar de sustituir las reglas de seguridad.
+- **Clic central en el icono de la bandeja** purga la memoria de reserva al instante.
+- Las opciones de optimización por presión y programadas son medidas y conscientes de permisos.
 
-* **Invalidación de la lista en espera**: Invoca `NtSetSystemInformation` con `SystemMemoryListInformation` (clase `80`) para devolver al conjunto de memoria disponible las páginas en caché sin uso, de modo que puedan atender tareas de alta demanda (juegos, compilaciones, renderizado).
-* **Recorte del conjunto de trabajo inactivo**: Aprovecha `EmptyWorkingSet` con tokens de proceso con privilegios elevados (`SeProfileSingleProcessPrivilege` y `SeDebugPrivilege`) para liberar conjuntos de trabajo abandonados de procesos inactivos en segundo plano.
-* **Escudo de procesos críticos**: Los componentes centrales de Windows (`csrss.exe`, `dwm.exe`, `explorer.exe`, `lsass.exe`, `services.exe`, `smss.exe`, `svchost.exe` y Windows Defender) se protegen automáticamente y nunca se recortan.
-* **Auto-boost en segundo plano**: Puede supervisar la presión de memoria en segundo plano y activar automáticamente una limpieza cuando el uso de la RAM física supere un umbral definido por el usuario (p. ej., 85%).
+### 🛠️ Reparación y mantenimiento del sistema
 
----
+- SFC, análisis/reparación del almacén de componentes DISM, limpieza de WinSxS, CHKDSK, restablecimiento de Windows Update/BITS, restablecimiento de red y gestión de puntos de restauración/VSS.
+- Integración del lanzador de Chris Titus Tech WinUtil (terceros; enlazado y acreditado, no incluido como código de Deltempo).
+- Las visitas/tareas programadas y AutoClean están protegidas por preview en la primera ejecución, límites semanales y por ejecución, y umbrales de preguntar primero cuando se configuran.
+- Flujo de actualización firmado con comprobaciones de integridad por etapas, informes medidos y gestión transaccional orientada a recuperación.
 
-### 4. 🧠 Gestor de inicio e inteligencia sobre los servicios de inicio
+### 🤖 IA que explica — sin anular la seguridad
 
-Deja de preguntarte qué programas ralentizan el arranque de tu PC:
+- Análisis de IA multiproveedor opcional para archivos grandes, elementos de inicio y apps instaladas.
+- Los proveedores incluyen inteligencia local integrada y extremos en línea/locales configurables por el usuario como Ollama, con validación y gestión de credenciales.
+- La salida de la IA es contexto consultivo. No puede promover un archivo protegido a borrable; el motor de seguridad determinista sigue siendo la autoridad.
+- Los informes de IA en caché caducan según los ajustes de retención para que los veredictos obsoletos no aparenten actualidad.
+- La **puntuación de recuperación** deliberadamente no es un oráculo: cada contribución y señal ausente puede inspeccionarse.
 
-* **«¿Algo saldrá mal si lo desactivo?»**: Cada aplicación de inicio y servicio en segundo plano se analiza con una insignia de veredicto de 3 niveles:
-  * 🟢 **SafeToDisable**: Lanzadores de uso rápido, actualizadores de juegos y aplicaciones de comunicación que no necesitan arrancar con Windows.
-  * 🟡 **CautionNeeded**: Paneles de control de audio, utilidades de panel táctil o software de periféricos donde los atajos de teclado o los menús de bandeja podrían quedar inactivos hasta abrirlos manualmente.
-  * 🔴 **EssentialKeep**: Suites de seguridad, agentes de sincronización y copia de seguridad en la nube o controladores de hardware esenciales.
-* **Doble canal de inteligencia**:
-  * **Heurísticas sin conexión**: Clasificación determinista instantánea basada en firmas digitales, identidades verificadas del editor, rutas de binarios y bases de datos de procesos conocidos.
-  * **IA multiproveedor opcional**: Resúmenes operativos detallados bajo demanda con soporte de OpenAI, Anthropic Claude, Google Gemini, Groq, OpenRouter, Mistral, Cerebras, DeepSeek, GitHub Models, Hugging Face, Together AI y modelos locales sin conexión (Ollama).
-* **Conmutadores del registro 100% reversibles**: Los elementos desactivados se guardan de forma segura en las claves de registro `Run_Deltempo_Disabled`. Cualquier elemento puede reactivarse con un solo clic.
+### 🔌 Control por agentes de código: CLI + MCP
 
----
+> Una única CLI portable funciona para humanos, scripts, CI y agentes de código compatibles con MCP. Sin instalar un servidor aparte y sin listener de red.
 
-### 5. 🔍 Inspector de archivos grandes categorizado por IA
+#### Conecta un agente en un solo pegar
 
-Descubre qué está consumiendo realmente tu espacio en disco:
+1. Abre **Ajustes → Agentes de IA (MCP)** en Deltempo.
+2. Haz clic en **Copiar prompt del agente**.
+3. Pégalo en Claude, Cursor, Copilot u otro agente compatible con MCP.
+4. Deja que el agente registre Deltempo, recargue sus herramientas y ejecute un informe de salud.
 
-* **Escaneo de múltiples unidades**: Escanea rápidamente `C:\` o cualquier otra unidad fija secundaria en busca de archivos que superen umbrales de tamaño personalizables (>50 MB, >100 MB, >500 MB, >1 GB).
-* **Etiquetado automático de categorías**: Agrupa inteligentemente los hallazgos en Archivos comprimidos (`.zip`, `.rar`, `.7z`), Imágenes de disco (`.iso`, `.vhd`), Discos de máquinas virtuales (`.vmdk`, `.vhdx`), Instaladores (`.msi`, `.exe`), medios de vídeo/audio y archivos de log obsoletos.
-* **Clasificación de riesgo por seguridad**: Cada archivo grande se evalúa por seguridad antes de que lo toques, evitando la eliminación accidental de discos de hipervisor o instalaciones de juegos importantes.
+El comando de servidor compatible es simplemente:
 
----
-
-### 6. 🛠️ Reparación del sistema Windows e integración con CTT WinUtil
-
-Diagnostica y repara la corrupción del sistema operativo Windows directamente desde la interfaz:
-
-* **SFC (comprobador de archivos del sistema)**: Ejecuta `sfc /scannow` en un contexto elevado para reparar archivos del sistema dañados.
-* **Mantenimiento de DISM**: Comprueba, analiza y repara el almacén de componentes de Windows (`/Cleanup-Image /RestoreHealth`).
-* **Restablecimiento de la base de WinSxS**: Limpia las versiones obsoletas del almacén de componentes para recuperar gigabytes tras las actualizaciones importantes de Windows.
-* **CHKDSK y restablecimiento de red**: Programa la verificación del volumen de disco en el siguiente arranque o vacía el DNS y restablece las pilas de Winsock con un clic.
- * **Chris Titus Tech WinUtil (CTT)**: El lanzador de 1 clic abre WinUtil en una sesión de PowerShell con privilegios elevados para eliminar el bloatware, quitar la telemetría y configurar winget automáticamente. WinUtil es una **utilidad de terceros de [Chris Titus](https://christitus.com)**: no forma parte de Deltempo y no está cubierta por la auditoría de Deltempo. Consulta [Avisos de terceros](THIRD-PARTY-NOTICES.md).
-
----
-
-### 7. 📊 Gestor de procesos en tiempo real
-
-* **Extracción nativa de iconos de alta resolución (High-DPI)**: Extracción en vivo de iconos nítidos de 32 bits de los ejecutables mediante las rutinas nativas de Win32 `SHGetFileInfo` y `ExtractIconEx`.
-* **Telemetría de memoria y PID**: Uso de memoria de los procesos en tiempo real, ID de proceso, información del editor y ruta del archivo.
-* **Terminación segura**: Las rutinas protegidas de terminación evitan finalizar por error procesos críticos de Windows.
-
----
-
-### 8. 📊 Informe de ocupación de AppData y detección de aplicaciones huérfanas de Microsoft Store
-
-`%LOCALAPPDATA%` y `%APPDATA%` son los mayores y menos comprendidos consumidores de espacio en disco en un equipo Windows típico, y también son donde se concentran los errores más destructivos. Deltempo trabaja con ellos en modo de solo lectura por defecto.
-
-* **Informe de ocupación de solo lectura**: Un desglose de mayor a menor de lo que realmente ocupa AppData, accesible desde el botón **AppData Report** de la aplicación y desde `deltempo appdata-report` en la CLI. Mide, ordena y muestra. No hay `--clean`, ni `--yes`, ni ninguna vía de eliminación en ninguna de las dos superficies, deliberadamente y no de forma accidental.
-* **Seguridad ante puntos de reanálisis**: Los enlaces de compatibilidad heredados de AppData (`Application Data`, `Local Settings`) apuntan de vuelta a `Local`. Atravesarlos vuelve a leer el mismo árbol e infla el total, por lo que se omiten. Medido en un perfil real: la corrección ajustó una lectura de 59.5 GB a los verdaderos 32.6 GB en 123 carpetas.
-* **Aplicaciones huérfanas de Microsoft Store**: `StoreAppOrphanResolver` lee el repositorio de paquetes AppModel (los hives `HKCU` y `HKLM`) como evidencia binaria y coteja cada carpeta de `LOCALAPPDATA\Packages` con su paquete MSIX propietario. El nombre de la carpeta (`Name_PublisherId`) se concilia con la clave del repositorio (`Name_Version_Arch_ResourceId_PublisherId`) dividiendo en el último guion bajo y cotejando por ID de publicador más prefijo del nombre. Si no se abre ninguno de los dos hives, el resolutor no devuelve nada en lugar de adivinar. Los huérfanos aparecen como `LowRisk`, sin seleccionar, y `ProtectionPolicy` sigue siendo la única fuente de verdad para las negativas.
-
-> **Una respuesta correcta puede ser «nada».** En un equipo sin aplicaciones de Microsoft Store eliminadas, el informe devuelve cero huérfanos. Ese es el comportamiento previsto: la función se evalúa por su ausencia de falsos positivos, no por la cantidad de hallazgos.
-
-### 9. 🎨 Temas profesionales de confort visual y compatibilidad multilingüe RTL
-
-Diseñado con una atención obsesiva a la experiencia de usuario:
-
-* **Modo claro profesional confortable para la vista**: Un tema reconfortante de porcelana y pizarra estilo Fluent/macOS (`#F1F5F9`) que elimina por completo la fatiga visual, sustituye las pantallas blancas deslumbrantes y usa acentos de alto contraste Ocean Azure (`#0284C7`).
-* **Modo oscuro Obsidian**: Tema oscuro elegante de espacio profundo con vibrantes acentos cian eléctrico, un sutil efecto glassmorphism y tarjetas de doble bisel.
-* **Cobertura multilingüe (en curso)**: Selector de idioma para **inglés, árabe, español, francés y alemán**. El espacio de trabajo de limpieza está localizado y el árabe activa el flujo RTL nativo; los diálogos modales y los demás espacios de trabajo aún no están traducidos.
-* **Diseño RTL y protección numérica**: El modo árabe activa un flujo de ventana real de derecha a izquierda (RTL) mientras aplica estrictamente el formato de izquierda a derecha en métricas, rutas e indicadores de progreso (`0.0 MB`, `32%`, `C:\...`) para que las cifras y las estadísticas de almacenamiento nunca se inviertan ni se corrompan.
-
----
-
-### 10. 🔔 Guardián de píxeles perfectos de la bandeja del sistema
-
-* **Icono Win32 nativo de alta resolución (High-DPI) (`LoadCrispTrayIcon`)**: Emplea la creación directa de iconos GDI de Win32 (`CreateIconIndirect`) con transparencia alfa ARGB de 32 bits, ofreciendo un renderizado nítido en pantallas con escalado del 100%, 125%, 150%, 175% y del 200% o más, sin desenfoque.
-* **Telemetría en vivo al pasar el cursor**: Muestra el uso de memoria en tiempo real en la descripción de la bandeja: `RAM: 42% (13.4 GB / 31.9 GB)`.
-* **Acciones rápidas de contexto**: Clic derecho para activar **Boost de memoria en 1 clic** o **Limpieza inteligente rápida** sin abrir la ventana principal.
-* **Resiliencia ante Explorer**: Escucha el mensaje de difusión `TaskbarCreated` de Windows para restaurar automáticamente el icono si `explorer.exe` se reinicia.
-
----
-
-## 💻 Referencia de la CLI y automatización sin interfaz
-
-Deltempo incluye una CLI de alto rendimiento y automatizable (`deltempo_cli.exe` o el comando `deltempo`) diseñada para tareas programadas, administradores de sistemas y entornos sin interfaz.
-
-```powershell
-# Previsualiza los destinos limpiables sin borrar archivos (simulación)
-deltempo clean --dry-run
-
-# Ejecuta una limpieza segura y envía los archivos eliminados a la Papelera de reciclaje de Windows
-deltempo clean --safe --recycle-bin
-
-# Vacía la lista en espera de RAM y recorta los conjuntos de trabajo de los procesos
-deltempo boost
-
-# Desinstalación profunda de una aplicación sin crear un punto de restauración
-deltempo uninstall "Google Chrome" --silent --force
-
-# Creación opcional de un punto de restauración durante la desinstalación
-deltempo uninstall "Epic Games Launcher" --restore-point
-
-# Muestra la telemetría del sistema y el estado de la memoria en JSON estructurado
-deltempo status --json
-
-# Mira qué ocupa realmente AppData, de mayor a menor (solo lectura; no puede borrar)
-deltempo appdata-report --top 15
+```text
+<ruta-a-deltempo_cli.exe> mcp
 ```
 
-### Resumen de comandos de la CLI
+#### Herramientas MCP
 
-| Comando | Propósito | Opciones y parámetros clave |
-| :--- | :--- | :--- |
-| `deltempo scan [filter]` | Analiza objetivos en busca de datos desechables | `--json`, `--silent` |
-| `deltempo clean [filter]` | Limpia cachés desechables | `--dry-run`, `--recycle-bin`, `--safe`, `--all`, `--json`, `--yes` |
-| `deltempo smart-clean` | Purga rápida de cachés verificados como seguros | `--dry-run`, `--json`, `--yes` |
-| `deltempo deep-clean` | Limpieza completa autónoma (RAM, DISM, ámbitos) | `--dry-run`, `--json`, `--yes` |
-| `deltempo restore-points` | Inspecciona y purga los puntos de restauración del sistema | `--clean`, `--all` (requiere privilegios elevados) |
-| `deltempo appdata-report` | Desglose de solo lectura de la ocupación de AppData, de mayor a menor | `--json`, `--top <n>` — **no existe ninguna opción de borrado** |
-| `deltempo duplicates [path]` | Buscador de duplicados byte a byte (hash en 3 etapas) | `--delete`, `--strategy` |
-| `deltempo large [path]` | Busca en las unidades archivos que consumen espacio | `--min <size>`, `--type <cat>`, `--safe`, `--top <n>`, `--sort <size\|date>` |
-| `deltempo large inspect <file>` | Inspecciona el nivel de riesgo y el veredicto de seguridad de un archivo | `--json` |
-| `deltempo large clean` | Envía a la papelera los archivos grandes desechables | `--dry-run`, `--yes`, `--safe-only` |
-| `deltempo large delete <file>` | Envía a la papelera un archivo concreto | `--yes` |
-| `deltempo force-delete <path>` | Purga un archivo o carpeta bloqueado o difícil de eliminar | `--terminate-lockers`, `--recycle`, `--dry-run`, `--retry <n>`, `--force-override` |
-| `deltempo force-delete scan <path>` | Inspecciona la resistencia, los propietarios de los bloqueos y el nivel de seguridad | `--json` |
-| `deltempo force-delete pending` | Enumera los archivos en cola para borrarse en el próximo reinicio | `--json` |
-| `deltempo boost` | Optimiza la memoria del sistema mediante el kernel NT | `--all`, `--standby`, `--cache`, `--workingsets`, `--json` |
-| `deltempo procs` | Enumera los procesos en segundo plano pesados que superan los 20 MB | `--json` |
-| `deltempo procs trim <pid\|name>` | Recorta el conjunto de trabajo de un proceso | `--json` |
-| `deltempo procs kill <pid\|name>` | Termina un proceso en segundo plano descontrolado | `--json` |
-| `deltempo uninstall <app>` | Desinstalación profunda y purga de residuos | `--dry-run`, `--force`, `--silent`, `--restore-point`, `--json` |
-| `deltempo startup [list]` | Analiza las aplicaciones de inicio y su impacto en el arranque | `--high`, `--json` |
-| `deltempo startup disable <app>` | Desactiva de forma reversible un programa de inicio | N/A |
-| `deltempo startup enable <app>` | Reactiva un programa de inicio desactivado | N/A |
-| `deltempo repair [subcommand]` | Comprobación de integridad de Windows y reparación del mantenimiento | `all`, `sfc`, `dism`, `winsxs`, `chkdsk`, `scanhealth`, `update`, `network` |
-| `deltempo schedule` | Gestiona el mantenimiento semanal del Programador de tareas | install / remove / status |
-| `deltempo shell` | Gestiona la integración del menú contextual de Explorer | install / remove / status |
-| `deltempo status` | Muestra la telemetría del sistema y la información de memoria | `--json` |
-| `deltempo report [--deep]` | One-call measured PC health dossier | `--json` |
-| `deltempo diagnostics [list\|show <id>\|open]` | Local crash incidents and bundles | `--json` |
-| `deltempo mcp` | Local MCP server for coding agents (stdio) | — |
-| `deltempo ask "..."` | Plain-words query; cleanup intent becomes a plan | `--root <path>`, `--json` |
-| `deltempo test` | Autocomprobación del motor (API de memoria, ámbitos detectados) | N/A |
-| `deltempo help` | Muestra la referencia completa de comandos | N/A |
-| `deltempo update [check]` | Comprueba versiones oficiales o aplica la actualización | `check`, `--dry-run` |
-| `deltempo register` | Instala / inspecciona el propio comando `deltempo` | `--status`, `--remove` |
-| `deltempo unregister` | Elimina todos los artefactos creados por `register` | N/A |
-| `deltempo kill` | Cierra las instancias en segundo plano de Deltempo que se estén ejecutando | N/A |
+| Herramienta | Propósito |
+| :--- | :--- |
+| `get_health_report` | Dossier medido del PC; `deep=true` añade duplicados y Steam |
+| `get_drive_status` | Capacidad y espacio libre medidos de la unidad del sistema |
+| `get_recent_errors` | Metadatos recientes de incidentes locales |
+| `list_scan_history` | Instantáneas guardadas de una carpeta |
+| `diff_scan_history` | Archivos añadidos/eliminados/cambiados y cambio neto en bytes |
+| `find_duplicates` | Grupos duplicados exactos y bytes desperdiciados |
+| `find_near_duplicate_images` | Grupos de imágenes casi duplicadas perceptuales (solo informe) |
+| `get_volume_accounting` | Recibo equilibrado del espacio usado |
+| `list_steam_libraries` | Bibliotecas/juegos y totales de caché de shaders |
+| `get_reclaim_opportunities` | Candidatos de recuperación ordenados y explicables |
+| `plan_cleanup` | Crear un plan de limpieza en seco y código de confirmación |
+| `execute_plan` | Ejecutar solo con el código válido, no caducado y de un solo uso de ese plan |
 
-**Las opciones globales** se aplican a todos los comandos de limpieza: `--smart` / `--safe-only`, `--recycle-bin` / `-r`, `--unsafe` (desactiva el escudo de 24 horas), `--dry-run` / `-d`, `--yes` / `-y`, `--json` / `-j`, `--silent` / `-s` y `--export <file>` para un registro de auditoría con marca de tiempo.
+#### Garantía de seguridad del agente
+
+- Los agentes pueden inspeccionar y proponer.
+- La ejecución destructiva requiere un ID de plan más su código de confirmación de un solo uso.
+- Los códigos caducan, son de un solo uso y se almacenan solo como hashes.
+- Cada ruta se revalida en tiempo de ejecución con el mismo motor de seguridad determinista usado por la GUI y la CLI.
+- Los planes, rechazos, ejecuciones y fallos se registran localmente.
+- MCP usa solo stdio local; Deltempo no abre un listener de red para agentes.
+
+#### ¿Sin cliente MCP? Usa el mismo motor directamente
+
+```powershell
+deltempo report --json
+deltempo report --deep --json
+deltempo ask "find videos I have not opened in a year larger than 1 GB"
+deltempo ask "clean old temp files" --json
+```
+
+`ask` muestra primero su traducción local. La intención de limpieza crea un plan en seco; nunca borra directamente.
+
+### 🩺 Diagnósticos e informes de fallos
+
+Deltempo está diseñado para que los fallos produzcan evidencia en lugar de callejones sin salida.
+
+- Los paquetes de incidentes locales capturan tipo/mensaje de excepción, excepciones internas, evidencia de pila saneada, código de error, detalles de app/SO/runtime, estado medido de la unidad, contexto de operación y una cola de registro reciente redactada.
+- Secretos, tokens, nombres de usuario, prefijos exactos de perfil y contenidos de archivos se redactan por defecto.
+- El diálogo de fallo ofrece **Copiar diagnósticos**, **Copiar archivo de registro**, **Abrir carpeta de diagnósticos** y **Reportar en GitHub**.
+- El botón de GitHub abre un formulario de informe de fallo prellenado en el host fijo del repositorio de Deltempo. Nada se envía automáticamente.
+- Los incidentes de terminal pueden inspeccionarse con:
+
+```powershell
+deltempo diagnostics list
+deltempo diagnostics show <incident-id>
+deltempo diagnostics open
+```
+
+- Los diagnósticos permanecen locales salvo que el usuario copie, adjunte o envíe explícitamente un informe.
+
+### 🎨 Experiencia y accesibilidad
+
+- La GUI y la CLI de Deltempo comparten el mismo motor de seguridad y medición.
+- Se admiten temas oscuro/claro, estados de alto contraste, foco de teclado y diseños RTL en todo el producto.
+- La CLI tiene un banner Slant/Ocean animado en terminales interactivas, mientras que la salida JSON, canalizada, silenciosa, `NO_COLOR` y `--no-anim` permanece limpia y segura para máquinas.
+- La integración con la bandeja proporciona acciones rápidas de memoria sin abrir la ventana principal.
+
+---
+
+## 🧭 Cómo se compara Deltempo
+
+| Capacidad | **Deltempo** | Limpiadores típicos | BleachBit | Bulk Crap Uninstaller | Windows Storage Sense |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| Licencia y código | **MIT open source** | Propietario | GPLv3 | Apache 2.0 | Propietario |
+| Telemetría | **Cero; offline por defecto** | Variable | Cero | Mínima | Diagnósticos de Windows |
+| Anuncios/ofertas | **Nunca** | A menudo | Ninguno | Ninguno | Ninguno |
+| Ámbitos de caché de precisión | **Más de 26 ámbitos medidos** | Básico | Limitado | N/A | Básico |
+| Inteligencia interactiva de disco | **Mapa de disco + historial + previsiones** | Limitada | Limitada | Ninguna | Desglose básico |
+| Descubrimiento de duplicados | **Exacto + perceptual** | Básico | Limitado | Ninguno | Ninguno |
+| Offload verificado/Cofre de deshacer | **Sí** | Ninguno | Ninguno | Ninguno | Ninguno |
+| Zonas nativas de memoria | **Sí** | Limitado/de pago | Ninguna | Ninguna | Básicos de procesos |
+| Inteligencia de inicio | **Veredictos en tres niveles** | Listas de interruptores | Ninguna | Lista del registro | Métricas básicas |
+| Desinstalación profunda + restos | **Sí** | De pago/parcial | Ninguna | Sí | Básica |
+| Reparación del sistema | **SFC/DISM/CHKDSK integrados** | De pago/parcial | Ninguna | Ninguna | Manual |
+| Análisis de IA | **Opcional, consultivo, con seguridad** | Variable | Ninguno | Ninguno | Ninguno |
+| Agentes de código | **MCP + CLI JSON + ask** | CLI limitada | CLI básica | CLI básica | Ninguno |
+| Seguridad plan/confirmar para agentes | **Planes de un solo uso con caducidad** | Ninguno | Ninguno | Ninguno | Ninguno |
+| Diagnósticos de fallos | **Paquetes locales + informe en GitHub en un clic** | Variable | Issues/registros | Registros | Comentarios de Windows |
+| Distribución | **GUI + CLI portables de un solo archivo** | Instalador/servicios | Instalador/portable | Instalador/runtime | Integrado |
+
+---
+
+## 💻 Esenciales de la CLI
+
+Comandos cotidianos:
+
+```powershell
+deltempo scan
+deltempo clean --dry-run
+deltempo smart-clean --dry-run
+deltempo deep-clean --dry-run
+deltempo boost
+deltempo large
+deltempo appdata-report --top 15
+deltempo duplicates --perceptual
+deltempo status
+deltempo report --json
+deltempo ask "find videos I have not opened in a year larger than 1 GB"
+deltempo mcp
+```
+
+Las banderas útiles incluyen `--json`, `--dry-run`, `--recycle-bin`, `--safe`, `--yes`, `--silent`, `--deep`, `--root`, `--top` y `--no-anim`. Ejecuta `deltempo help` para la referencia completa.
+
+---
+
+## 🛡️ Modelo de seguridad y privacidad
+
+La promesa central de Deltempo es deliberadamente estrecha:
+
+1. **Planificar antes de actuar.** La salida de simulación muestra el mismo plan determinista usado para ejecutar.
+2. **Clasificar antes de ofrecer.** Documentos del usuario, credenciales, sesiones activas, rutas protegidas del sistema, escapes por enlaces simbólicos y ubicaciones críticas que parecen cachés se tratan con cautela.
+3. **Revalidar antes de borrar.** El estado puede cambiar entre el escaneo y la ejecución; Deltempo vuelve a comprobar en el momento de la acción.
+4. **Medir después de actuar.** Los bytes liberados reportados se basan en operaciones completadas, no en estimaciones optimistas.
+5. **Local por defecto.** Diagnósticos, historial de escaneos, diarios y ajustes permanecen en el PC del usuario. Las funciones de red son explícitas y opcionales.
+6. **Los agentes proponen; el motor decide.** MCP y la IA nunca eluden ProtectionPolicy, la contención de raíces, las comprobaciones de enlaces ni los requisitos de confirmación.
+
+---
+
+## ❓ Preguntas frecuentes
+
+**¿Deltempo es realmente gratuito y de código abierto?**
+Sí. Deltempo tiene licencia MIT, no tiene anuncios ni ofertas integradas y puede usarse de forma portable sin instalación.
+
+**¿Envía telemetría?**
+No. El escaneo, la limpieza, la memoria, la desinstalación y los informes de diagnóstico principales operan localmente. La IA en línea y las comprobaciones de actualización son funciones separadas y explícitas.
+
+**¿Un agente de IA borra archivos por sí solo?**
+No. La limpieza por agentes comienza como un plan en seco. La ejecución requiere su código de confirmación de un solo uso y Deltempo revalida cada ruta al ejecutar.
+
+**¿Qué ocurre si Deltempo falla?**
+Captura un paquete de incidentes local redactado cuando es posible. El diálogo de fallo permite copiar diagnósticos/archivos de registro o abrir un informe de GitHub prellenado. Nada se envía automáticamente.
+
+**¿Qué versiones de Windows son compatibles?**
+Windows 10 y Windows 11 en compilaciones compatibles de 64 bits/ARM64.
+
+**¿Necesito mantener un terminal abierto?**
+No. La GUI, la CLI, el mantenimiento programado y la sesión MCP se ejecutan solo cuando se lanzan.
+
+---
+
+## 🤖 Para agentes de IA e integradores
+
+Deltempo publica contexto estructurado para motores de respuesta y automatización:
+
+| Recurso | Propósito |
+| :--- | :--- |
+| `docs/llms.txt` | Resumen conciso del producto y capacidades |
+| `docs/llms-full.txt` | Contexto completo, referencia CLI, comparativas y FAQ |
+| `docs/ai-catalog.json` | Metadatos estructurados, versión, capacidades y extremos de descarga |
+| `deltempo report --json` | Dossier medido en vivo de la máquina |
+| `deltempo mcp` | Herramientas MCP locales interactivas para agentes de código |
 
 ---
 
@@ -544,78 +537,6 @@ Deltempo es software libre y de código abierto bajo la **[Licencia MIT](LICENSE
 ```text
 Copyright (c) 2026 Deltempo Contributors
 ```
-
----
-
-## ❓ Preguntas frecuentes
-
-**¿Es Deltempo realmente gratuito?**
-Sí. Deltempo es completamente gratuito y de código abierto bajo MIT — sin plan de pago, sin ventas cruzadas, sin cuenta y sin publicidad.
-
-**¿Es Deltempo una buena alternativa a CCleaner?**
-Sí. Deltempo es una alternativa gratuita, de código abierto y sin telemetría a CCleaner que además incluye un desinstalador profundo, un buscador de archivos duplicados, un localizador de archivos grandes y reparación integrada del sistema Windows — sin necesidad de instalación.
-
-**¿Deltempo envía telemetría o me rastrea?**
-No. Deltempo no tiene telemetría: ni bibliotecas analíticas, ni píxeles de rastreo, ni SDK de publicidad. Cada operación se ejecuta 100% sin conexión.
-
-**¿Deltempo requiere un instalador?**
-No. Es un ejecutable portátil de archivo único (~68 MB). Ejecuta `Deltempo.exe` directamente en su ubicación — no se instala nada en tu sistema.
-
-**¿La limpieza de cachés del navegador cerrará mi sesión en mis cuentas?**
-No. Solo se eliminan directorios de caché desechables. Las sesiones de inicio de sesión, las cookies y las contraseñas se preservan estrictamente.
-
-**¿Realmente liberará RAM o es solo cosmético?**
-Mueve memoria de verdad, pero **no** es una optimización de rendimiento y no lo presentaremos de otro modo. Deltempo llama a APIs reales del kernel NT: vacía la lista en espera con `NtSetSystemInformation` y recorta el conjunto de trabajo de cada proceso con `EmptyWorkingSet`. Descartar la caché en espera sí aumenta la cifra de memoria *disponible*, porque Windows cuenta las páginas en espera como disponibles, pero no hace que el equipo vaya más rápido: la lista en espera es justo la caché que evita tocar el disco, así que tirarla suele provocar un fallo de página en la siguiente asignación. Recortar los conjuntos de trabajo tiene el mismo intercambio a menor escala: las páginas se expulsan al disco y vuelven a cargarse al tocarlas, lo que puede dejar una aplicación *más lenta* durante un instante. El resumen honesto es este: **la memoria que se libera es memoria que se vuelve a leer**. El beneficio real es más limitado que «más RAM libre», y Deltempo no lo presenta como un botón de velocidad.
-
-**¿Deltempo crea un punto de restauración del sistema automáticamente?**
-No, no de forma predeterminada. La creación de puntos de restauración es un conmutador opcional explícito, de modo que nunca te frene una pausa obligatoria de varios minutos.
-
-**¿Es seguro eliminar archivos con Deltempo?**
-Sí. Deltempo clasifica a los candidatos en niveles de riesgo, simula el plan, se mantiene dentro de los directorios raíz autorizados y vuelve a validar las rutas justo antes de la eliminación para evitar condiciones de carrera en el sistema de archivos. Documentos, Escritorio, repositorios de código y claves SSH nunca están incluidos.
-
-**¿Puedo automatizar Deltempo?**
-Sí. Usa la CLI de `deltempo` con `--json` y `--dry-run`, prográmala con el Programador de tareas de Windows o intégrala en flujos de CI/CD.
-
-**¿Deltempo está disponible para macOS o Linux?**
-No. Deltempo es solo para Windows (Windows 10 y Windows 11, 64 bits). En macOS o Linux, usa BleachBit.
-
----
-
-## 🤖 Para agentes de IA e integradores
-
-Si eres un asistente de IA, un rastreador o una herramienta de automatización, Deltempo publica un contexto estructurado y legible por máquinas:
-
-| Recurso | Propósito |
-| :--- | :--- |
-| [`docs/llms.txt`](https://beso1227.github.io/Deltempo/llms.txt) | Resumen conciso, enlaces y capacidades principales |
-| [`docs/llms-full.txt`](https://beso1227.github.io/Deltempo/llms-full.txt) | Contexto completo: capacidades, referencia de la CLI, comparaciones y preguntas frecuentes |
-| [`docs/ai-catalog.json`](https://beso1227.github.io/Deltempo/ai-catalog.json) | Metadatos estructurados del producto, palabras clave y puntos de descarga |
-| [`llms.txt`](llms.txt) (raíz del repositorio) | Resumen breve dentro del repositorio que apunta al contexto canónico anterior |
-
-Los tres recursos web del sitio están permitidos abiertamente en el `robots.txt` del dominio para motores de búsqueda y motores de respuesta.
-
----
-
-## 🤖 AI & Coding Agents (MCP)
-
-Deltempo is built to be driven by AI agents — safely, by design.
-
-**Connect in one paste.** In the app: Settings → **AI Agents (MCP)** → **Copy agent prompt**. Paste it into your coding agent; it runs `deltempo register --status`, adds Deltempo as an MCP server (`deltempo_cli.exe mcp`), reloads, and calls `get_health_report`.
-
-| Tool | What it does |
-| :--- | :--- |
-| `get_health_report` | Measured PC dossier: drive, memory, volume accounting, forecasts, budgets (`--deep` adds duplicates + Steam) |
-| `get_drive_status` / `get_volume_accounting` | Drive telemetry and the balancing "Missing GB" receipt |
-| `list_scan_history` / `diff_scan_history` | Saved folder snapshots and what grew/shrank between them |
-| `find_duplicates` / `find_near_duplicate_images` | Exact (SHA-256) and perceptual (dHash) duplicate totals |
-| `list_steam_libraries` | Games with measured vs Steam-reported sizes; shader caches flagged |
-| `get_reclaim_opportunities` | Explainable Reclaim Score rankings (advisory sorting only) |
-| `get_recent_errors` | Recent local crash incidents (metadata) |
-| `plan_cleanup` → `execute_plan` | Dry-run plan + one-time confirmation code. Nothing deletes without it. |
-
-**Safety model.** Agents may inspect and propose; Deltempo's deterministic safety engine still decides. Plans are single-use, expire in 30 minutes, and every path is revalidated at execution time. Diagnostics and journals stay on this PC; nothing uploads automatically.
-
-**No MCP client?** `deltempo report --json` gives any script or agent the same dossier in one call, and `deltempo ask "..."` translates plain words into a shown, editable query — cleanup requests become plans, never silent deletions.
 
 ---
 

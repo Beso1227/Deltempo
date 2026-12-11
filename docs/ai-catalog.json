@@ -4,7 +4,7 @@
   "name": "Deltempo",
   "alternateName": ["WinTempCleaner", "Deltempo Disk Cleaner", "Deltempo PC Cleaner", "Deltempo Memory Optimizer"],
   "version": "4.1.0",
-  "description": "Free, portable, open-source Windows disk cleaner, RAM optimizer, deep app uninstaller, and duplicate file finder. Zero telemetry, 100% local, no installer required.",
+  "description": "Free open-source Windows cleaner & memory optimizer — a zero-telemetry CCleaner alternative built for the AI era. Built-in AI analysis and full control by coding agents via MCP, with Disk Map, scan history, verified offload/Undo Vault, duplicates, deep uninstaller, and crash diagnostics. Winget · Scoop · one-line PowerShell.",
   "applicationCategory": "UtilitiesApplication",
   "operatingSystem": "Windows 10, Windows 11 (x64 and ARM64)",
   "license": "MIT",

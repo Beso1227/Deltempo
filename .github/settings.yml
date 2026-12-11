@@ -8,7 +8,7 @@
 
 repository:
   name: Deltempo
-  description: "Deltempo: Free, open-source disk cleaner & RAM optimizer for Windows 11/10 - a zero-telemetry CCleaner alternative. Reclaim 10-40+ GB from temp files, AppData junk & GPU shader caches. Deep uninstaller, duplicate finder, treemap disk analyzer. No install, GUI + CLI."
+  description: "Deltempo: Free open-source Windows cleaner & memory optimizer — a zero-telemetry CCleaner alternative built for the AI era. Built-in AI analysis and full control by coding agents via MCP, with Disk Map, scan history, verified offload/Undo Vault, duplicates, deep uninstaller, and crash diagnostics. Winget · Scoop · one-line PowerShell."
   homepage: https://beso1227.github.io/Deltempo/
   topics:
     - ccleaner-alternative

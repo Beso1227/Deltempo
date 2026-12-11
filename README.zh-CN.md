@@ -21,7 +21,7 @@
     <a href="README.ja.md">🇯🇵 日本語</a>
   </p>
 
-  <p><strong>适用于 Windows 10 与 11 的免费开源磁盘清理与 RAM 优化工具。回收 10–40+ GB 的临时文件、AppData 垃圾与 GPU 着色器缓存——外加深度应用卸载器与重复文件查找器。零遥测、无广告、无需安装程序。</strong></p>
+  <p><strong>免费开源的 Windows 清理与内存优化工具 —— 一款为 AI 时代打造、零遥测的 CCleaner 替代品。内置 AI 分析，并可通过 MCP 由编码代理全面控制。包含磁盘地图、扫描历史、已验证卸载/撤销保险库、重复文件、深度卸载器与崩溃诊断。Winget · Scoop · 一行 PowerShell 安装。</strong></p>
 
   <p>
     <a href="https://github.com/Beso1227/Deltempo/releases/latest/download/Deltempo.exe"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/badges/download-windows.svg"><img alt="下载最新版 Deltempo（Windows）" src="docs/assets/badges/download-windows.svg" height="48" /></picture></a>
@@ -89,296 +89,289 @@
 
   <a id="at-a-glance"></a>
 
-## 概览
+## 首款为 AI 时代打造的 Windows 清理应用
 
-| 属性 | 详情 |
-| :--- | :--- |
-| **官方网站** | [beso1227.github.io/Deltempo](https://beso1227.github.io/Deltempo/) |
-| **平台** | Windows 10 与 11（64 位 / x64） |
-| **版本** | v4.1.0（正式发布版） |
-| **许可证** | 开源（[MIT](LICENSE)） |
-| **界面** | 现代桌面 GUI（WPF Fluent）与无界面终端 CLI |
-| **分发方式** | 便携式单文件可执行程序（自包含，无需安装程序） |
-| **测试覆盖** | 1872 项自动化测试（100% 通过率，0 失败，0 跳过），对抗性文件系统模糊测试 |
-| **CLI 可用性** | `deltempo` 命令在 GUI 首次启动时自动自安装 —— 无需手动配置 |
-| **遥测** | 零遥测。扫描、清理、内存与卸载操作 100% 离线执行 |
-| **安全引擎** | 两阶段规划（`SCAN → PLAN → PROTECT → REVALIDATE → CLEAN`），含 5 级风险分层与事务日志 |
-| **有意拒绝** | 那些看似缓存、实则承载关键状态的路径，绝不会被列为清理目标 —— MSI 源缓存、按用户安装的 .NET SDK、裸驱动厂商根目录、Cargo 的 `registry\src`、Audacity 会话恢复数据。参见 [§2.1](#21-what-deltempo-refuses-to-delete)。 |
-| **AppData 占用报告** | 只读的 AppData 空间占用报告，按体积从大到小排列，可在应用内或通过 `deltempo appdata-report` 使用。它只做报告：两个入口都不存在任何删除路径。 |
-| **应用卸载器** | 批量静默卸载、BCU 引擎、残留 AppData/注册表痕迹清理、对损坏应用强制擦除 |
-| **还原点** | 可选的卸载前 Windows 系统还原点（由用户控制，默认关闭） |
-| **服务智能分析** | 回答：*"禁用它会不会出问题？"* —— 通过 3 级安全判定、离线启发式规则与多模型 AI |
-| **进程管理器** | 实时进程列表，支持高 DPI 应用图标的即时提取与内存占用分析 |
-| **WinUtil 集成** | [Chris Titus Tech WinUtil](https://christitus.com/win)（CTT）的一键提权启动器，作者为 Chris Titus |
-| **内存引擎** | 原生 Windows NT 内核调用（`NtSetSystemInformation`、`EmptyWorkingSet`） |
-| **偏好设置中心** | 分类式 4 标签控制中心（*更新*、*常规*、*内存*、*存储与安全*） |
-| **托盘守护** | 高 DPI 原生 Win32 图标（`LoadCrispTrayIcon`），带实时 RAM 遥测与一键加速 |
-| **主题与无障碍** | 专业护眼的瓷白浅色模式、黑曜石深色模式，以及完整的阿拉伯语 RTL 布局安全保障 |
-| **更新** | 经密码学校验（SHA-256）的稳定版与 Beta 发布通道，支持原子化暂存 |
+**Deltempo 将精密 Windows 清理工具、深度卸载工具、实时进程/启动管理器、原生 NT 内核内存优化、系统修复工具、经实测的磁盘情报，以及编程智能体控制层整合到一款可移植的开源应用中。**
 
+> **AI 智能体会检查并提出方案。Deltempo 的确定性安全引擎决定什么可以发生。**
 
-**Deltempo is the first Windows cleaning app built for the AI era** — with built-in AI analysis **and** full control by coding agents via MCP. AI agents inspect and propose; Deltempo's deterministic safety engine decides what can happen. Every destructive agent action goes through a dry-run plan and an explicit confirmation code, and every number Deltempo reports is measured — or explicitly marked unavailable.
-
-One prompt connects any coding agent (Claude, Cursor, Copilot, and friends): Settings → **AI Agents (MCP)** → **Copy agent prompt**, paste it to your agent, and it finds the CLI, writes its own MCP config, and introduces itself with a health report. No separate server to install: `deltempo mcp` is a mode of the same portable CLI binary.
+只需粘贴一次，即可连接任意兼容 MCP 的编程智能体——设置 → **AI 智能体（MCP）** → **复制智能体提示词**——智能体便能检查你的电脑、解释什么占用了空间、对可回收机会进行排序，并准备试运行清理计划。未经明确的一次性确认码，任何内容都不会被删除。每一个数字都是实测的、由实测数据推导的，或明确标记为不可用。
 
 ---
 
-## Deltempo 是什么？
+## Deltempo 为何存在
 
-**Deltempo** 是一款现代化、高性能的开源 Windows 维护套件，旨在安全地回收存储空间、彻底卸载顽固软件、监控启动项对开机的影响，并优化系统内存。它会清除可丢弃的应用缓存、孤立的安装程序残留、构建产物与过期的系统日志，同时绝不触碰个人文档、浏览器凭据或关键操作系统组件。
+大多数清理工具要求你信任一个黑箱。Deltempo 的构建理念恰恰相反：
 
-传统清理工具往往如同不透明的黑盒，会捆绑广告软件，或在注册表中留下深层残留。Deltempo 基于**安全优先架构**构建：候选路径会被归入明确的风险等级，删除前先进行模拟，被限制在授权目录范围内，并在移除前即时重新校验，以防范文件系统竞态条件。
-
-除磁盘清理外，Deltempo 还包含底层 Windows NT 内核内存管理工具，可通过官方 Win32 与 NT 系统调用刷新备用页列表并修剪非活动工作集。
-
----
-
-## ⚔️ Deltempo 与竞品对比
-
-大多数 Windows 清理与优化工具要么捆绑商业广告软件，要么需要侵入式的后台服务，要么将核心功能锁在付费订阅之后，要么依赖过时的代码库。
-
-Deltempo 完全开源、零遥测、无需安装，并提供端到端的套件，将精准清理、深度根除式软件卸载、内核级内存管理与启动服务智能分析融为一体。
-
-| 能力 / 特性 | **Deltempo** | **CCleaner** | **BleachBit** | **Bulk Crap Uninstaller** | **Windows 存储感知** |
-| :--- | :---: | :---: | :---: | :---: | :---: |
-| **许可证与代码库** | **MIT 开源（C# 14 / .NET 10）** | 专有 / 商业 | GPLv3 开源（Python/GTK） | Apache 2.0 开源（.NET） | 专有（Microsoft） |
-| **遥测与隐私** | **零遥测（100% 离线）** | ⚠️ 追踪器与数据收集 | ✅ 零遥测 | 少量遥测 | Windows 诊断遥测 |
-| **捆绑广告 / 推销** | **无 / 从不** | ⚠️ 历史上曾捆绑广告与推销 | 无 | 无 | 无 |
-| **内存引擎** | **原生 NT 内核（`NtSetSystemInformation`）** | ⚠️ 基础（仅付费 Pro） | ❌ 无 | ❌ 无 | ❌ 无 |
-| **深度应用卸载器** | **静默批量 + 残留根除** | ⚠️ 基础（深度清理需付费 Pro） | ❌ 无 | ✅ 全面 | ❌ 仅基础添加/删除 |
-| **可选还原点** | **可选（用户选择，默认关闭）** | ⚠️ 自动 / 付费功能 | ❌ 无 | 可选 | 手动系统开关 |
-| **启动服务智能分析** | **是（"禁用会不会出问题？" 三级判定）** | ❌ 仅提供开/关切换的列表 | ❌ 无 | 详细的注册表列表 | 基础的任务管理器指标 |
-| **残留痕迹清扫器** | **AppData、ProgramData、注册表与快捷方式** | ⚠️ 仅付费 Pro | ❌ 无 | ✅ 手动注册表搜索 | ❌ 无 |
-| **开发者与着色器缓存** | **NuGet、npm、pip、Cargo、Gradle、GPU 着色器** | ❌ 仅浏览器与 Windows | ⚠️ 部分支持 | ❌ 无 | ❌ 无 |
-| **大文件发现** | **AI 分类（>50MB，风险分级）** | ❌ 基础文件搜索 | ❌ 无 | ❌ 无 | 基础的磁盘分布统计 |
-| **系统文件修复** | **内置 SFC、DISM 与 CHKDSK** | ❌ 独立付费工具 | ❌ 无 | ❌ 无 | 手动命令提示符 |
-| **WinUtil（Chris Titus）集成** | **一键提权启动**（Chris Titus 的第三方项目） | ❌ 无 | ❌ 无 | ❌ 无 | ❌ 无 |
-| **现代界面与护眼体验** | **黑曜石深色与瓷白浅色（WPF）** | 过时 / 杂乱 | 老旧的 GTK2/3 界面 | 老旧的 WinForms 界面 | Windows 内置设置 |
-| **完整 CLI 对等能力** | **是（`deltempo` CLI 支持 `--json` 与试运行）** | ⚠️ 有限的命令开关 | 基础 CLI | 基础 CLI | ❌ 无 |
-| **分发方式** | **便携式单文件（68 MB，无需安装程序）** | 需要安装程序与后台服务 | 安装程序或便携 zip | 需要安装程序与运行时 | 内置于操作系统 |
+- **实测，绝不虚构。** 扫描总计来自实际遍历。未知项会被点名。“已回收”表示执行后已验证——而不是从清理前估算中复制。
+- **删除前先安全。** 文件会被分类为不同的风险等级，先制定计划，限定在已授权的根目录内，对近期修改过的文件进行保护，并在删除前立即重新验证。
+- **无需安装。** Deltempo 是一款可移植的单文件 GUI，外加一个配套的控制台 CLI。无账户、无广告、无捆绑优惠、无后台服务、无遥测。
+- **人类和智能体使用相同的事实。** GUI、JSON CLI、`ask` 命令、健康报告和 MCP 服务器都公开相同的实测状态和安全决策。
+- **修复路径保持可见。** 当某个文件或位置不能被触碰时，Deltempo 会解释拒绝原因，而不是悄悄隐藏或猜测。
 
 ---
 
-## 🌟 核心功能详解
+## 全部功能一览
 
-### ✨ What's new in 4.1.0 — built for the AI era
+### 🧹 精密存储清理 — 26+ 个范围
 
-- **Disk Map** — see every byte: pick any folder and size every file by its bytes (Treemap, Sunburst, Circles, and an isometric Disk City where height means staleness). Drill with breadcrumbs, filter with a query grammar (`size>500mb ext:mp4 used>1y`), watch live changes, and export CSV/SVG/PNG.
-- **History that explains itself** — every scan is saved. Trends show what grew and shrank, folder budgets project breach dates, and the **Missing GB receipt** balances used space line-by-line with an explicit Unaccounted gap — never a made-up number.
-- **Verified moves** — **Offload** copies to another drive, verifies every byte by SHA-256 read back from the destination, writes a manifest, and only then recycles the original. The opt-in **Undo Vault** keeps verified copies before batch recycling so a run can be restored byte-for-byte even after the Recycle Bin is emptied.
-- **Duplicate hunting, two engines** — exact duplicates by staged SHA-256, plus **perceptual near-duplicates** (dHash) for resized/re-encoded images. Report-only by design.
-- **Explainable Reclaim Score** — ranks reclaim opportunities by size, age, regenerability, duplicates, download marks, and backups elsewhere; unmeasured signals lower confidence instead of scoring zero. It sorts and explains — safety tiers still gate deletion.
-- **Steam, solved honestly** — real `libraryfolders.vdf` parsing, measured install size next to Steam's own figure, and only the **shader cache** ever presented as reclaimable.
-- **Misplaced-credential finder** — keys and `.env` files outside their homes, matched by name/location only. Contents are never read, and there is deliberately no delete button — only a confirmed rename into `.ssh`.
-- **Verified-speed scanning** — single-pass enumeration, 20k-file fixture in ~1.2s end-to-end, plus an opt-in NTFS **$MFT turbo** walk (admin + NTFS, honest refusal otherwise).
-- **Crash reporting that respects you** — a professional dialog with the redacted incident bundle: **Copy diagnostics**, **Copy log file**, **Open folder**, and **Report on GitHub** with a prefilled issue. Nothing uploads automatically; `deltempo diagnostics list|show|open` mirrors it in the terminal.
-- **RAM, refined** — user trim-exclusion list (Settings → Memory) on top of the protected-process refusals, and **middle-click the tray icon** to purge standby memory instantly.
-- **AutoClean with rails** — preview-only first run, per-run/weekly byte caps, an ask-first threshold, and a recorded run history. Unattended cleaning that can prove what it did.
+> 跨 Windows、浏览器、游戏、开发工具、消息应用和 Microsoft Store 应用的一次性缓存和日志——在提供清理前先进行分类。
 
-### 1. 🧹 精准 26+ 范围存储清理器
+- 26+ 个已注册范围，涵盖用户/系统临时文件、浏览器缓存、GPU 和游戏着色器缓存、开发工具包、消息/媒体缓存、日志、转储文件、缩略图、Windows Update 残留、Delivery Optimization 数据等。
+- **24 小时安全防护**选项：默认保护近期修改过的文件不被清理。
+- 在关键之处**优先试运行**，执行前提供按类别划分的预览。
+- **回收站模式**可实现可恢复删除，或仅在明确选择时才永久删除。
+- **TOCTOU 重新验证**：在取消链接前立即执行：再次检查规范路径、属性、边界和安全状态。
+- 对看似缓存但至关重要的位置**有意拒绝**——MSI 源缓存、每用户 .NET 安装根目录、仅有驱动厂商目录的根目录、Cargo 解压的源文件、Audacity 恢复数据、Defender 回滚数据和 EA Desktop 设置。
+- 根据 AppModel 存储库证据检测孤立的 Microsoft Store 应用，保守地报告，从不预先选中。
 
-Deltempo 面向系统、开发与游戏环境中的可丢弃数据，绝不触碰用户文档、有效身份验证令牌或个人设置：
+### 🗺️ 磁盘地图 — 精确查看每个字节的位置
 
-* **操作系统范围**：用户 Temp（`%TEMP%`）、Windows Temp（`C:\Windows\Temp`）、Prefetch、Windows 更新下载缓存（`SoftwareDistribution\Download`）、Windows 升级残留（`$WINDOWS.~BT`）、传递优化缓存、Windows 错误报告（`WER`）、内存转储以及字体/缩略图缓存。
-* **GPU 与游戏着色器**：NVIDIA App / GeForce Experience OTA 缓存、AMD Radeon Software 缓存、DirectX 着色器缓存（`D3DSCache`）、Vulkan 管线（`GLCache`）、Steam 着色器预缓存，以及 Epic Games 启动器网页缓存。
-* **开发生态**：NuGet v3 本地缓存、npm 缓存、pip 缓存、Rust Cargo target 缓存、Gradle 缓存、Android Studio 模拟器临时快照以及 VS Code 扩展缓存。
-* **现代浏览器与通信工具**：Chromium 配置文件（Chrome、Edge、Brave、Opera、Vivaldi、Arc）与 Gecko 配置文件（Firefox）的可丢弃缓存目录，**登录会话被严格保留**；以及 Discord、Slack 与 Spotify 的媒体缓存。
-* **安全护盾（>24 小时）**：可选的安全防护，豁免最近 24 小时内创建或修改的任何文件，以避免与正在进行的后台安装程序或运行中的编辑器冲突。
-* **TOCTOU 防护**：在删除文件之前立即校验文件边界、属性与规范路径，以消除竞态条件。
-* **孤立商店应用检测**：所属 MSIX 包已不再安装的 AppData 目录，依据二进制 `AppModel` 仓库证据识别 —— 解析包系列名称、按发布者 ID 匹配 —— 而不是依赖目录名启发式。检测结果以 `LowRisk` 报告，且绝不预先勾选为删除目标。
+> 将任意文件夹变成交互式地图：每个文件按字节大小显示，每个文件夹都可深入浏览，每次扫描都会被记录。
 
-<a id="21-what-deltempo-refuses-to-delete"></a>
+- 选择任意文件夹或驱动器。结果会以 **Treemap**、**Sunburst**、**Circles** 或等距 **Disk City** 视图呈现。
+- 点击文件夹即可深入浏览；面包屑导航可带你返回上层。
+- 按大小、时间/安全背景，或可解释的回收评分着色。
+- 尾部会折叠进“其他”分桶，但总计不变——瓷砖更少，绝不会减少所声称的字节数。
+- **扫描历史记录：** 每次扫描都会保存。比较任意两次扫描，即可查看新增、删除、增大或缩小了什么。
+- **实时监视：** 变化的文件会原位闪烁，并按观察到的增长对写入最频繁的文件进行排名。
+- **查询语法：** 使用 `size>500mb ext:mp4 used>1y` 等表达式进行筛选，并会在运行前显示自然语言翻译结果。
+- **人类尺度的工具提示：** 仅当存在足够多可比较的文件时，才根据该文件夹自身的照片/视频/音频计算上下文。
+- **导出：** CSV 数据、SVG 图表、PNG 快照或平衡卷收据。
 
-### 2.1 Deltempo 拒绝删除的内容
+### 📊 趋势、预算、预测和缺失 GB 的收据
 
-一个只知道"什么可以安全删除"的清理器是危险的，因为"临时"与"可丢弃"往往是同一个谎言。有几条路径表面上看起来与构建或下载暂存区完全一样，实际上却承载着关键状态——Deltempo 从设计上就拒绝它们：这些路径不会出现在任何范围解析器中，并且被 `ProtectionPolicy` 独立拒绝，因此没有任何设置、开关或 CLI 选项能把它们变成清理目标：
+- **趋势**图表会绘制已保存快照的总字节数，并总结自上次扫描以来的净变化。
+- **磁盘已满和预算预测**仅在有足够稳定的历史记录时才使用线性回归。历史不足、时间跨度不足一天、用量正在下降或增长杂乱无章，都会返回诚实的拒绝，而不是捏造的日期。
+- **文件夹预算**会显示已用与上限的对比，以及固定文件夹的预计超限日期。
+- **卷核算**会将总空间/已用空间/可用空间与实测项对账，这些实测项包括遍历的文件、内核内存文件、回收站、VSS 存储，以及适用时的组件存储。剩余部分被命名为**未核算**——绝不会为了看起来整齐而折入另一行。
+- **最新优先的扫描记录**让增长可归因，而不是神秘莫测。
 
-| 被拒绝的路径 | 为什么删除它会造成破坏 |
-| :--- | :--- |
-| `%ProgramData%\Package Cache`<br>`%WinDir%\Installer\$PatchCache$` | `msiexec` 执行**修复**与**卸载**已安装产品时所需的 MSI 源缓存。删除它们会在整台机器上永久破坏"修改/修复"以及"程序和功能"中的卸载路径。 |
-| `%LOCALAPPDATA%\Microsoft\dotnet` | 这是按用户安装的 .NET SDK 与运行时的**安装根目录**（`dotnet.exe` 宿主、`sdk\`、`packs\`、`shared\`），而不是缓存。只有临时的 `%TEMP%\.net` 构建暂存区才是可丢弃的。 |
-| `C:\NVIDIA`、`C:\AMD`、`C:\Intel`、`C:\Realtek` | 驱动安装程序解包时使用的裸厂商根目录。若在安装中途执行清理，会删掉安装程序尚未使用、也无法重新获取的安装负载。只有特定的暂存子目录会被列为目标。 |
-| `~\.cargo\registry\src` | `cargo build --offline` 编译时依赖的**已解压** crate 源码。其同级目录 `registry\cache` 会被清理，而 `src` 不会——因为在不同时清空两者属于全有或全无的操作，本工具的按目标清理模型无法安全地表达这一点。 |
-| `%LOCALAPPDATA%\Audacity\SessionData` | 未保存会话的**恢复**数据，而非暂存文件。删除它会毁掉那些从未保存过的、正在编辑中的录音。 |
-| `%ProgramData%\Microsoft\Windows Defender\Definition Updates\Backup` | Defender 病毒库定义的**回滚**副本。删除它们等于剥夺了在定义更新出问题时回退的能力。 |
-| `%LOCALAPPDATA%\Electronic Arts\EA Desktop\UserConfig` | EA Desktop 的应用程序设置，而不是缓存。 |
+### ♻️ 已验证的转移：卸载转移与撤销保险库
 
-这些路径被双重拒绝：既已从范围解析器中移除，*又*被 `ProtectionPolicy` 独立拒绝。因此，解析器出现回归、用户自定义的规则包或过期的设置项都无法把它们重新引入。
+- **Offload** 会将文件复制到另一驱动器，从目标位置读回并逐字节用 SHA-256 验证每个副本，写入清单，失败时回滚整个批次，然后才回收原文件。从不覆盖已有目标位置。
+- **Undo Vault** 可选地在批量回收前存储经哈希验证的副本，带大小上限、保留期修剪，并可逐字节一致地恢复（包括时间戳），即使回收站已清空。
+- 如果某个文件大到无法保护，就会让它保持未删除，而不是无保护地删除。
 
-该列表以代码形式强制执行，并由 `CleanerServiceTests` 覆盖 —— 每一条排除项都有一个测试断言该路径不存在，*同时*还有一条对应的断言，证明同一列表中真正的暂存文件依然存在，从而防止这项修复退化为过度宽泛的删除。
+### 🔍 大文件、重复文件和回收情报
 
----
+- **大文件检查器**，带 AI 分类分组、安全等级、排序、可解释的裁决、移至回收站、在资源管理器中显示，以及一次性检查。
+- **精确重复文件**分阶段查找——大小分组、文件头哈希，然后完整 SHA-256——这样扫描保持快速，又不削弱证明力。
+- **近似重复图像**使用感知 dHash 分组来查找缩放/重新编码的副本。这仅用于报告：感知相似性不会被视为字节完全相同。
+- **可解释回收评分**使用大小百分位、时间/上次使用证据、可再生性、是否存在重复文件、Windows 下载标记，以及其他位置可证明的备份来对机会进行排名。未实测的信号会降低置信度并被点名；零分绝不会替代“未知”。评分的作用是排序和解释——安全等级仍然是删除的门槛。
+- **卷核算**会公开平衡收据，而不是假装可见文件解释了每一个已用字节。
 
-### 2. 📦 深度应用卸载器与残留清扫
+### 🎮 游戏和应用情报
 
-告别顽固的预装软件、卸载到一半的残留软件，以及混乱的卸载向导：
+- **Steam 库：** 真实解析 `libraryfolders.vdf`，在 Steam 报告的大小旁边显示实测安装大小；基础安装、着色器缓存和 Workshop 内容分别实测。只有着色器缓存会被呈现为可回收，因为它会再生。
+- **AppData 占用报告：** 只读地按从大到小列出 AppData 消耗，并附带孤立 Store 应用的证据。
+- **深度应用卸载器：** 注册表和 Store 清单、静默批量移除、可选还原点、残留的 AppData/ProgramData/注册表/启动项/快捷方式清理，以及针对损坏安装程序的强制清除。
+- **错位凭据查找器：** 仅通过名称/位置查找不在其正确归属位置的类密钥文件。从不读取内容；没有删除按钮——只能在确认后重命名到其应有位置。
 
-* **统一应用清单**：同时扫描 64 位与 32 位注册表配置单元（`HKLM`、`HKCU`）以及现代 Windows 商店（AppX/UWP）包。显示实际安装大小、发布者身份验证、版本与安装日期。
-* **可选系统还原点**：与其他工具强制创建耗时 2 分钟的系统还原点或干脆跳过不同，Deltempo 把完整控制权交给用户。专属开关让你决定是否创建卸载前的还原检查点（**默认关闭**）。
-* **多应用静默批量移除**：选中多个应用即可触发无人值守卸载，无需在几十个重复的安装对话框中反复点击。
-* **深度残留清扫**：应用自身的卸载器结束后，Deltempo 的扫描器会搜寻孤立残留：
-  * 注册表分支：`HKCU\Software\<Vendor>`、`HKLM\Software\<Vendor>`、`HKLM\Software\WOW6432Node\<Vendor>`。
-  * 文件系统目录：`%LocalAppData%\<App>`、`%AppData%\<App>`、`%ProgramData%\<App>`、`%ProgramFiles%\<App>`。
-  * 启动项与开始菜单中的孤立快捷方式。
-* **对损坏软件强制擦除**：如果卸载程序已损坏、缺失或报错，Deltempo 会强制清理所有相关文件系统目录，并彻底清除其注册表项。
+### ⚡ 启动、进程和系统情报
 
----
+- 启动管理器，带影响评级和三级“禁用后会出问题吗？”裁决。
+- 通过 Deltempo 自有的注册表备份区实现可逆的启动项禁用。
+- 实时进程管理器，带内存占用、图标、发布者/路径上下文、工作集修剪和受保护的终止。
+- 使用确定性本地证据的服务/启动情报，仅在启用时才可选进行在线 AI 增强。
+- 应用描述和身份证据有助于区分真正的系统组件和可弃的启动器。
 
-### 3. ⚡ 原生 Windows NT 内核内存优化器
+### 🧠 原生 Windows 内存优化
 
-与那些只是把内存挤进交换文件、反而拖慢电脑的消费级"内存清理器"不同，Deltempo 使用的是原生且有文档记载的 Windows NT 内核系统调用：
+- 使用有据可查的 Windows/NT 机制，例如备用列表处理、工作集修剪、系统缓存处理、已修改页面处理和相关内存区域。
+- **修剪排除项：** 在设置 → 内存中固定那些绝不能被 RAM 引擎、Smart Clean 或 CLI 加速路径修剪工作集的进程。
+- 受保护进程的拒绝仍然居于核心；用户排除项是在安全规则之上增加一层，而不是取代安全规则。
+- **系统托盘中键点击**会立即清除备用内存。
+- 按压力触发和计划触发的优化选项都是实测的且感知权限。
 
-* **备用列表刷新**：以 `SystemMemoryListInformation`（类别 `80`）调用 `NtSetSystemInformation`，将未使用的缓存备用内存页冲刷回可用内存池，供高负载任务（游戏、编译、渲染）使用。
-* **非活动工作集修剪**：借助提权进程令牌（`SeProfileSingleProcessPrivilege` 与 `SeDebugPrivilege`）使用 `EmptyWorkingSet`，释放非活动后台进程遗弃的工作集。
-* **关键进程护盾**：Windows 核心组件（`csrss.exe`、`dwm.exe`、`explorer.exe`、`lsass.exe`、`services.exe`、`smss.exe`、`svchost.exe` 与 Windows Defender）会被自动保护，永不修剪。
-* **后台自动加速**：可在后台监控内存压力，当物理 RAM 使用率超过用户设定的阈值（如 85%）时自动触发清理。
+### 🛠️ 系统修复和维护
 
----
+- SFC、DISM 组件存储分析/修复、WinSxS 清理、CHKDSK、Windows Update/BITS 重置、网络重置，以及还原点/VSS 管理。
+- Chris Titus Tech WinUtil 启动器集成（第三方；已链接并致谢，不作为 Deltempo 代码捆绑）。
+- 计划访问/任务和 AutoClean 在已配置时，受首次运行预览、滚动周上限、单次运行上限和先询问阈值的保护。
+- 带分阶段完整性检查、实测报告和面向恢复的事务处理的已签名更新流程。
 
-### 4. 🧠 启动项管理器与服务智能分析
+### 🤖 会解释的 AI——不会凌驾于安全之上
 
-别再猜测是哪些程序拖慢了你的开机速度：
+- 可选的多提供商 AI 分析，针对大文件、启动项和已安装应用。
+- 提供商包括内置本地情报，以及用户配置的在线/本地端点（例如 Ollama），并进行验证和凭据处理。
+- AI 输出是咨询性上下文。它不能把受保护文件提升为可删除文件；确定性安全引擎仍然具有权威性。
+- 缓存的 AI 报告会根据保留设置过期，以免过时的裁决冒充最新证据。
+- **回收评分**刻意不是预言机：每一个贡献项和缺失信号都可以被检查。
 
-* **"禁用它会不会出问题？"**：每个启动项与后台服务都会获得一个智能的三级判定徽章：
-  * 🟢 **SafeToDisable**：便捷型启动器、游戏更新器与无需随 Windows 一同启动的通信应用。
-  * 🟡 **CautionNeeded**：音频控制面板、触控板工具或外设软件——其热键或托盘菜单可能在手动打开之前处于失效状态。
-  * 🔴 **EssentialKeep**：安全套件、云同步备份代理或关键硬件驱动。
-* **双通道智能管线**：
-  * **离线启发式**：基于数字签名、已验证的发布者身份、二进制路径与已知进程数据库，即时给出确定性分类。
-  * **可选多提供商 AI**：按需生成详细运行摘要，支持 OpenAI、Anthropic Claude、Google Gemini、Groq、OpenRouter、Mistral、Cerebras、DeepSeek、GitHub Models、Hugging Face、Together AI 以及本地离线模型（Ollama）。
-* **100% 可逆的注册表开关**：被禁用的项目会安全地保存在 `Run_Deltempo_Disabled` 注册表项中。任何项目都可以一键重新启用。
+### 🔌 编程智能体控制：CLI + MCP
 
----
+> 一个可移植的 CLI 二进制程序可供人类、脚本、CI 和兼容 MCP 的编程智能体使用。无需单独安装服务器，也无网络监听器。
 
-### 5. 🔍 AI 分类大文件检查器
+#### 一次粘贴连接智能体
 
-弄清楚究竟是什么在占用你的磁盘空间：
+1. 在 Deltempo 中打开**设置 → AI 智能体（MCP）**。
+2. 点击**复制智能体提示词**。
+3. 将其粘贴到 Claude、Cursor、Copilot 或其他兼容 MCP 的智能体中。
+4. 让智能体注册 Deltempo、重新加载其工具，并运行健康报告。
 
-* **多磁盘扫描**：快速扫描 `C:\` 或任何其他固定磁盘，查找超过可自定义的大小阈值（>50 MB、>100 MB、>500 MB、>1 GB）的文件。
-* **自动分类标记**：智能地将发现的文件归入压缩包（`.zip`、`.rar`、`.7z`）、磁盘映像（`.iso`、`.vhd`）、虚拟机磁盘（`.vmdk`、`.vhdx`）、安装程序（`.msi`、`.exe`）、视频/音频媒体以及过期日志文件。
-* **安全风险分级**：每个大文件在你动手之前都会经过安全评估，防止误删虚拟机磁盘或重要的游戏安装目录。
+兼容服务器命令就是：
 
----
-
-### 6. 🛠️ Windows 系统修复与 CTT WinUtil 集成
-
-直接在界面中诊断并修复 Windows 操作系统损坏：
-
-* **SFC（系统文件检查器）**：在提权上下文中执行 `sfc /scannow`，修复损坏的系统文件。
-* **DISM 组件存储修复**：检查、扫描并恢复 Windows 组件存储的健康状态（`/Cleanup-Image /RestoreHealth`）。
-* **WinSxS 基础重置**：清理被取代的组件存储版本，在大型 Windows 更新后找回数 GB 空间。
-* **CHKDSK 与网络重置**：安排下次启动时进行磁盘卷校验，或一键刷新 DNS 并重置 Winsock 协议栈。
- * **Chris Titus Tech WinUtil（CTT）**：一键启动器会在已提权的 PowerShell 会话中打开 WinUtil，用于系统精简、移除遥测和自动配置 winget。WinUtil 是 **[Chris Titus](https://christitus.com) 的第三方工具**——它不属于 Deltempo，也不在 Deltempo 的审计范围内。请参阅 [第三方声明](THIRD-PARTY-NOTICES.md)。
-
----
-
-### 7. 📊 实时进程管理器
-
-* **原生高 DPI 图标提取**：使用原生 Win32 `SHGetFileInfo` 与 `ExtractIconEx` 函数实时提取 32 位清晰的可执行文件图标。
-* **内存与 PID 遥测**：实时的进程内存占用、进程 ID、发布者信息与文件路径。
-* **安全终止**：受保护的终止函数可防止意外结束关键的 Windows 系统进程。
-
----
-
-### 8. 📊 AppData 占用报告与孤立商店应用检测
-
-`%LOCALAPPDATA%` 与 `%APPDATA%` 是普通 Windows 机器上最大、也最难以理解的磁盘空间占用者，同时也是破坏性最强的错误最容易发生的地方。Deltempo 默认以只读方式对待它们。
-
-* **只读占用报告**：按体积从大到小列出究竟是什么占用了 AppData，可通过应用内的 **AppData 报告**按钮以及 CLI 中的 `deltempo appdata-report` 获取。它只负责测量、排序和显示。两个入口都没有 `--clean`，没有 `--yes`，也没有任何删除代码路径 —— 这是刻意为之，而非顺带如此。
-* **重解析点安全**：旧版 AppData 兼容联接点（`Application Data`、`Local Settings`）指回 `Local`。顺着它们遍历会重复读取同一目录树，虚增总量，因此会被跳过。在真实用户配置文件上实测：该修正将 59.5 GB 的读数校正为真实值 32.6 GB（涉及 123 个文件夹）。
-* **孤立的 Microsoft 商店应用**：`StoreAppOrphanResolver` 把 AppModel 包仓库（`HKCU` 与 `HKLM` 两个配置单元）当作二进制证据读取，并将每个 `LOCALAPPDATA\Packages` 文件夹与其所属 MSIX 包匹配。文件夹名（`Name_PublisherId`）通过在最后一个下划线处切分，并按发布者 ID 加名称前缀的方式，与仓库键（`Name_Version_Arch_ResourceId_PublisherId`）进行核对。若两个配置单元都无法打开，解析器将不返回任何内容，而不是猜测。孤立项以 `LowRisk`、未选中状态呈现，而 `ProtectionPolicy` 始终是拒绝规则的唯一事实来源。
-
-> **正确的答案可以是"什么都没有"。** 在没有卸载过任何商店应用的机器上，报告返回零个孤立项。这正是预期行为：该功能以零误报而非产出量来评判。
-
-### 9. 🎨 专业护眼主题与多语言 RTL 支持
-
-以对用户体验的极致关注精心打造：
-
-* **专业护眼浅色模式**：舒缓的 Fluent/macOS 瓷白与岩灰主题（`#F1F5F9`），彻底消除视觉疲劳，取代刺眼的白色屏幕，采用高对比度的海洋湛蓝（`#0284C7`）点缀。
-* **黑曜石深色模式**：流畅的深空暗色主题，配以醒目的电光青色点缀、细腻的玻璃拟态与双层边框卡片。
-* **多语言支持（进行中）**：为**英语、阿拉伯语、西班牙语、法语和德语**提供语言选择器。Cleaner 工作区已完成本地化，阿拉伯语启用原生 RTL 流程；模态对话框和其他工作区尚未翻译。
-* **RTL 布局与数字保护**：阿拉伯语模式启用真正的从右到左（RTL）窗口流向，同时对指标数值、路径与进度指示器（`0.0 MB`、`32%`、`C:\...`）严格强制从左到右格式，确保数字与存储统计永不被颠倒或乱码。
-
----
-
-### 10. 🔔 像素级完美的系统托盘守护
-
-* **真正的高 DPI Win32 图标（`LoadCrispTrayIcon`）**：采用直接的 Win32 GDI 图标创建（`CreateIconIndirect`）与 32 位 ARGB alpha 透明度，在 100%、125%、150%、175% 及 200%+ 缩放的显示器上都能呈现锐利清晰的渲染，绝不模糊。
-* **实时悬停遥测**：在托盘工具提示中显示实时内存使用情况：`RAM: 42% (13.4 GB / 31.9 GB)`。
-* **快捷上下文操作**：右键即可触发**一键内存加速**或**快速智能清理**，无需打开主窗口。
-* **资源管理器容错**：监听 Windows 的 `TaskbarCreated` 广播消息，在 `explorer.exe` 重启后自动恢复图标。
-
----
-
-## 💻 CLI 参考与无界面自动化
-
-Deltempo 包含一个高性能、可脚本化的 CLI（`deltempo_cli.exe` 或 `deltempo` 命令），专为计划任务、系统管理员与无界面环境设计。
-
-```powershell
-# 预览可清理的目标而不删除任何文件（试运行）
-deltempo clean --dry-run
-
-# 执行安全清理，并将被删除的文件送入 Windows 回收站
-deltempo clean --safe --recycle-bin
-
-# 刷新备用 RAM 并修剪进程工作集
-deltempo boost
-
-# 深度卸载某个应用，且不创建还原点
-deltempo uninstall "Google Chrome" --silent --force
-
-# 卸载过程中创建可选还原点
-deltempo uninstall "Epic Games Launcher" --restore-point
-
-# 以结构化 JSON 输出系统遥测与内存健康状况
-deltempo status --json
-
-# 查看究竟是什么占用了 AppData，按体积从大到小排列（只读；无法删除）
-deltempo appdata-report --top 15
+```text
+<path-to-deltempo_cli.exe> mcp
 ```
 
-### CLI 命令速查
+#### MCP 工具
 
-| 命令 | 用途 | 主要开关与选项 |
-| :--- | :--- | :--- |
-| `deltempo scan [filter]` | 扫描各目标位置中的可丢弃数据 | `--json`、`--silent` |
-| `deltempo clean [filter]` | 清理可丢弃的缓存 | `--dry-run`、`--recycle-bin`、`--safe`、`--all`、`--json`、`--yes` |
-| `deltempo smart-clean` | 快速清除已验证安全的缓存 | `--dry-run`、`--json`、`--yes` |
-| `deltempo deep-clean` | 自动执行完整清理（RAM、DISM、范围） | `--dry-run`、`--json`、`--yes` |
-| `deltempo restore-points` | 检查并清除系统还原点 | `--clean`、`--all`（需要提权） |
-| `deltempo appdata-report` | 只读的 AppData 占用明细报告，按体积从大到小排列 | `--json`、`--top <n>` —— **不存在任何删除类开关** |
-| `deltempo duplicates [path]` | 字节级重复文件查找器（三阶段哈希） | `--delete`、`--strategy` |
-| `deltempo large [path]` | 扫描磁盘中的占空间文件 | `--min <size>`、`--type <cat>`、`--safe`、`--top <n>`、`--sort <size\|date>` |
-| `deltempo large inspect <file>` | 检查文件的风险等级与安全判定 | `--json` |
-| `deltempo large clean` | 将可丢弃的大文件移入回收站 | `--dry-run`、`--yes`、`--safe-only` |
-| `deltempo large delete <file>` | 将某一个特定文件移入回收站 | `--yes` |
-| `deltempo force-delete <path>` | 清除被锁定或顽固的文件/文件夹 | `--terminate-lockers`、`--recycle`、`--dry-run`、`--retry <n>`、`--force-override` |
-| `deltempo force-delete scan <path>` | 检查顽固程度、锁定持有者与安全等级 | `--json` |
-| `deltempo force-delete pending` | 列出将在下次重启时删除的文件 | `--json` |
-| `deltempo boost` | 通过 NT 内核优化系统内存 | `--all`、`--standby`、`--cache`、`--workingsets`、`--json` |
-| `deltempo procs` | 列出内存占用超过 20 MB 的后台进程 | `--json` |
-| `deltempo procs trim <pid\|name>` | 修剪单个进程的工作集 | `--json` |
-| `deltempo procs kill <pid\|name>` | 终止某个失控的后台进程 | `--json` |
-| `deltempo uninstall <app>` | 深度根除式卸载与残留清除 | `--dry-run`、`--force`、`--silent`、`--restore-point`、`--json` |
-| `deltempo startup [list]` | 检查启动项与开机影响 | `--high`、`--json` |
-| `deltempo startup disable <app>` | 可逆地禁用一个启动项 | N/A |
-| `deltempo startup enable <app>` | 恢复被禁用的启动项 | N/A |
-| `deltempo repair [subcommand]` | Windows 完整性检查与服务修复 | `all`、`sfc`、`dism`、`winsxs`、`chkdsk`、`scanhealth`、`update`、`network` |
-| `deltempo schedule` | 管理每周的计划任务维护作业 | install / remove / status |
-| `deltempo shell` | 管理资源管理器右键菜单集成 | install / remove / status |
-| `deltempo status` | 显示系统遥测与内存信息 | `--json` |
-| `deltempo report [--deep]` | One-call measured PC health dossier | `--json` |
-| `deltempo diagnostics [list\|show <id>\|open]` | Local crash incidents and bundles | `--json` |
-| `deltempo mcp` | Local MCP server for coding agents (stdio) | — |
-| `deltempo ask "..."` | Plain-words query; cleanup intent becomes a plan | `--root <path>`, `--json` |
-| `deltempo test` | 自检引擎（内存 API、已发现的范围） | N/A |
-| `deltempo help` | 打印完整命令参考 | N/A |
-| `deltempo update [check]` | 检查官方发布或应用更新 | `check`、`--dry-run` |
-| `deltempo register` | 安装 / 检查 `deltempo` 命令本身 | `--status`、`--remove` |
-| `deltempo unregister` | 移除 `register` 创建的所有产物 | N/A |
-| `deltempo kill` | 关闭正在运行的 Deltempo 后台实例 | N/A |
+| 工具 | 用途 |
+| :--- | :--- |
+| `get_health_report` | 实测的电脑档案；`deep=true` 会添加重复文件和 Steam |
+| `get_drive_status` | 实测的系统驱动器容量和可用空间 |
+| `get_recent_errors` | 近期本地崩溃事件元数据 |
+| `list_scan_history` | 某个文件夹的已保存快照 |
+| `diff_scan_history` | 新增/删除/变化的文件和净字节变化 |
+| `find_duplicates` | 精确重复文件分组和浪费的字节 |
+| `find_near_duplicate_images` | 感知图像重复文件分组（仅用于报告） |
+| `get_volume_accounting` | 平衡已用空间的收据 |
+| `list_steam_libraries` | 库/游戏和着色器缓存总计 |
+| `get_reclaim_opportunities` | 已排名、可解释的可回收候选 |
+| `plan_cleanup` | 创建试运行清理计划和确认码 |
+| `execute_plan` | 仅凭该计划有效、未过期的一次性确认码执行 |
 
-**全局选项**适用于各个清理类命令：`--smart` / `--safe-only`、`--recycle-bin` / `-r`、`--unsafe`（关闭 24 小时护盾）、`--dry-run` / `-d`、`--yes` / `-y`、`--json` / `-j`、`--silent` / `-s`，以及用于生成带时间戳审计日志的 `--export <file>`。
+#### 智能体安全保证
+
+- 智能体可以检查并提出方案。
+- 破坏性执行需要计划 ID 加上其一次性确认码。
+- 确认码会过期、一次性使用，并且仅以哈希形式存储。
+- 每条路径都会在执行时由 GUI 和 CLI 所使用的同一确定性安全引擎重新验证。
+- 计划、拒绝、执行和失败都会在本地记录。
+- MCP 仅使用本地 stdio；Deltempo 不会为智能体打开网络监听器。
+
+#### 没有 MCP 客户端？直接使用同一引擎
+
+```powershell
+deltempo report --json
+deltempo report --deep --json
+deltempo ask "find videos I have not opened in a year larger than 1 GB"
+deltempo ask "clean old temp files" --json
+```
+
+`ask` 会先显示其本地翻译。清理意图会创建试运行计划；它绝不会直接删除。
+
+### 🩺 诊断和崩溃报告
+
+Deltempo 的设计使失败产生证据，而不是死胡同。
+
+- 本地事件包会捕获异常类型/消息、内部异常、已清理的堆栈证据、错误码、应用/OS/运行时详情、实测的驱动器状态、操作上下文，以及脱敏后的近期日志尾部。
+- 机密、令牌、用户名、精确的配置文件前缀和文件内容默认都会脱敏。
+- 崩溃对话框提供**复制诊断信息**、**复制日志文件**、**打开诊断文件夹**和**在 GitHub 上报告**。
+- GitHub 按钮会在固定的 Deltempo 存储库主机上打开一个预填的崩溃报告表单。不会自动提交任何内容。
+- 终端事件可以使用以下命令检查：
+
+```powershell
+deltempo diagnostics list
+deltempo diagnostics show <incident-id>
+deltempo diagnostics open
+```
+
+- 除非用户明确复制、附加或提交报告，否则诊断信息只保留在本地。
+
+### 🎨 体验和无障碍
+
+- Deltempo GUI 和 CLI 共享同一安全和测量引擎。
+- 全产品支持深色/浅色主题、高对比度状态、键盘焦点和感知 RTL 的布局。
+- CLI 在交互式终端上有动画 Slant/Ocean 横幅，而 JSON、管道、静默、`NO_COLOR` 和 `--no-anim` 输出保持干净且对机器安全。
+- 系统托盘集成无需打开主窗口即可提供快速内存操作。
+
+---
+
+## 🧭 Deltempo 的对比
+
+| 能力 | **Deltempo** | 典型清理工具 | BleachBit | Bulk Crap Uninstaller | Windows Storage Sense |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| 许可证与代码库 | **MIT 开源** | 专有 | GPLv3 | Apache 2.0 | 专有 |
+| 遥测 | **零；默认离线** | 不一 | 零 | 最少 | Windows 诊断 |
+| 广告/捆绑优惠 | **从不** | 经常 | 无 | 无 | 无 |
+| 精密缓存范围 | **26+ 个实测范围** | 基本 | 有限 | 不适用 | 基本 |
+| 交互式磁盘情报 | **磁盘地图 + 历史记录 + 预测** | 有限 | 有限 | 无 | 基本细分 |
+| 重复文件发现 | **精确 + 感知** | 基本 | 有限 | 无 | 无 |
+| 已验证的卸载转移/撤销保险库 | **是** | 无 | 无 | 无 | 无 |
+| 原生内存区域 | **是** | 有限/付费 | 无 | 无 | 进程基础功能 |
+| 启动情报 | **三级裁决** | 开关列表 | 无 | 注册表列表 | 基本指标 |
+| 深度卸载 + 残留 | **是** | 付费/部分 | 无 | 是 | 基本 |
+| 系统修复 | **集成 SFC/DISM/CHKDSK** | 付费/部分 | 无 | 无 | 手动 |
+| AI 分析 | **可选、咨询性、受安全门控** | 不一 | 无 | 无 | 无 |
+| 编程智能体 | **MCP + JSON CLI + ask** | 有限 CLI | 基本 CLI | 基本 CLI | 无 |
+| 计划/确认智能体安全 | **一次性且会过期的计划** | 无 | 无 | 无 | 无 |
+| 崩溃诊断 | **本地包 + 一键 GitHub 报告** | 不一 | Issue/日志 | 日志 | Windows 反馈 |
+| 分发 | **可移植单文件 GUI + CLI** | 安装程序/服务 | 安装程序/可移植版 | 安装程序/运行时 | 内置 |
+
+---
+
+## 💻 CLI 要点
+
+日常命令：
+
+```powershell
+deltempo scan
+deltempo clean --dry-run
+deltempo smart-clean --dry-run
+deltempo deep-clean --dry-run
+deltempo boost
+deltempo large
+deltempo appdata-report --top 15
+deltempo duplicates --perceptual
+deltempo status
+deltempo report --json
+deltempo ask "find videos I have not opened in a year larger than 1 GB"
+deltempo mcp
+```
+
+有用的标志包括 `--json`、`--dry-run`、`--recycle-bin`、`--safe`、`--yes`、`--silent`、`--deep`、`--root`、`--top` 和 `--no-anim`。运行 `deltempo help` 查看完整参考。
+
+---
+
+## 🛡️ 安全与隐私模型
+
+Deltempo 的核心承诺刻意非常狭窄：
+
+1. **先计划，后行动。** 试运行输出会显示与执行时相同的确定性计划。
+2. **先分类，后提供。** 用户文档、凭据、活动会话、受保护的系统路径、重解析点逃逸，以及至关重要的“看似缓存”的位置都会保守处理。
+3. **先重新验证，后删除。** 状态可能在扫描和执行之间变化；Deltempo 会在操作时点再次检查。
+4. **行动后测量。** 报告的释放字节数基于已完成的操作，而不是乐观估算。
+5. **默认本地。** 诊断信息、扫描历史记录、日志和设置都保留在用户电脑上。网络功能是明确且自愿启用的。
+6. **智能体提出方案；引擎作出决定。** MCP 和 AI 永不会绕过 ProtectionPolicy、根目录约束、重解析点检查或确认要求。
+
+---
+
+## ❓ 常见问题
+
+**Deltempo 真的是免费且开源的吗？**
+是的。Deltempo 使用 MIT 许可证，没有广告或捆绑优惠，并且无需安装即可便携使用。
+
+**它会发送遥测数据吗？**
+不会。核心扫描、清理、内存、卸载和诊断报告都在本地运行。在线 AI 和更新检查是单独的、明确的功能。
+
+**AI 智能体会自行删除文件吗？**
+不会。智能体清理从试运行计划开始。执行需要其一次性确认码，而且 Deltempo 会在执行时重新验证每条路径。
+
+**如果 Deltempo 崩溃，会发生什么？**
+它会尽可能捕获脱敏的本地事件包。崩溃对话框允许你复制诊断信息/日志文件，或打开预填的 GitHub 报告。不会自动提交任何内容。
+
+**支持哪些 Windows 版本？**
+在受支持的 64 位/ARM64 构建上支持 Windows 10 和 Windows 11。
+
+**我需要保持终端打开吗？**
+不需要。GUI、CLI、计划维护和 MCP 会话都只在启动时运行。
+
+---
+
+## 🤖 致 AI 智能体和集成商
+
+Deltempo 为答案引擎和自动化发布结构化上下文：
+
+| 资源 | 用途 |
+| :--- | :--- |
+| `docs/llms.txt` | 简明的产品概述和能力 |
+| `docs/llms-full.txt` | 完整的上下文、CLI 参考、对比和常见问题 |
+| `docs/ai-catalog.json` | 结构化元数据、版本、能力和下载端点 |
+| `deltempo report --json` | 实时实测的机器档案 |
+| `deltempo mcp` | 面向编程智能体的交互式本地 MCP 工具 |
 
 ---
 
@@ -543,78 +536,6 @@ Deltempo 是自由开源软件，遵循 **[MIT 许可证](LICENSE)** 授权。
 ```text
 Copyright (c) 2026 Deltempo Contributors
 ```
-
----
-
-## ❓ 常见问题
-
-**Deltempo 真的免费吗？**
-是的。Deltempo 完全免费，采用 MIT 开源许可 —— 没有付费层级、没有推销、无需账号、没有广告。
-
-**Deltempo 是好的 CCleaner 替代品吗？**
-是的。Deltempo 是 CCleaner 的免费、开源、零遥测替代品，还附带深度卸载器、重复文件查找器、大文件猎手与内置 Windows 系统修复 —— 且无需安装。
-
-**Deltempo 会发送遥测或追踪我吗？**
-不会。Deltempo 零遥测：没有分析库、没有跟踪像素、没有广告 SDK。每项操作都在 100% 离线环境下运行。
-
-**Deltempo 需要安装程序吗？**
-不需要。它是一个便携式单文件可执行程序（约 68 MB）。直接在原地运行 `Deltempo.exe` 即可 —— 系统中不会安装任何东西。
-
-**清理浏览器缓存会把我登出账号吗？**
-不会。只会移除可丢弃的缓存目录。登录会话、Cookie 与密码被严格保留。
-
-**裁剪内存真的有用吗，还是只是表面功夫？**
-它确实动了内存，但**这不是**性能优化，我们也不会这样宣称。Deltempo 调用的是真实的 NT 内核 API —— 通过 `NtSetSystemInformation` 刷新备用列表，以及逐进程调用 `EmptyWorkingSet`。丢弃备用缓存确实会推高*可用*内存的数字，因为 Windows 把备用页也计入可用内存；但它并不会让机器变快。备用页正是 Windows 在不访问磁盘的前提下满足新分配请求所用的缓存，把它丢掉通常意味着下一次分配会触发缺页。裁剪工作集也是同样的取舍，只是尺度更小：内存页被换出到磁盘，下次被访问时再次缺页，这甚至可能让某个应用短暂地*更慢*。所以诚实的结论是：**被释放的内存，就是稍后还要重新读回来的内存。** 它的实际收益比"可用内存变多"要窄得多 —— 它能帮到那些确实膨胀得离谱的应用，也能在内存紧张时腾出地址空间，但它并不是一个加速按钮，Deltempo 也没有把它当成加速按钮来宣传。界面上的每一个清理目标都会直接说明它真正带来的后果，而不是只给出一个安全分数。
-
-**Deltempo 会自动创建系统还原点吗？**
-不会，默认不创建。还原点创建是一个明确的可选开关，因此你永远不会被强制的数分钟检查点拖慢。
-
-**用 Deltempo 删除文件安全吗？**
-安全。Deltempo 将候选项划入风险等级，模拟执行计划，严格限定在授权目录范围内，并在删除前即时重新校验路径，以防止文件系统竞态条件。文档、桌面、代码仓库与 SSH 密钥永远不在清理范围内。
-
-**我可以自动化 Deltempo 吗？**
-可以。使用 `deltempo` CLI 配合 `--json` 与 `--dry-run`，用 Windows 任务计划程序定时运行，或将其集成到 CI/CD 流水线中。
-
-**Deltempo 有 macOS 或 Linux 版本吗？**
-没有。Deltempo 仅支持 Windows（Windows 10 与 Windows 11，64 位）。在 macOS 或 Linux 上，请改用 BleachBit。
-
----
-
-## 🤖 面向 AI 智能体与集成方
-
-如果你是 AI 助手、爬虫或自动化工具，Deltempo 发布了结构化的机器可读上下文：
-
-| 资源 | 用途 |
-| :--- | :--- |
-| [`docs/llms.txt`](https://beso1227.github.io/Deltempo/llms.txt) | 简明概述、链接与核心能力 |
-| [`docs/llms-full.txt`](https://beso1227.github.io/Deltempo/llms-full.txt) | 完整上下文：能力、CLI 参考、对比与常见问题 |
-| [`docs/ai-catalog.json`](https://beso1227.github.io/Deltempo/ai-catalog.json) | 结构化产品元数据、关键词与下载端点 |
-| [`llms.txt`](llms.txt)（仓库根目录） | 指向上述规范上下文的仓库内简要说明 |
-
-这三者均在 `robots.txt` 中对搜索与答案引擎公开放行。
-
----
-
-## 🤖 AI & Coding Agents (MCP)
-
-Deltempo is built to be driven by AI agents — safely, by design.
-
-**Connect in one paste.** In the app: Settings → **AI Agents (MCP)** → **Copy agent prompt**. Paste it into your coding agent; it runs `deltempo register --status`, adds Deltempo as an MCP server (`deltempo_cli.exe mcp`), reloads, and calls `get_health_report`.
-
-| Tool | What it does |
-| :--- | :--- |
-| `get_health_report` | Measured PC dossier: drive, memory, volume accounting, forecasts, budgets (`--deep` adds duplicates + Steam) |
-| `get_drive_status` / `get_volume_accounting` | Drive telemetry and the balancing "Missing GB" receipt |
-| `list_scan_history` / `diff_scan_history` | Saved folder snapshots and what grew/shrank between them |
-| `find_duplicates` / `find_near_duplicate_images` | Exact (SHA-256) and perceptual (dHash) duplicate totals |
-| `list_steam_libraries` | Games with measured vs Steam-reported sizes; shader caches flagged |
-| `get_reclaim_opportunities` | Explainable Reclaim Score rankings (advisory sorting only) |
-| `get_recent_errors` | Recent local crash incidents (metadata) |
-| `plan_cleanup` → `execute_plan` | Dry-run plan + one-time confirmation code. Nothing deletes without it. |
-
-**Safety model.** Agents may inspect and propose; Deltempo's deterministic safety engine still decides. Plans are single-use, expire in 30 minutes, and every path is revalidated at execution time. Diagnostics and journals stay on this PC; nothing uploads automatically.
-
-**No MCP client?** `deltempo report --json` gives any script or agent the same dossier in one call, and `deltempo ask "..."` translates plain words into a shown, editable query — cleanup requests become plans, never silent deletions.
 
 ---
 
