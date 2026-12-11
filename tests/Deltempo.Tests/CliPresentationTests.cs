@@ -62,7 +62,7 @@ public class CliPresentationTests
     }
 
     [Fact]
-    public async Task PrintBannerAsync_WithAnimationRevealsRowsWithPauses()
+    public async Task PrintBannerAsync_WithAnimationRedrawsFramesInPlace()
     {
         var original = Console.Out;
         using var writer = new StringWriter();
@@ -80,8 +80,59 @@ public class CliPresentationTests
 
         string output = writer.ToString();
         Assert.Contains("v9.9.9", output);
-        // 6 rows × 45ms of reveal pauses (tolerance for timer granularity).
-        Assert.True(sw.ElapsedMilliseconds >= 200, $"Expected reveal pauses, elapsed {sw.ElapsedMilliseconds}ms.");
+        // The test host is not a wide interactive terminal, so the
+        // animation correctly falls back to the static banner; the
+        // in-place redraw contract is covered by the frame tests below.
+        Assert.DoesNotContain("\u001b[?25l", output);
+        Assert.True(sw.ElapsedMilliseconds < 500, $"Static fallback should be instant, took {sw.ElapsedMilliseconds}ms.");
+    }
+
+    [Fact]
+    public async Task AnimateBannerToAsync_RedrawsFramesAndSettles()
+    {
+        using var writer = new StringWriter();
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        await CliPresentation.AnimateBannerToAsync(writer, "4.1.0");
+        sw.Stop();
+
+        string output = writer.ToString();
+
+        // Cursor hidden for the ride, restored at the end.
+        Assert.StartsWith("\u001b[?25l", output, StringComparison.Ordinal);
+        Assert.EndsWith("\u001b[?25h\u001b[0m", output, StringComparison.Ordinal);
+
+        // 16 frames: 15 in-place redraws (cursor up 6 rows + CR).
+        int redraws = output.Split("\u001b[6A\r", StringSplitOptions.None).Length - 1;
+        Assert.Equal(15, redraws);
+
+        // The sweep really travels: bright core style appears, and
+        // the echo shade appears in early frames only — the final
+        // settled frame has no 20;110;120 echo colour after the
+        // last redraw marker.
+        Assert.Contains("\u001b[97m", output, StringComparison.Ordinal);
+        Assert.Contains("38;2;20;110;120", output, StringComparison.Ordinal);
+        int lastRedraw = output.LastIndexOf("\u001b[6A\r", StringComparison.Ordinal);
+        Assert.True(lastRedraw >= 0);
+        string settled = output[lastRedraw..];
+        Assert.DoesNotContain("38;2;20;110;120", settled, StringComparison.Ordinal);
+        Assert.Contains("v4.1.0", settled, StringComparison.Ordinal);
+
+        // 15 inter-frame pauses of 75 ms ≈ 1.1 s of visible motion.
+        Assert.True(sw.ElapsedMilliseconds >= 1000, $"Expected ~1.1s of animation, took {sw.ElapsedMilliseconds}ms.");
+    }
+
+    [Fact]
+    public async Task AnimateBannerToAsync_CancellationRestoresCursor()
+    {
+        using var writer = new StringWriter();
+        using var cts = new CancellationTokenSource();
+        var task = CliPresentation.AnimateBannerToAsync(writer, "4.1.0", cts.Token);
+        cts.Cancel();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => task);
+
+        string output = writer.ToString();
+        Assert.Contains("\u001b[?25h", output, StringComparison.Ordinal);
     }
 
     [Fact]
