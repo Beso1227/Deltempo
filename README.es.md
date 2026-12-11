@@ -24,10 +24,10 @@
   <p><strong>Limpiador de disco y optimizador de RAM gratuito y de código abierto para Windows 10 y 11. Recupera de 10 a 40+ GB de archivos temporales, residuos de AppData y cachés de shaders de la GPU — además de un desinstalador profundo y un buscador de archivos duplicados. Cero telemetría, sin anuncios, sin instalador.</strong></p>
 
   <p>
-    <a href="https://github.com/Beso1227/Deltempo/releases/latest/download/Deltempo.exe"><picture><source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/badge/DOWNLOAD%20FOR%20WINDOWS-00F2B0?style=for-the-badge&label=DELTEMPO&labelColor=16212B&height=48"><img alt="Descarga la última versión de Deltempo para Windows" src="https://img.shields.io/badge/DOWNLOAD%20FOR%20WINDOWS-00F2B0?style=for-the-badge&label=DELTEMPO&labelColor=16212B&height=48" height="48" /></picture></a>
-    <a href="https://beso1227.github.io/Deltempo/"><picture><source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/badge/OFFICIAL%20WEBSITE-8B5CF6?style=for-the-badge&label=VISIT&labelColor=16212B&height=48"><img alt="Visita el sitio web oficial de Deltempo" src="https://img.shields.io/badge/OFFICIAL%20WEBSITE-8B5CF6?style=for-the-badge&label=VISIT&labelColor=16212B&height=48" height="48" /></picture></a>
-    <a href="https://github.com/Beso1227/Deltempo/releases/latest/download/deltempo_cli.exe"><picture><source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/badge/CLI%20INSTALLER-0DD3BA?style=for-the-badge&label=HEADLESS&labelColor=16212B&height=48"><img alt="Descarga la CLI de Deltempo sin interfaz" src="https://img.shields.io/badge/CLI%20INSTALLER-0DD3BA?style=for-the-badge&label=HEADLESS&labelColor=16212B&height=48" height="48" /></picture></a>
-    <a href="https://github.com/Beso1227/Deltempo"><picture><source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/badge/STAR%20THE%20REPO-F59E0B?style=for-the-badge&label=GITHUB&labelColor=16212B&height=48"><img alt="Marca Deltempo con una estrella en GitHub" src="https://img.shields.io/badge/STAR%20THE%20REPO-F59E0B?style=for-the-badge&label=GITHUB&labelColor=16212B&height=48" height="48" /></picture></a>
+    <a href="https://github.com/Beso1227/Deltempo/releases/latest/download/Deltempo.exe"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/badges/download-windows.svg"><img alt="Descarga la última versión de Deltempo para Windows" src="docs/assets/badges/download-windows.svg" height="48" /></picture></a>
+    <a href="https://beso1227.github.io/Deltempo/"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/badges/official-website.svg"><img alt="Visita el sitio web oficial de Deltempo" src="docs/assets/badges/official-website.svg" height="48" /></picture></a>
+    <a href="https://github.com/Beso1227/Deltempo/releases/latest/download/deltempo_cli.exe"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/badges/cli-installer.svg"><img alt="Descarga la CLI de Deltempo sin interfaz" src="docs/assets/badges/cli-installer.svg" height="48" /></picture></a>
+    <a href="https://github.com/Beso1227/Deltempo"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/badges/star-repo.svg"><img alt="Marca Deltempo con una estrella en GitHub" src="docs/assets/badges/star-repo.svg" height="48" /></picture></a>
   </p>
 
   <p>
@@ -160,6 +160,20 @@ Deltempo es completamente de código abierto, no contiene telemetría, no requie
 ---
 
 ## 🌟 Funciones principales en detalle
+
+### ✨ What's new in 4.1.0 — built for the AI era
+
+- **Disk Map** — see every byte: pick any folder and size every file by its bytes (Treemap, Sunburst, Circles, and an isometric Disk City where height means staleness). Drill with breadcrumbs, filter with a query grammar (`size>500mb ext:mp4 used>1y`), watch live changes, and export CSV/SVG/PNG.
+- **History that explains itself** — every scan is saved. Trends show what grew and shrank, folder budgets project breach dates, and the **Missing GB receipt** balances used space line-by-line with an explicit Unaccounted gap — never a made-up number.
+- **Verified moves** — **Offload** copies to another drive, verifies every byte by SHA-256 read back from the destination, writes a manifest, and only then recycles the original. The opt-in **Undo Vault** keeps verified copies before batch recycling so a run can be restored byte-for-byte even after the Recycle Bin is emptied.
+- **Duplicate hunting, two engines** — exact duplicates by staged SHA-256, plus **perceptual near-duplicates** (dHash) for resized/re-encoded images. Report-only by design.
+- **Explainable Reclaim Score** — ranks reclaim opportunities by size, age, regenerability, duplicates, download marks, and backups elsewhere; unmeasured signals lower confidence instead of scoring zero. It sorts and explains — safety tiers still gate deletion.
+- **Steam, solved honestly** — real `libraryfolders.vdf` parsing, measured install size next to Steam's own figure, and only the **shader cache** ever presented as reclaimable.
+- **Misplaced-credential finder** — keys and `.env` files outside their homes, matched by name/location only. Contents are never read, and there is deliberately no delete button — only a confirmed rename into `.ssh`.
+- **Verified-speed scanning** — single-pass enumeration, 20k-file fixture in ~1.2s end-to-end, plus an opt-in NTFS **$MFT turbo** walk (admin + NTFS, honest refusal otherwise).
+- **Crash reporting that respects you** — a professional dialog with the redacted incident bundle: **Copy diagnostics**, **Copy log file**, **Open folder**, and **Report on GitHub** with a prefilled issue. Nothing uploads automatically; `deltempo diagnostics list|show|open` mirrors it in the terminal.
+- **RAM, refined** — user trim-exclusion list (Settings → Memory) on top of the protected-process refusals, and **middle-click the tray icon** to purge standby memory instantly.
+- **AutoClean with rails** — preview-only first run, per-run/weekly byte caps, an ask-first threshold, and a recorded run history. Unattended cleaning that can prove what it did.
 
 ### 1. 🧹 Limpiador de almacenamiento preciso con más de 26 ámbitos
 
@@ -353,6 +367,10 @@ deltempo appdata-report --top 15
 | `deltempo schedule` | Gestiona el mantenimiento semanal del Programador de tareas | install / remove / status |
 | `deltempo shell` | Gestiona la integración del menú contextual de Explorer | install / remove / status |
 | `deltempo status` | Muestra la telemetría del sistema y la información de memoria | `--json` |
+| `deltempo report [--deep]` | One-call measured PC health dossier | `--json` |
+| `deltempo diagnostics [list\|show <id>\|open]` | Local crash incidents and bundles | `--json` |
+| `deltempo mcp` | Local MCP server for coding agents (stdio) | — |
+| `deltempo ask "..."` | Plain-words query; cleanup intent becomes a plan | `--root <path>`, `--json` |
 | `deltempo test` | Autocomprobación del motor (API de memoria, ámbitos detectados) | N/A |
 | `deltempo help` | Muestra la referencia completa de comandos | N/A |
 | `deltempo update [check]` | Comprueba versiones oficiales o aplica la actualización | `check`, `--dry-run` |

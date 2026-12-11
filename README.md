@@ -24,10 +24,10 @@
   <p><strong>Free, open-source disk cleaner and RAM optimizer for Windows 10 &amp; 11. Reclaim 10–40+ GB of temp files, AppData junk and GPU shader caches — plus a deep app uninstaller and duplicate file finder. Zero telemetry, no ads, no installer.</strong></p>
 
   <p>
-    <a href="https://github.com/Beso1227/Deltempo/releases/latest/download/Deltempo.exe"><picture><source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/badge/DOWNLOAD%20FOR%20WINDOWS-00F2B0?style=for-the-badge&label=DELTEMPO&labelColor=16212B&height=48"><img alt="Download the latest Deltempo for Windows" src="https://img.shields.io/badge/DOWNLOAD%20FOR%20WINDOWS-00F2B0?style=for-the-badge&label=DELTEMPO&labelColor=16212B&height=48" height="48" /></picture></a>
-    <a href="https://beso1227.github.io/Deltempo/"><picture><source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/badge/OFFICIAL%20WEBSITE-8B5CF6?style=for-the-badge&label=VISIT&labelColor=16212B&height=48"><img alt="Visit the Deltempo official website" src="https://img.shields.io/badge/OFFICIAL%20WEBSITE-8B5CF6?style=for-the-badge&label=VISIT&labelColor=16212B&height=48" height="48" /></picture></a>
-    <a href="https://github.com/Beso1227/Deltempo/releases/latest/download/deltempo_cli.exe"><picture><source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/badge/CLI%20INSTALLER-0DD3BA?style=for-the-badge&label=HEADLESS&labelColor=16212B&height=48"><img alt="Download the Deltempo headless CLI" src="https://img.shields.io/badge/CLI%20INSTALLER-0DD3BA?style=for-the-badge&label=HEADLESS&labelColor=16212B&height=48" height="48" /></picture></a>
-    <a href="https://github.com/Beso1227/Deltempo"><picture><source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/badge/STAR%20THE%20REPO-F59E0B?style=for-the-badge&label=GITHUB&labelColor=16212B&height=48"><img alt="Star Deltempo on GitHub" src="https://img.shields.io/badge/STAR%20THE%20REPO-F59E0B?style=for-the-badge&label=GITHUB&labelColor=16212B&height=48" height="48" /></picture></a>
+    <a href="https://github.com/Beso1227/Deltempo/releases/latest/download/Deltempo.exe"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/badges/download-windows.svg"><img alt="Download the latest Deltempo for Windows" src="docs/assets/badges/download-windows.svg" height="48" /></picture></a>
+    <a href="https://beso1227.github.io/Deltempo/"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/badges/official-website.svg"><img alt="Visit the Deltempo official website" src="docs/assets/badges/official-website.svg" height="48" /></picture></a>
+    <a href="https://github.com/Beso1227/Deltempo/releases/latest/download/deltempo_cli.exe"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/badges/cli-installer.svg"><img alt="Download the Deltempo headless CLI" src="docs/assets/badges/cli-installer.svg" height="48" /></picture></a>
+    <a href="https://github.com/Beso1227/Deltempo"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/badges/star-repo.svg"><img alt="Star Deltempo on GitHub" src="docs/assets/badges/star-repo.svg" height="48" /></picture></a>
   </p>
 
   <p>
@@ -99,6 +99,9 @@
 | **License** | Open Source ([MIT](LICENSE)) |
 | **Interfaces** | Modern Desktop GUI (WPF Fluent) and Headless Terminal CLI |
 | **Distribution** | Portable single-file executable (self-contained, no installer required) |
+| **Disk Visualization** | **Disk Map (4 views) + history/trends/budgets** | ❌ None | ❌ None | ❌ None | Basic drive breakdown |
+| **AI Agent Control (MCP)** | **Native MCP tools + plan/confirm safety** | ❌ None | ❌ None | ❌ None | ❌ None |
+| **Verified Offload / Undo** | **Hash-verified copy-then-recycle + Undo Vault** | ❌ None | ❌ None | ❌ None | ❌ None |
 | **Test Coverage** | 1872 automated tests (100% pass rate, 0 failed, 0 skipped), adversarial filesystem fuzzing |
 | **CLI Availability** | The `deltempo` command self-installs on first GUI launch — no manual setup |
 | **Telemetry** | Zero telemetry. Scan, clean, memory, and uninstaller operations execute 100% offline |
@@ -160,6 +163,20 @@ Deltempo is completely open-source, contains zero telemetry, requires no install
 ---
 
 ## 🌟 Core Features Deep Dive
+
+### ✨ What's new in 4.1.0 — built for the AI era
+
+- **Disk Map** — see every byte: pick any folder and size every file by its bytes (Treemap, Sunburst, Circles, and an isometric Disk City where height means staleness). Drill with breadcrumbs, filter with a query grammar (`size>500mb ext:mp4 used>1y`), watch live changes, and export CSV/SVG/PNG.
+- **History that explains itself** — every scan is saved. Trends show what grew and shrank, folder budgets project breach dates, and the **Missing GB receipt** balances used space line-by-line with an explicit Unaccounted gap — never a made-up number.
+- **Verified moves** — **Offload** copies to another drive, verifies every byte by SHA-256 read back from the destination, writes a manifest, and only then recycles the original. The opt-in **Undo Vault** keeps verified copies before batch recycling so a run can be restored byte-for-byte even after the Recycle Bin is emptied.
+- **Duplicate hunting, two engines** — exact duplicates by staged SHA-256, plus **perceptual near-duplicates** (dHash) for resized/re-encoded images. Report-only by design.
+- **Explainable Reclaim Score** — ranks reclaim opportunities by size, age, regenerability, duplicates, download marks, and backups elsewhere; unmeasured signals lower confidence instead of scoring zero. It sorts and explains — safety tiers still gate deletion.
+- **Steam, solved honestly** — real `libraryfolders.vdf` parsing, measured install size next to Steam's own figure, and only the **shader cache** ever presented as reclaimable.
+- **Misplaced-credential finder** — keys and `.env` files outside their homes, matched by name/location only. Contents are never read, and there is deliberately no delete button — only a confirmed rename into `.ssh`.
+- **Verified-speed scanning** — single-pass enumeration, 20k-file fixture in ~1.2s end-to-end, plus an opt-in NTFS **$MFT turbo** walk (admin + NTFS, honest refusal otherwise).
+- **Crash reporting that respects you** — a professional dialog with the redacted incident bundle: **Copy diagnostics**, **Copy log file**, **Open folder**, and **Report on GitHub** with a prefilled issue. Nothing uploads automatically; `deltempo diagnostics list|show|open` mirrors it in the terminal.
+- **RAM, refined** — user trim-exclusion list (Settings → Memory) on top of the protected-process refusals, and **middle-click the tray icon** to purge standby memory instantly.
+- **AutoClean with rails** — preview-only first run, per-run/weekly byte caps, an ask-first threshold, and a recorded run history. Unattended cleaning that can prove what it did.
 
 ### 1. 🧹 Precision 26+ Scope Storage Cleaner
 
@@ -353,6 +370,10 @@ deltempo appdata-report --top 15
 | `deltempo schedule` | Manage weekly Task Scheduler maintenance | install / remove / status |
 | `deltempo shell` | Manage Explorer right-click context-menu integration | install / remove / status |
 | `deltempo status` | Display system telemetry and memory info | `--json` |
+| `deltempo report [--deep]` | One-call measured PC health dossier | `--json` |
+| `deltempo diagnostics [list\|show <id>\|open]` | Local crash incidents and bundles | `--json` |
+| `deltempo mcp` | Local MCP server for coding agents (stdio) | — |
+| `deltempo ask "..."` | Plain-words query; cleanup intent becomes a plan | `--root <path>`, `--json` |
 | `deltempo test` | Self-check the engine (memory API, discovered scopes) | N/A |
 | `deltempo help` | Print the full command reference | N/A |
 | `deltempo update [check]` | Check for official releases or apply update | `check`, `--dry-run` |
