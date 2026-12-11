@@ -118,10 +118,10 @@
   }
 </script>
   <!-- Machine-readable context for AI agents -->
-  <link rel="describedby" href="../llms.txt?v=7b8f441e0697" title="llms.txt - the LLM-readable context for Deltempo">
-  <link rel="alternate" type="text/plain" href="../llms.txt?v=7b8f441e0697" title="llms.txt - LLM context for Deltempo">
-  <link rel="alternate" type="text/plain" href="../llms-full.txt?v=7b8f441e0697" title="llms-full.txt - the complete LLM-readable context for Deltempo">
-  <link rel="alternate" type="application/json" href="../ai-catalog.json?v=7b8f441e0697" title="AI Agent Catalog">
+  <link rel="describedby" href="../llms.txt?v=56a2912cb428" title="llms.txt - the LLM-readable context for Deltempo">
+  <link rel="alternate" type="text/plain" href="../llms.txt?v=56a2912cb428" title="llms.txt - LLM context for Deltempo">
+  <link rel="alternate" type="text/plain" href="../llms-full.txt?v=56a2912cb428" title="llms-full.txt - the complete LLM-readable context for Deltempo">
+  <link rel="alternate" type="application/json" href="../ai-catalog.json?v=56a2912cb428" title="AI Agent Catalog">
 </head>
 <body>
   <svg class="icon-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false" style="position:absolute;width:0;height:0;overflow:hidden">
@@ -262,7 +262,7 @@
           <span class="release-tag">PREVIOUS</span>
         </div>
         <ul class="release-list">
-          <li><strong>Security Audit Hardening:</strong> Thirteen gated batches from a full source-only security audit (1859 automated tests): AI verdicts and CLI consent fail closed, deletion paths re-verify protection policy, junction ancestors and purge-sink block reasons at delete time, process trim/stop actions pin PID-to-name identity, and driver classification fails closed when PnPUtil enumeration fails instead of guessing.</li>
+          <li><strong>Security Audit Hardening:</strong> Thirteen gated batches from a full source-only security audit (1866 automated tests): AI verdicts and CLI consent fail closed, deletion paths re-verify protection policy, junction ancestors and purge-sink block reasons at delete time, process trim/stop actions pin PID-to-name identity, and driver classification fails closed when PnPUtil enumeration fails instead of guessing.</li>
           <li><strong>Update Chain Verification:</strong> Authenticode signatures now bind cryptographically to the staged file&rsquo;s bytes &mdash; PE hash compared against the signed digest, PKCS#7 signer signature verified, code-signing chain required. Transaction journals are identity-bound and containment-checked, rollback backups carry a digest recorded at backup time and verified before restore, and the post-update health handshake carries a per-transaction nonce so a planted signal file cannot force a commit.</li>
           <li><strong>Scoop, Consolidated:</strong> This repository is now its own Scoop bucket (<code>scoop bucket add deltempo https://github.com/Beso1227/Deltempo</code>), with ARM64 downloads fixed to land under their bin names. The standalone bucket repo is retired.</li>
           <li><strong>CI &amp; Release Gates:</strong> Least-privilege workflow tokens (no persisted checkout credentials on PR builds), signing secrets scoped to the signing steps only, and the analyzer gate held at zero blocking findings.</li>
@@ -283,7 +283,7 @@
           <li><strong>Windhawk Is Left Alone:</strong> Denylist refusals now cover Windhawk's state and install roots across per-file deletion, recursive orphan purges, force delete, startup toggles and process/memory optimisation. Cleaning no longer switches the user's mods off.</li>
           <li><strong>Local Diagnostics, No Telemetry:</strong> A size-capped NDJSON activity log with session and operation ids, central secret and home-path redaction, and a visible Settings toggle. It is local-only: nothing is uploaded. The README also carries a live downloads badge, and the download chart re-renders from the releases API every six hours and on every release.</li>
           <li><strong>Motion That Explains, Not Distracts:</strong> Workspace switching now has one short authored entrance, overlays and buttons acknowledge actions, and the site's starfield leans and brightens under the cursor without being pushed away. Reduced-motion preferences are honoured throughout.</li>
-          <li><strong>Verified Quality:</strong> <strong>1859 automated tests</strong> passing, with the published count kept in sync across every README translation, the badge, the AI catalogs and this card. Build, format and test gates all pass on the four-project solution.</li>
+          <li><strong>Verified Quality:</strong> <strong>1866 automated tests</strong> passing, with the published count kept in sync across every README translation, the badge, the AI catalogs and this card. Build, format and test gates all pass on the four-project solution.</li>
         </ul>
       </div>
     </div>

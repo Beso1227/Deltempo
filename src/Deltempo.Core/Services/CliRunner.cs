@@ -19,9 +19,16 @@ public static partial class CliRunner
     {
         ArgumentNullException.ThrowIfNull(args);
 
-        Console.WriteLine();
-
         string cmd = args.Length > 0 ? args[0].ToLowerInvariant().TrimStart('-') : "help";
+
+        // MCP owns stdout as a protocol channel: no leading/trailing
+        // decoration lines may touch it. All other commands keep the
+        // original blank-line framing.
+        bool isMcp = string.Equals(cmd, "mcp", StringComparison.OrdinalIgnoreCase);
+        if (!isMcp)
+        {
+            Console.WriteLine();
+        }
 
         int exitCode = 0;
         switch (cmd)
@@ -171,6 +178,10 @@ public static partial class CliRunner
                 exitCode = HandleDiagnostics(args);
                 break;
 
+            case "mcp":
+                exitCode = await HandleMcpAsync(args);
+                break;
+
             case "help":
             case "h":
             case "?":
@@ -180,7 +191,10 @@ public static partial class CliRunner
                 break;
         }
 
-        Console.WriteLine();
+        if (!isMcp)
+        {
+            Console.WriteLine();
+        }
         Console.Out.Flush();
         return exitCode;
     }
@@ -268,6 +282,7 @@ public static partial class CliRunner
         PrintCmdRow("status", "System telemetry dashboard with visual ASCII meters & admin status");
         PrintCmdRow("report [--deep]", "One-call PC health dossier for agents/scripts (--json; --deep adds duplicates + Steam)");
         PrintCmdRow("diagnostics [list|show <id>|open]", "List/read local crash incidents and diagnostics bundles (--json)");
+        PrintCmdRow("mcp", "Run the local MCP server for AI agents (stdio; plan/confirm safety)");
         PrintCmdRow("update", "Check for newer releases on GitHub");
         PrintCmdRow("register", "Opt-in shell integration: user PATH, Win+R alias & PowerShell function");
         PrintCmdRow("register --status", "Show current shell-integration registration state");

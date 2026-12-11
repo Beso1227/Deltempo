@@ -63,8 +63,16 @@ public static class Program
         catch (Exception ex)
         {
             var incident = DiagnosticIncidentService.Capture(ex, "cli", DiagnosticSeverity.Recoverable);
-            bool isJson = args.Any(a => string.Equals(a, "--json", StringComparison.OrdinalIgnoreCase) ||
+            bool isMcp = args.Length > 0 && string.Equals(args[0], "mcp", StringComparison.OrdinalIgnoreCase);
+            bool isJson = isMcp || args.Any(a => string.Equals(a, "--json", StringComparison.OrdinalIgnoreCase) ||
                                          string.Equals(a, "-j", StringComparison.OrdinalIgnoreCase));
+            if (isMcp)
+            {
+                // stdout is the MCP protocol channel: failures go to
+                // stderr only, never as decoration on stdout.
+                Console.Error.WriteLine($"[deltempo] incident {incident.IncidentId} ({incident.ErrorCode}): {incident.Message}");
+                return 1;
+            }
             if (isJson)
             {
                 Console.WriteLine(JsonSerializer.Serialize(new
