@@ -145,6 +145,52 @@ public partial class MainWindow
         }
     }
 
+    private void SettingsOpenDiagnostics_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            string dir = WinTempCleaner.Core.Diagnostics.DiagnosticIncidentService.GetDefaultIncidentsDirectory();
+            System.IO.Directory.CreateDirectory(dir);
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe", $"\"{dir}\"") { UseShellExecute = true });
+            if (SettingsDiagnosticsStatusText != null)
+            {
+                SettingsDiagnosticsStatusText.Text = $"Opened: {dir}";
+            }
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Trace.WriteLine($"[Deltempo] Open diagnostics suppressed: {ex.Message}");
+            if (SettingsDiagnosticsStatusText != null)
+            {
+                SettingsDiagnosticsStatusText.Text = $"Could not open folder: {ex.Message}";
+            }
+        }
+    }
+
+    private void SettingsClearDiagnostics_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            int kept = SettingsService.Current.DiagnosticMaxBundlesKept;
+            int deleted = WinTempCleaner.Core.Diagnostics.DiagnosticIncidentService.PruneOldBundles(maxKept: kept);
+            if (SettingsDiagnosticsStatusText != null)
+            {
+                SettingsDiagnosticsStatusText.Text = deleted > 0
+                    ? $"Cleared {deleted} old diagnostic bundle(s). Keeping the newest {kept}."
+                    : $"Nothing to clear — keeping the newest {kept} bundle(s).";
+            }
+            AddLog($"Diagnostics pruning removed {deleted} old bundle(s).", LogLevel.Info);
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Trace.WriteLine($"[Deltempo] Clear diagnostics suppressed: {ex.Message}");
+            if (SettingsDiagnosticsStatusText != null)
+            {
+                SettingsDiagnosticsStatusText.Text = $"Clear failed: {ex.Message}";
+            }
+        }
+    }
+
     /// <summary>Reflects provisioning state next to the copy button.</summary>
     private void RefreshMcpSettingsStatus()
     {

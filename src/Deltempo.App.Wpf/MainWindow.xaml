@@ -3137,6 +3137,35 @@
                                                           VerticalAlignment="Center"/>
                                             </Grid>
 
+                                            <!-- Diagnostics: local crash incidents + bundles -->
+                                            <Grid Margin="0,4,0,8">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel Grid.Column="0">
+                                                    <TextBlock x:Name="SettingsDiagnosticsTitleText" Text="Diagnostics &amp; Crash Reports"
+                                                               FontSize="12.5" FontWeight="SemiBold"
+                                                               Foreground="{DynamicResource TextHighBrush}"/>
+                                                    <TextBlock x:Name="SettingsDiagnosticsStatusText"
+                                                               Text="Local crash bundles stay on this PC. Nothing uploads automatically."
+                                                               FontSize="10.5" Foreground="{DynamicResource TextMutedBrush}"
+                                                               TextWrapping="Wrap"/>
+                                                </StackPanel>
+                                                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                                    <Button x:Name="SettingsOpenDiagnosticsBtn"
+                                                            Style="{DynamicResource PillButton}" Padding="12,7" Margin="0,0,8,0"
+                                                            Content="Open folder"
+                                                            AutomationProperties.Name="Open diagnostics folder"
+                                                            Click="SettingsOpenDiagnostics_Click"/>
+                                                    <Button x:Name="SettingsClearDiagnosticsBtn"
+                                                            Style="{DynamicResource PillButton}" Padding="12,7"
+                                                            Content="Clear old"
+                                                            AutomationProperties.Name="Clear old diagnostic bundles"
+                                                            Click="SettingsClearDiagnostics_Click"/>
+                                                </StackPanel>
+                                            </Grid>
+
                                             <!-- Windows Explorer Context Menu -->
                                             <Grid Margin="0,4,0,0">
                                                 <Grid.ColumnDefinitions>
