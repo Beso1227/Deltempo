@@ -128,10 +128,23 @@ public class CliPresentationTests
         Assert.True(sw.ElapsedMilliseconds >= 2500, $"Expected continuous frames, took {sw.ElapsedMilliseconds}ms.");
     }
 
+    [Fact]
+    public void LaunchTiming_TypeInFinishesFast()
+    {
+        // 46 columns at 6/frame = 8 frames; at 30ms that is ~0.24s of
+        // waiting before help text appears — beautiful, not slow.
+        int frames = CliPresentation.LaunchTypeInFrames(bannerWidth: 46);
+        Assert.Equal(8, frames);
+        int waitMs = frames * CliPresentation.LaunchFrameDelayMs;
+        Assert.True(waitMs < 500, $"Launch type-in waited {waitMs}ms; must stay under 500ms.");
+        Assert.Equal(6, CliPresentation.LaunchColumnsPerFrame);
+        Assert.Equal(90, CliPresentation.ShimmerFrameDelayMs);
+    }
+
     [Theory]
-    [InlineData(0, 3)]
-    [InlineData(14, 45)]
-    [InlineData(15, 46)]
+    [InlineData(0, 6)]
+    [InlineData(7, 46)]
+    [InlineData(8, 46)]
     [InlineData(100, 46)]
     public void ContinuousVisibleColumns_TypesInThenStaysComplete(int frame, int expected)
     {

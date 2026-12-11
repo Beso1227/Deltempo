@@ -286,7 +286,7 @@ public static class CliPresentation
         int fieldWidth = Math.Max(bannerWidth, tagline.Length) + 2;
         int rowsPerFrame = lines.Length + 1;
         int gradientWidth = lines.Max(static l => LastNonSpaceIndex(l.TrimEnd()) + 1);
-        int typeInFrames = Math.Max(1, (bannerWidth + 2) / 3);
+        int typeInFrames = LaunchTypeInFrames(bannerWidth);
         bool firstFrame = true;
         bool signalledTypeIn = false;
 
@@ -328,22 +328,40 @@ public static class CliPresentation
                 typeInCompleted?.TrySetResult();
             }
 
-            await Task.Delay(75, cancellationToken).ConfigureAwait(false);
+            // Writing phase is snappy (~30ms/frame, done in <0.5s);
+            // the endless shimmer afterwards runs at a calm 90ms.
+            int delayMs = frame + 1 < typeInFrames ? LaunchFrameDelayMs : ShimmerFrameDelayMs;
+            await Task.Delay(delayMs, cancellationToken).ConfigureAwait(false);
         }
 
         typeInCompleted?.TrySetResult();
     }
 
+    /// <summary>Frame interval while the banner is still writing itself in.</summary>
+    internal const int LaunchFrameDelayMs = 30;
+
+    /// <summary>Frame interval for the endless post-type-in shimmer.</summary>
+    internal const int ShimmerFrameDelayMs = 90;
+
+    /// <summary>Columns revealed per launch frame: fast enough to finish in well under half a second.</summary>
+    internal const int LaunchColumnsPerFrame = 6;
+
+    internal static int LaunchTypeInFrames(int bannerWidth)
+    {
+        return Math.Max(1, (int)Math.Ceiling(bannerWidth / (double)LaunchColumnsPerFrame));
+    }
+
     internal static int ContinuousVisibleColumns(int frame, int bannerWidth)
     {
-        // Type-in: reveal about three columns per 75 ms frame until
-        // complete, then leave the text fully visible forever.
-        return Math.Clamp((frame + 1) * 3, 0, bannerWidth);
+        // Writing animation: reveal a chunky slice per frame so the
+        // whole 46-column Slant word lands in ~8 frames (~0.25-0.45s
+        // including the type-in signal), then stay fully visible.
+        return Math.Clamp((frame + 1) * LaunchColumnsPerFrame, 0, bannerWidth);
     }
 
     internal static int ContinuousSweepCenter(int frame, int fieldWidth)
     {
-        int typeFrames = Math.Max(1, (fieldWidth + 2) / 3);
+        int typeFrames = LaunchTypeInFrames(fieldWidth);
         int afterType = Math.Max(0, frame - typeFrames);
         int cycle = Math.Max(1, fieldWidth + 24);
         return ((afterType * 3) % cycle) - 12;
