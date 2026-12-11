@@ -62,7 +62,12 @@ public static class CliPresentation
             "  ╚═════╝ ╚══════╝╚══════╝╚═╝   ╚══════╝╚═╝     ╚═╝╚═╝      ╚═════╝ ",
         };
 
-        const int requiredWidth = 78;
+        string tagline = $"       D E L T E M P O - Windows Cleaner and Memory Optimizer (v{version})";
+
+        // Animated frames are fieldWidth (banner + max echo offset)
+        // wide, and the tagline must fit too; +2 is the safety margin
+        // so a line exactly filling the terminal never wraps.
+        int requiredWidth = Math.Max(lines.Max(static l => l.Length) + 3, tagline.Length) + 2;
         bool canAnimate = animate;
         try
         {
@@ -120,18 +125,13 @@ public static class CliPresentation
     private const string AnsiShowCursor = "\u001b[?25h";
 
     /// <summary>
-    /// Sixteen frames at 75 ms (~1.2 s): the sweep highlight moves
-    /// left-to-right across the 72-column banner, and the echo
-    /// outline's offset follows a small triangle wave so the logo
-    /// visibly shifts while it shines. The final frame is drawn
-    /// without the echo and with the sweep completed, leaving the
-    /// settled banner on screen.
-    /// </summary>
-    /// <summary>
-    /// Test seam: renders the animated frame sequence to an explicit
-    /// writer instead of the console, so the redraw contract can be
-    /// asserted on a headless host. Production code uses
-    /// <see cref="PrintBannerAsync"/>, which gates on terminal width.
+    /// Test seam: renders the animated frame sequence (sixteen frames
+    /// at 75 ms, ~1.2 s; sweep travels left-to-right, echo offset
+    /// follows a small triangle wave, final frame settles without
+    /// echo) to an explicit writer instead of the console, so the
+    /// redraw contract can be asserted on a headless host. Production
+    /// code uses <see cref="PrintBannerAsync"/>, which gates on
+    /// terminal width. Both paths share <see cref="RenderBannerFramesAsync"/>.
     /// </summary>
     internal static async Task AnimateBannerToAsync(
         TextWriter output,
@@ -139,55 +139,12 @@ public static class CliPresentation
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(output);
-        string[] lines =
-        {
-            "  ██████╗ ███████╗██╗  ████████╗███████╗███╗   ███╗██████╗  ██████╗ ",
-            "  ██╔══██╗██╔════╝██║  ╚══██╔══╝██╔════╝████╗ ████║██╔══██╗██╔═══██╗",
-            "  ██║  ██║█████╗  ██║     ██║   █████╗  ██╔████╔██║██████╔╝██║   ██║",
-            "  ██║  ██║██╔══╝  ██║     ██║   ██╔══╝  ██║╚██╔╝██║██╔═══╝ ██║   ██║",
-            "  ██████╔╝███████╗███████╗██║   ███████╗██║ ╚═╝ ██║██║     ╚██████╔╝",
-            "  ╚═════╝ ╚══════╝╚══════╝╚═╝   ╚══════╝╚═╝     ╚═╝╚═╝      ╚═════╝ ",
-        };
-
-        const int bannerWidth = 72;
-        const int frames = 16;
-        int maxLineLength = lines.Max(static l => l.Length);
+        string tagline = $"       D E L T E M P O - Windows Cleaner and Memory Optimizer (v{version})";
 
         await output.WriteAsync(AnsiHideCursor).ConfigureAwait(false);
-        bool firstFrame = true;
         try
         {
-            for (int frame = 0; frame < frames; frame++)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                bool isFinal = frame == frames - 1;
-
-                if (!firstFrame)
-                {
-                    await output.WriteAsync($"\u001b[{lines.Length}A\r").ConfigureAwait(false);
-                }
-
-                int sweepCenter = (int)Math.Round((frame / (double)(frames - 1)) * (bannerWidth + 24)) - 12;
-                int echoOffset = isFinal ? 0 : EchoOffsetForFrame(frame);
-
-                for (int row = 0; row < lines.Length; row++)
-                {
-                    string echoLine = echoOffset == 0
-                        ? string.Empty
-                        : BuildEchoLine(lines[row], echoOffset);
-                    string mainLine = StyleSweepLine(lines[row], sweepCenter, isFinal);
-                    await output.WriteLineAsync(echoLine + mainLine).ConfigureAwait(false);
-                }
-
-                await output.WriteLineAsync($"       D E L T E M P O - Windows Cleaner and Memory Optimizer (v{version})".PadRight(maxLineLength + 2)).ConfigureAwait(false);
-                await output.WriteLineAsync().ConfigureAwait(false);
-
-                firstFrame = false;
-                if (!isFinal)
-                {
-                    await Task.Delay(75, cancellationToken).ConfigureAwait(false);
-                }
-            }
+            await RenderBannerFramesAsync(output, tagline, cancellationToken).ConfigureAwait(false);
         }
         finally
         {
@@ -198,54 +155,157 @@ public static class CliPresentation
 
     private static async Task AnimateBannerAsync(string[] lines, string version, CancellationToken cancellationToken)
     {
-        const int bannerWidth = 72;
-        const int frames = 16;
-        int maxLineLength = lines.Max(static l => l.Length);
+        string tagline = $"       D E L T E M P O - Windows Cleaner and Memory Optimizer (v{version})";
 
         Console.Write(AnsiHideCursor);
-        bool firstFrame = true;
         try
         {
-            for (int frame = 0; frame < frames; frame++)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                bool isFinal = frame == frames - 1;
-
-                if (!firstFrame)
-                {
-                    // Return to the first banner row: six lines up.
-                    Console.Write($"\u001b[{lines.Length}A\r");
-                }
-
-                int sweepCenter = (int)Math.Round((frame / (double)(frames - 1)) * (bannerWidth + 24)) - 12;
-                int echoOffset = isFinal ? 0 : EchoOffsetForFrame(frame);
-
-                for (int row = 0; row < lines.Length; row++)
-                {
-                    string echoLine = echoOffset == 0
-                        ? string.Empty
-                        : BuildEchoLine(lines[row], echoOffset);
-                    string mainLine = StyleSweepLine(lines[row], sweepCenter, isFinal);
-                    Console.WriteLine(echoLine + mainLine);
-                }
-
-                Console.ForegroundColor = ConsoleColor.DarkCyan;
-                Console.WriteLine($"       D E L T E M P O - Windows Cleaner and Memory Optimizer (v{version})".PadRight(maxLineLength + 2));
-                Console.ResetColor();
-                Console.WriteLine();
-
-                firstFrame = false;
-                if (!isFinal)
-                {
-                    await Task.Delay(75, cancellationToken).ConfigureAwait(false);
-                }
-            }
+            await RenderBannerFramesAsync(
+                Console.Out,
+                tagline,
+                cancellationToken,
+                lines).ConfigureAwait(false);
         }
         finally
         {
             Console.Write(AnsiShowCursor);
             Console.ResetColor();
         }
+    }
+
+    private static readonly string[] DefaultBannerLines =
+    {
+        "  ██████╗ ███████╗██╗  ████████╗███████╗███╗   ███╗██████╗  ██████╗ ",
+        "  ██╔══██╗██╔════╝██║  ╚══██╔══╝██╔════╝████╗ ████║██╔══██╗██╔═══██╗",
+        "  ██║  ██║█████╗  ██║     ██║   █████╗  ██╔████╔██║██████╔╝██║   ██║",
+        "  ██║  ██║██╔══╝  ██║     ██║   ██╔══╝  ██║╚██╔╝██║██╔═══╝ ██║   ██║",
+        "  ██████╔╝███████╗███████╗██║   ███████╗██║ ╚═╝ ██║██║     ╚██████╔╝",
+        "  ╚═════╝ ╚══════╝╚══════╝╚═╝   ╚══════╝╚═╝     ╚═╝╚═╝      ╚═════╝ ",
+    };
+
+    private static async Task RenderBannerFramesAsync(
+        TextWriter output,
+        string tagline,
+        CancellationToken cancellationToken,
+        string[]? lines = null)
+    {
+        lines ??= DefaultBannerLines;
+        const int frames = 16;
+        int bannerWidth = lines.Max(static l => l.Length);
+        int fieldWidth = bannerWidth + 3;
+        // Rows actually written per frame: banner rows + tagline.
+        // The redraw must climb exactly this many rows; climbing
+        // only the banner rows was the second half of the bug.
+        int rowsPerFrame = lines.Length + 1;
+
+        bool firstFrame = true;
+        for (int frame = 0; frame < frames; frame++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            bool isFinal = frame == frames - 1;
+
+            if (!firstFrame)
+            {
+                await output.WriteAsync($"\u001b[{rowsPerFrame}A\r").ConfigureAwait(false);
+            }
+
+            int sweepCenter = (int)Math.Round((frame / (double)(frames - 1)) * (fieldWidth + 24)) - 12;
+            int echoOffset = isFinal ? 0 : EchoOffsetForFrame(frame);
+
+            for (int row = 0; row < lines.Length; row++)
+            {
+                string composed = ComposeBannerLine(lines[row], sweepCenter, echoOffset, isFinal, fieldWidth);
+                await output.WriteLineAsync(composed).ConfigureAwait(false);
+            }
+
+            string fittedTagline = tagline.Length > fieldWidth ? tagline[..fieldWidth] : tagline.PadRight(fieldWidth);
+            await output.WriteLineAsync("\u001b[36m" + fittedTagline + AnsiReset).ConfigureAwait(false);
+
+            firstFrame = false;
+            if (!isFinal)
+            {
+                await Task.Delay(75, cancellationToken).ConfigureAwait(false);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Composes ONE field-width line: the echo copy shifted right
+    /// by <paramref name="echoOffset"/> underneath, the sweep-styled
+    /// main copy on top. Main ink always wins; echo ink shows only
+    /// where the main copy has spaces — the shadow peeking out
+    /// from behind the letters, exactly as intended. The previous
+    /// version concatenated echo + main, doubling the width and
+    /// wrapping every row into the mess in the bug report.
+    /// </summary>
+    private static string ComposeBannerLine(
+        string line,
+        int sweepCenter,
+        int echoOffset,
+        bool isFinal,
+        int fieldWidth)
+    {
+        // Cell array guarantees exactly fieldWidth visible columns in
+        // every frame, including the settled one (echoOffset 0): the
+        // previous shortcut padded the ANSI-styled string, whose
+        // length counts escape bytes, not visible columns.
+        var cells = new (char Ch, string? Style)[fieldWidth];
+        for (int i = 0; i < fieldWidth; i++)
+        {
+            cells[i] = (' ', null);
+        }
+
+        // Echo layer (dim teal), shifted right.
+        for (int column = 0; column < line.Length; column++)
+        {
+            int target = column + echoOffset;
+            char c = line[column];
+            if (target < fieldWidth && c != ' ')
+            {
+                cells[target] = (c, "\u001b[38;2;20;110;120m");
+            }
+        }
+
+        // Main layer on top; spaces stay transparent so the echo shows.
+        for (int column = 0; column < line.Length && column < fieldWidth; column++)
+        {
+            char c = line[column];
+            if (c != ' ')
+            {
+                cells[column] = (c, SweepStyleFor(column, sweepCenter, isFinal));
+            }
+        }
+
+        var builder = new System.Text.StringBuilder();
+        string? active = null;
+        foreach (var (ch, style) in cells)
+        {
+            if (!string.Equals(style, active, StringComparison.Ordinal))
+            {
+                builder.Append(style ?? AnsiReset);
+                active = style;
+            }
+
+            builder.Append(ch);
+        }
+
+        if (active != null)
+        {
+            builder.Append(AnsiReset);
+        }
+
+        return builder.ToString();
+    }
+
+    private static string SweepStyleFor(int column, int sweepCenter, bool isFinal)
+    {
+        if (isFinal)
+        {
+            return "\u001b[36m";
+        }
+
+        int distance = Math.Abs(column - sweepCenter);
+        return distance <= 3 ? "\u001b[97m" : distance <= 9 ? "\u001b[96m" : "\u001b[36m";
     }
 
     /// <summary>Triangle wave 1→2→3→2→1… so the echo visibly drifts and returns.</summary>
@@ -259,101 +319,6 @@ public static class CliPresentation
             2 => 3,
             _ => 2,
         };
-    }
-
-    /// <summary>
-    /// The same banner row shifted right by <paramref name="offset"/>
-    /// columns with every non-space character dimmed to a teal
-    /// outline shade, drawn behind (before) the main row.
-    /// </summary>
-    private static string BuildEchoLine(string line, int offset)
-    {
-        var builder = new System.Text.StringBuilder();
-        builder.Append(' ', offset);
-        bool inEcho = false;
-        foreach (char c in line)
-        {
-            if (c == ' ')
-            {
-                if (inEcho)
-                {
-                    builder.Append(AnsiReset);
-                    inEcho = false;
-                }
-
-                builder.Append(' ');
-            }
-            else
-            {
-                if (!inEcho)
-                {
-                    builder.Append("\u001b[38;2;20;110;120m");
-                    inEcho = true;
-                }
-
-                builder.Append(c);
-            }
-        }
-
-        if (inEcho)
-        {
-            builder.Append(AnsiReset);
-        }
-
-        return builder.ToString();
-    }
-
-    /// <summary>
-    /// Paints one banner row with a bright band centred on
-    /// <paramref name="sweepCenter"/>: near-white core, cyan-white
-    /// shoulders, the normal cyan body elsewhere. Spaces pass
-    /// through untouched so the echo behind stays visible.
-    /// </summary>
-    private static string StyleSweepLine(string line, int sweepCenter, bool isFinal)
-    {
-        if (isFinal)
-        {
-            return "\u001b[36m" + line + AnsiReset;
-        }
-
-        var builder = new System.Text.StringBuilder();
-        string? active = null;
-        for (int column = 0; column < line.Length; column++)
-        {
-            char c = line[column];
-            if (c == ' ')
-            {
-                if (active != null)
-                {
-                    builder.Append(AnsiReset);
-                    active = null;
-                }
-
-                builder.Append(' ');
-                continue;
-            }
-
-            int distance = Math.Abs(column - sweepCenter);
-            string style = distance <= 3
-                ? "\u001b[97m"
-                : distance <= 9
-                    ? "\u001b[96m"
-                    : "\u001b[36m";
-            if (!string.Equals(style, active, StringComparison.Ordinal))
-            {
-                builder.Append(style);
-                active = style;
-            }
-
-            builder.Append(c);
-        }
-
-        if (active != null)
-        {
-            builder.Append(AnsiReset);
-        }
-
-        return builder.ToString();
     }
 
     /// <summary>

@@ -1,5 +1,7 @@
 using System;
 using System.IO;
+using System.Linq;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using WinTempCleaner.Services;
@@ -101,8 +103,9 @@ public class CliPresentationTests
         Assert.StartsWith("\u001b[?25l", output, StringComparison.Ordinal);
         Assert.EndsWith("\u001b[?25h\u001b[0m", output, StringComparison.Ordinal);
 
-        // 16 frames: 15 in-place redraws (cursor up 6 rows + CR).
-        int redraws = output.Split("\u001b[6A\r", StringSplitOptions.None).Length - 1;
+        // 16 frames: 15 in-place redraws (cursor up 7 rows + CR:
+        // 6 banner rows + 1 tagline row written per frame).
+        int redraws = output.Split("\u001b[7A\r", StringSplitOptions.None).Length - 1;
         Assert.Equal(15, redraws);
 
         // The sweep really travels: bright core style appears, and
@@ -111,7 +114,7 @@ public class CliPresentationTests
         // last redraw marker.
         Assert.Contains("\u001b[97m", output, StringComparison.Ordinal);
         Assert.Contains("38;2;20;110;120", output, StringComparison.Ordinal);
-        int lastRedraw = output.LastIndexOf("\u001b[6A\r", StringComparison.Ordinal);
+        int lastRedraw = output.LastIndexOf("\u001b[7A\r", StringComparison.Ordinal);
         Assert.True(lastRedraw >= 0);
         string settled = output[lastRedraw..];
         Assert.DoesNotContain("38;2;20;110;120", settled, StringComparison.Ordinal);
@@ -119,6 +122,74 @@ public class CliPresentationTests
 
         // 15 inter-frame pauses of 75 ms ≈ 1.1 s of visible motion.
         Assert.True(sw.ElapsedMilliseconds >= 1000, $"Expected ~1.1s of animation, took {sw.ElapsedMilliseconds}ms.");
+    }
+
+    private static string StripAnsi(string text) =>
+        Regex.Replace(text, "\u001b\\[[0-9;?]*[A-Za-z]", string.Empty);
+
+    [Fact]
+    public async Task AnimateBannerToAsync_EveryFrameFitsFieldWidthAndFinalMatchesStatic()
+    {
+        // Static banner lines (the reference for field width + settled frame).
+        var original = Console.Out;
+        using var staticWriter = new StringWriter();
+        Console.SetOut(staticWriter);
+        try
+        {
+            await CliPresentation.PrintBannerAsync("4.1.0", animate: false);
+        }
+        finally
+        {
+            Console.SetOut(original);
+        }
+
+        string[] staticLines = staticWriter.ToString().Split('\n').Select(l => l.TrimEnd('\r')).ToArray();
+        string[] bannerLines = staticLines.Take(6).ToArray();
+        int fieldWidth = bannerLines.Max(l => l.Length) + 3;
+
+        using var writer = new StringWriter();
+        await CliPresentation.AnimateBannerToAsync(writer, "4.1.0");
+        string output = writer.ToString();
+
+        string[] frames = output.Split("\u001b[7A\r", StringSplitOptions.None);
+        Assert.Equal(16, frames.Length);
+
+        for (int f = 0; f < frames.Length; f++)
+        {
+            string[] visible = frames[f]
+                .Split('\n')
+                .Select(l => StripAnsi(l).TrimEnd('\r'))
+                .ToList()
+                .ToArray();
+            while (visible.Length > 0 && visible[^1].Length == 0)
+            {
+                visible = visible[..^1];
+            }
+
+            Assert.Equal(7, visible.Length);
+
+            // Regression test for the screenshot bug: the old renderer
+            // concatenated echo + main (~144 cols) and wrapped. Every
+            // line of every frame must fit the field width.
+            Assert.All(visible, line => Assert.True(
+                line.Length <= fieldWidth && line.Length <= 78,
+                $"Frame {f} line of {line.Length} cols exceeds field width {fieldWidth}: '{line}'"));
+
+            bool isFinal = f == frames.Length - 1;
+            if (isFinal)
+            {
+                Assert.DoesNotContain("38;2;20;110;120", frames[f], StringComparison.Ordinal);
+                Assert.DoesNotContain("\u001b[97m", frames[f], StringComparison.Ordinal);
+                for (int row = 0; row < bannerLines.Length; row++)
+                {
+                    Assert.Equal(bannerLines[row].TrimEnd(), visible[row].TrimEnd());
+                }
+            }
+            else
+            {
+                Assert.Contains("38;2;20;110;120", frames[f], StringComparison.Ordinal);
+            }
+        }
     }
 
     [Fact]
