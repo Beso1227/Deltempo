@@ -43,7 +43,7 @@ is organised and run).
    ./tests/Deltempo.Tests/bin/Release/net11.0-windows/Deltempo.Tests.exe --filter "Category!=Benchmark&Category!=FuzzDeep"
    ```
 
-   > **Why not `dotnet test`?** The suite uses xunit.v3, which runs on Microsoft.Testing.Platform. The .NET 10 SDK's `dotnet test` cannot drive it ("Testing with VSTest target is no longer supported"). Build once, then invoke the test executable directly. See [`docs/TESTING.md`](docs/TESTING.md).
+   > **Why not `dotnet test`?** The suite uses xunit.v3, which runs on Microsoft.Testing.Platform. The .NET 11 SDK's `dotnet test` cannot drive it ("Testing with VSTest target is no longer supported"). Build once, then invoke the test executable directly. See [`docs/TESTING.md`](docs/TESTING.md).
 
 4. **Submit a Pull Request**: Provide a clear explanation of your changes and motivation.
 

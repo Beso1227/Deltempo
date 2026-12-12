@@ -7,6 +7,9 @@ using Xunit;
 
 namespace Deltempo.Tests;
 
+// Same collection as CliRunnerTests — see AskCommandTests: Console.Out is
+// process-global and these suites redirect it across awaits.
+[Collection("SettingsService")]
 public class HealthReportTests : IDisposable
 {
     private readonly string _sandboxDir;

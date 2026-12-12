@@ -48,7 +48,7 @@
   </p>
 
   <p>
-    <a href="https://dotnet.microsoft.com/"><picture><source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/badge/.NET-10-512BD4?style=flat&label=RUNTIME&logo=dotnet&logoColor=white&labelColor=16212B"><img alt=".NET 10" src="https://img.shields.io/badge/.NET-10-512BD4?style=flat&label=RUNTIME&logo=dotnet&logoColor=white" height="28" /></picture></a>
+    <a href="https://dotnet.microsoft.com/"><picture><source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/badge/.NET-11-512BD4?style=flat&label=RUNTIME&logo=dotnet&logoColor=white&labelColor=16212B"><img alt=".NET 11" src="https://img.shields.io/badge/.NET-11-512BD4?style=flat&label=RUNTIME&logo=dotnet&logoColor=white" height="28" /></picture></a>
     <a href="https://learn.microsoft.com/dotnet/csharp/"><picture><source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/badge/C%23-14-239120?style=flat&label=LANGUAGE&logo=csharp&logoColor=white&labelColor=16212B"><img alt="C# 14" src="https://img.shields.io/badge/C%23-14-239120?style=flat&label=LANGUAGE&logo=csharp&logoColor=white" height="28" /></picture></a>
     <a href="#at-a-glance"><picture><source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/badge/windows_10_%2F_11_x64-0078D4?style=flat&label=PLATFORM&logo=windows&labelColor=16212B"><img alt="Compatibilidad de plataforma" src="https://img.shields.io/badge/windows_10_%2F_11_x64-0078D4?style=flat&label=PLATFORM&logo=windows" height="28" /></picture></a>
     <a href="https://github.com/Beso1227/Deltempo/releases/latest"><picture><source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/badge/portable_single--file-F59E0B?style=flat&label=BINARY&labelColor=16212B"><img alt="Archivo único portátil" src="https://img.shields.io/badge/portable_single--file-F59E0B?style=flat&label=BINARY" height="28" /></picture></a>
@@ -475,7 +475,7 @@ Deltempo se ha diseñado con la seguridad y la privacidad del usuario como princ
 ### Requisitos previos
 
 * Windows 10 o 11 (64 bits / x64)
-* [.NET 10.0 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)
+* [.NET 11.0 SDK](https://dotnet.microsoft.com/download/dotnet/11.0)
 * PowerShell 7+ o Windows PowerShell 5.1
 
 ### Compilación y pruebas
@@ -495,7 +495,7 @@ dotnet format deltempo.sln --verify-no-changes --no-restore
 
 # Ejecuta la suite de pruebas automatizadas (1989 pruebas unitarias y de integración aprobadas)
 # xunit.v3 se ejecuta sobre Microsoft.Testing.Platform, que el `dotnet test` del SDK
-# de .NET 10 no puede ejecutar ("Testing with VSTest target is no longer
+# de .NET 11 no puede ejecutar ("Testing with VSTest target is no longer
 # supported"). Compila una vez y luego invoca directamente el ejecutable de pruebas.
 dotnet build tests/Deltempo.Tests/Deltempo.Tests.csproj -c Release
 ./tests/Deltempo.Tests/bin/Release/net11.0-windows/Deltempo.Tests.exe --filter "Category!=Benchmark"

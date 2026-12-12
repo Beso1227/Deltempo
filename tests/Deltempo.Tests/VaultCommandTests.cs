@@ -9,6 +9,9 @@ namespace Deltempo.Tests;
 /// Pins the `deltempo vault` surface in front of UndoVaultService: list shows runs,
 /// restore puts verified bytes back without overwriting, unknown run refuses.
 /// </summary>
+// Same collection as CliRunnerTests — see AskCommandTests: Console.Out is
+// process-global and these suites redirect it across awaits.
+[Collection("SettingsService")]
 public class VaultCommandTests : IDisposable
 {
     private readonly string _srcDir;

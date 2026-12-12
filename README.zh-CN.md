@@ -48,7 +48,7 @@
   </p>
 
   <p>
-    <a href="https://dotnet.microsoft.com/"><picture><source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/badge/.NET-10-512BD4?style=flat&label=RUNTIME&logo=dotnet&logoColor=white&labelColor=16212B"><img alt=".NET 10" src="https://img.shields.io/badge/.NET-10-512BD4?style=flat&label=RUNTIME&logo=dotnet&logoColor=white" height="28" /></picture></a>
+    <a href="https://dotnet.microsoft.com/"><picture><source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/badge/.NET-11-512BD4?style=flat&label=RUNTIME&logo=dotnet&logoColor=white&labelColor=16212B"><img alt=".NET 11" src="https://img.shields.io/badge/.NET-11-512BD4?style=flat&label=RUNTIME&logo=dotnet&logoColor=white" height="28" /></picture></a>
     <a href="https://learn.microsoft.com/dotnet/csharp/"><picture><source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/badge/C%23-14-239120?style=flat&label=LANGUAGE&logo=csharp&logoColor=white&labelColor=16212B"><img alt="C# 14" src="https://img.shields.io/badge/C%23-14-239120?style=flat&label=LANGUAGE&logo=csharp&logoColor=white" height="28" /></picture></a>
     <a href="#at-a-glance"><picture><source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/badge/windows_10_%2F_11_x64-0078D4?style=flat&label=PLATFORM&logo=windows&labelColor=16212B"><img alt="平台支持" src="https://img.shields.io/badge/windows_10_%2F_11_x64-0078D4?style=flat&label=PLATFORM&logo=windows" height="28" /></picture></a>
     <a href="https://github.com/Beso1227/Deltempo/releases/latest"><picture><source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/badge/portable_single--file-F59E0B?style=flat&label=BINARY&labelColor=16212B"><img alt="便携式单文件" src="https://img.shields.io/badge/portable_single--file-F59E0B?style=flat&label=BINARY" height="28" /></picture></a>
@@ -475,7 +475,7 @@ Deltempo 的架构将安全与用户隐私作为不可妥协的基本原则：
 ### 环境要求
 
 * Windows 10 或 11（64 位 / x64）
-* [.NET 10.0 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)
+* [.NET 11.0 SDK](https://dotnet.microsoft.com/download/dotnet/11.0)
 * PowerShell 7+ 或 Windows PowerShell 5.1
 
 ### 编译与测试
@@ -494,7 +494,7 @@ dotnet build deltempo.sln -c Release
 dotnet format deltempo.sln --verify-no-changes --no-restore
 
 # 执行自动化测试套件（1989 个通过的单元与集成测试）
-# xunit.v3 运行在 Microsoft.Testing.Platform 上，.NET 10 SDK 的 `dotnet test` 无法驱动它
+# xunit.v3 运行在 Microsoft.Testing.Platform 上，.NET 11 SDK 的 `dotnet test` 无法驱动它
 #（"Testing with VSTest target is no longer supported"）。请先构建一次，
 # 然后直接调用测试可执行文件。
 dotnet build tests/Deltempo.Tests/Deltempo.Tests.csproj -c Release

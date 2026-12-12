@@ -37,7 +37,7 @@ Because Deltempo is a Windows maintenance and deletion utility operating near se
 Run all functional, security, and architectural tests (excluding timing benchmarks).
 
 Because the test project targets net11.0-windows on Microsoft.Testing.Platform, the
-.NET 10 SDK's `dotnet test` cannot drive it — the VSTest bridge is rejected outright
+.NET 11 SDK's `dotnet test` cannot drive it — the VSTest bridge is rejected outright
 ("Testing with VSTest target is no longer supported"). Build once, then invoke the
 test executable directly, exactly as `.github/workflows/ci.yml` does:
 

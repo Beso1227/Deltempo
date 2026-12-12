@@ -35,7 +35,7 @@ skipped, and skipping it locally is how seven trailing-newline failures once shi
       holds four projects (Core, the WPF shell, the CLI and the test project), so a
       per-project run silently covers only part of it and reports clean while CI fails.
 - [ ] `dotnet build tests/Deltempo.Tests/Deltempo.Tests.csproj -c Release` then `./tests/Deltempo.Tests/bin/Release/net11.0-windows/Deltempo.Tests.exe --filter "Category!=Benchmark&Category!=FuzzDeep"` passes
-      (`dotnet test` cannot drive xunit.v3 on the .NET 10 SDK — see docs/TESTING.md §3.1)
+      (`dotnet test` cannot drive xunit.v3 on the .NET 11 SDK — see docs/TESTING.md §3.1)
 - [ ] New logic is covered by xUnit tests
 - [ ] No new compiler or analyzer warnings introduced
 - [ ] Documentation updated if this changes a command, a safety claim, a scope, or the published test count — `DocumentationConsistencyTests` will fail the build otherwise

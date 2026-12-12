@@ -15,7 +15,7 @@ Write-Host ">>> Running cleaning-engine throughput benchmark..." -ForegroundColo
 Write-Host "    (1,500 files x 8 KB across 50 subfolders, parallel deletion pool)" -ForegroundColor Gray
 Write-Host ""
 
-# xunit.v3 runs on Microsoft.Testing.Platform. On the .NET 10 SDK `dotnet test`
+# xunit.v3 runs on Microsoft.Testing.Platform. On the .NET 11 SDK `dotnet test`
 # cannot drive it ("Testing with VSTest target is no longer supported"), so the
 # test executable is invoked directly, exactly as .github/workflows/ci.yml does.
 $testExe = "tests\Deltempo.Tests\bin\Release\net11.0-windows\Deltempo.Tests.exe"

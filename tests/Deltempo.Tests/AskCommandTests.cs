@@ -7,6 +7,12 @@ using Xunit;
 
 namespace Deltempo.Tests;
 
+// Serialized with CliRunnerTests via the "SettingsService" collection: these
+// suites redirect the process-global Console.Out across real awaits inside
+// CliRunner.RunAsync. Concurrent classes corrupt each other's captured
+// output (missing/duplicated JSON, writes to disposed writers) even though
+// every class passes in isolation.
+[Collection("SettingsService")]
 public class AskCommandTests : IDisposable
 {
     private readonly string _sandboxDir;

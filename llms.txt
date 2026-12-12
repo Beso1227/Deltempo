@@ -4,7 +4,7 @@
 
 Deltempo safely purges disposable system, browser, and developer caches (26+ scopes, including GPU shader caches), uninstalls applications down to their leftovers, finds byte-identical duplicates via SHA-256 verification, maps disk usage as an interactive treemap, and trims inactive memory working sets through native NT kernel APIs. It ships as a single self-contained executable and refuses load-bearing paths (MSI source caches, credential stores, shell hives) by policy, not by checkbox.
 
-This repository holds the C# / .NET 10 WPF source, the CLI, and the test suite. The project website hosts downloads, documentation, and the machine-readable context files below.
+This repository holds the C# / .NET 11 WPF source, the CLI, and the test suite. The project website hosts downloads, documentation, and the machine-readable context files below.
 
 ## Canonical sources
 

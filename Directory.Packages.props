@@ -22,9 +22,16 @@
     <PackageVersion Include="System.Management" Version="11.0.1" />
     <PackageVersion Include="coverlet.collector" Version="10.1.1" />
     <PackageVersion Include="Microsoft.CodeAnalysis.NetAnalyzers" Version="11.0.101" />
+    <!-- Test.Sdk 18.13.0 paired with CodeCoverage 18.12.0 (its latest): verified by a full
+         coverage run on net11.0-windows. Test-host TRANSITIVE packages (Microsoft.ApplicationInsights,
+         Microsoft.Bcl.AsyncInterfaces, Microsoft.DiaSymReader,
+         Microsoft.Extensions.DependencyModel) are deliberately NOT pinned to their latest
+         majors here (an outdated-packages audit with transitive packages listed them):
+         they are governed by Microsoft.NET.Test.Sdk's own dependency ranges, are test-only
+         and never shipped, and forcing majors risks breaking the MTP test host. -->
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
     <!-- MTP-native coverage extension. Replaces the VSTest-only coverlet.collector path,
-         which dotnet test cannot reach on .NET 10. -->
+         which dotnet test cannot reach on .NET 11. -->
     <PackageVersion Include="Microsoft.Testing.Extensions.CodeCoverage" Version="18.12.0" />
     <PackageVersion Include="xunit.v3" Version="4.0.4" />
     <!-- BuildTools still ships makeappx.exe / signtool.exe for the WPF MSIX. -->

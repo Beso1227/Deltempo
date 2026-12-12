@@ -3,7 +3,7 @@ rem Runs the Deltempo test suite under dotnet-coverage collection (CI + local).
 rem Benchmark tests (Category=Benchmark) are excluded: they are run explicitly
 rem via scripts/benchmark.ps1.
 rem
-rem xunit.v3 runs on Microsoft.Testing.Platform (MTP). On the .NET 10 SDK
+rem xunit.v3 runs on Microsoft.Testing.Platform (MTP). On the .NET 11 SDK
 rem `dotnet test` cannot drive it - the VSTest bridge is rejected outright with
 rem "Testing with VSTest target is no longer supported" - so the test
 rem application is built once and invoked directly, matching

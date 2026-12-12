@@ -9,6 +9,9 @@ using Xunit;
 
 namespace Deltempo.Tests;
 
+// Same collection as CliRunnerTests — see AskCommandTests: Console.Out is
+// process-global and these suites redirect it.
+[Collection("SettingsService")]
 public class CliPresentationTests
 {
     [Fact]

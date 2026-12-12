@@ -212,7 +212,7 @@ jobs:
       - name: Run xUnit v3 Test Suite with Coverage Collection
         shell: pwsh
         run: |
-          # xunit.v3 runs on Microsoft.Testing.Platform (MTP). On the .NET 10 SDK the VSTest
+          # xunit.v3 runs on Microsoft.Testing.Platform (MTP). On the .NET 11 SDK the VSTest
           # bridge is rejected outright ("Testing with VSTest target is no longer supported"),
           # so `dotnet test` cannot be used here - the test application is invoked directly.
           # --coverage comes from Microsoft.Testing.Extensions.CodeCoverage and replaces the
@@ -362,6 +362,8 @@ jobs:
           #
           # Measured locally twice with the same mechanism (2026-10-28):
           #   Core 75.52% pre-Phase-C tests, 76.52% after - floor 0.76
+          # Re-measured on .NET 11 with the same mechanism (2026-12-12):
+          #   Core 79.70% (5593/7018) - floor unchanged.
           $scopes = @(
             @{ Name = 'Core/'; Pattern = 'WinTempCleaner.Core*'; Threshold = 0.76 }
           )

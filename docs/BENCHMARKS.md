@@ -17,7 +17,7 @@ Captured on .NET 10 (pre-upgrade baseline), Windows, `-c Release`:
 
 ```powershell
 dotnet build deltempo.sln -c Release          # 0 Warning(s), 0 Error(s)
-# MTP: the .NET 10 SDK cannot drive xunit.v3 via `dotnet test`; invoke the test exe.
+# MTP: the .NET 11 SDK cannot drive xunit.v3 via `dotnet test`; invoke the test exe.
 ./tests/Deltempo.Tests/bin/Release/net11.0-windows/Deltempo.Tests.exe --filter "Category!=Benchmark&Category!=FuzzDeep"
 ```
 
@@ -30,6 +30,20 @@ dotnet build deltempo.sln -c Release          # 0 Warning(s), 0 Error(s)
 | Clean throughput (items/s) | ~4,000 - 8,500 files/s (NVMe) — §2.1 |
 | Memory working-set delta | 25 - 90 ms sweep — §2.2 |
 | Single-file publish size | re-measure via `scripts/build_release_exe.ps1` |
+
+### .NET 11 re-baseline (2026-12-12, SDK 11.0.101)
+
+Measured after the .NET 10 → .NET 11 upgrade, on the same working
+tree used for the immediate pre-upgrade .NET 10 gate run. The table above is kept as
+the historical record and is not rewritten.
+
+| Metric | .NET 11 measurement |
+| --- | --- |
+| Build warnings / errors | **0 errors**; 196 warnings, all `xUnit1051` (deliberately demoted in the Tests csproj — see its governance comment) |
+| Test suite (`Category!=Benchmark&Category!=FuzzDeep`) | **1989 total — 1986 passed, 0 failed, 3 skipped** (~21 s; two consecutive runs, identical counts). Pre-upgrade .NET 10 run on the same tree: identical counts — the upgrade changed no test outcomes |
+| Benchmarks (`Category=Benchmark`) | **5/5 passed** (~16 s): memory telemetry 0.4 s, duplicate scan 0.7 s, parallel clean 1.7 s, SHA-256/BLAKE3 comparison 2.3 s, scan+clean throughput 15.4 s (durations from `--output Detailed`; per-test `ITestOutputHelper` throughput lines are not rendered by the MTP terminal reporter) |
+| Coverage | Cobertura generated — `Microsoft.NET.Test.Sdk` 18.13.0 + `Microsoft.Testing.Extensions.CodeCoverage` 18.12.0 verified as a working pair |
+| Publish (`scripts/build_release_exe.ps1`) | `Deltempo.exe` 75.42 MB, `deltempo_cli.exe` 73.79 MB (win-x64); arm64 71.21 / 69.64 MB; unsigned MSIX x64 70.12 MB / arm64 64.82 MB |
 
 **Regression discipline:** any Phase 1+ change that moves these numbers >10% in the wrong
 direction is a regression. Benchmarks are excluded from CI (`Category!=Benchmark&Category!=FuzzDeep`) and must be

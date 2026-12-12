@@ -18,7 +18,7 @@
 | Size | ~68 MB single-file portable executable |
 | Install required | No — portable, runs in place |
 | Architectures | x64, ARM64 |
-| Language | C# / .NET 10, WPF desktop UI |
+| Language | C# / .NET 11, WPF desktop UI |
 | Version | 4.1.0 |
 | Tests | 1989 automated tests, 0 failed |
 | UI languages | English, Arabic (RTL), Spanish, French, German |

@@ -86,7 +86,7 @@ jobs:
       - name: Run Tests
         shell: pwsh
         run: |
-          # xunit.v3 runs on Microsoft.Testing.Platform (MTP). On the .NET 10 SDK the VSTest
+          # xunit.v3 runs on Microsoft.Testing.Platform (MTP). On the .NET 11 SDK the VSTest
           # bridge is rejected outright ("Testing with VSTest target is no longer supported"),
           # so `dotnet test` cannot be used here - the test application is invoked directly.
           # Kept in step with .github/workflows/ci.yml so a green CI run and a green

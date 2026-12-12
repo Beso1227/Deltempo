@@ -64,7 +64,7 @@ Dependencies are flat and one-directional: both front ends and the tests referen
 4. **Format the solution, not a project.** `dotnet format deltempo.sln
    --verify-no-changes --no-restore` — a per-project run covers only part of the code.
 5. **The suite runs as an executable.** xunit.v3 on Microsoft.Testing.Platform cannot
-   be driven by `dotnet test` on the .NET 10 SDK: build the test project, then run
+   be driven by `dotnet test` on the .NET 11 SDK: build the test project, then run
    `Deltempo.Tests.exe`.
 6. **`docs/` is published to the site.** Internal notes, drafts and agent scratch stay
    outside the repository (for example in your temp directory), never into `docs/` or
