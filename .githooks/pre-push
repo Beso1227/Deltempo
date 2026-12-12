@@ -1,5 +1,6 @@
 #!/bin/sh
-# Pre-push checks for Deltempo: full test suite + analyzer blocking set.
+# Pre-push checks for Deltempo: site consistency + full test suite +
+# analyzer blocking set.
 # These take minutes, so they live here instead of pre-commit. CI runs the
 # same commands; catching failures here keeps a red build off the remote.
 # Bypass only when you know why: git push --no-verify
@@ -29,6 +30,40 @@ fail() {
 if ! command -v dotnet >/dev/null 2>&1; then
   echo "pre-push: dotnet not found - checks SKIPPED. CI will enforce them." >&2
   exit 0
+fi
+
+# 0. Site consistency (same node checks as CI, fail fast): tracked-junk
+#    hygiene, SEO readiness, sitemap lastmod freshness, machine-readable
+#    link declarations, icon declarations, asset-version agreement. The
+#    sitemap/agent-links checks derive expected values from git history
+#    and file bytes, so they belong here (post-commit) not in pre-commit:
+#    run the matching updater (without --check), stage its output, and
+#    commit/amend before pushing again. The Python icon-regeneration
+#    check needs Pillow; skipped with a warning when unavailable (CI
+#    installs Pillow and enforces it).
+if command -v node >/dev/null 2>&1; then
+  site_fail=""
+  node scripts/check_gitignore_hygiene.js --tracked >/dev/null 2>&1 || site_fail="$site_fail gitignore-hygiene(tracked)"
+  node scripts/validate_seo.js >/dev/null 2>&1 || site_fail="$site_fail seo-validation"
+  node scripts/update_sitemap_lastmod.js --check >/dev/null 2>&1 || site_fail="$site_fail sitemap-lastmod"
+  node scripts/update_agent_links.js --check >/dev/null 2>&1 || site_fail="$site_fail machine-readable-links"
+  node scripts/update_icon_links.js --check >/dev/null 2>&1 || site_fail="$site_fail icon-declarations"
+  node scripts/set_asset_version.js --check >/dev/null 2>&1 || site_fail="$site_fail asset-version"
+  if [ -n "$site_fail" ]; then
+    echo "pre-push: site consistency checks failed:$site_fail" >&2
+    echo "Fix: run the matching updater without --check (scripts/update_sitemap_lastmod.js, update_agent_links.js, set_asset_version.js), stage the result, and commit again." >&2
+    fail "site consistency:$site_fail"
+  fi
+  if command -v python >/dev/null 2>&1 && python -c "import PIL" >/dev/null 2>&1; then
+    if ! python scripts/build_site_icons.py --check >/dev/null 2>&1; then
+      fail "site icons current (python scripts/build_site_icons.py --check)"
+    fi
+  else
+    echo "pre-push: Pillow not available - site icons regeneration check SKIPPED; CI installs Pillow and enforces it." >&2
+  fi
+  echo "pre-push: site consistency checks passed."
+else
+  echo "pre-push: node not found - site consistency checks SKIPPED. CI will enforce them." >&2
 fi
 
 # 1. Full standard test suite (same filter as CI). Verdict is the summary
