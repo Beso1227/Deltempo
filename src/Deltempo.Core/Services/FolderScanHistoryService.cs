@@ -178,22 +178,50 @@ public static class FolderScanHistoryService
         }
     }
 
-    /// <summary>Persists a snapshot atomically (temp file, then replace).</summary>
+    /// <summary>Per-root snapshot retention. Every Disk Map scan writes one file; without pruning the history directory (and every load) grows forever.</summary>
+    private const int MaxSnapshotsPerRoot = 50;
+
+    /// <summary>Snapshot files larger than this are treated as corrupt/planted and skipped on load.</summary>
+    private const long MaxSnapshotFileBytes = 128 * 1024 * 1024;
+
+    private static string RootKeyFor(string rootPath) =>
+        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(rootPath.ToUpperInvariant())))[..16];
+
+    /// <summary>Persists a snapshot atomically (temp file, then replace), then prunes the root's oldest snapshots beyond retention.</summary>
     public static string SaveSnapshot(FolderScanSnapshot snapshot, string? historyDirectory = null)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
         string dir = historyDirectory ?? GetDefaultHistoryDirectory();
         Directory.CreateDirectory(dir);
 
-        string rootKey = Convert.ToHexString(
-            SHA256.HashData(Encoding.UTF8.GetBytes(snapshot.RootPath.ToUpperInvariant())))[..16];
+        string rootKey = RootKeyFor(snapshot.RootPath);
         string stamp = snapshot.CreatedUtc.ToString("yyyyMMddHHmmssfff", CultureInfo.InvariantCulture);
         string target = Path.Combine(dir, $"{rootKey}_{stamp}.json");
         string temp = target + "." + Guid.NewGuid().ToString("N") + ".tmp";
 
         File.WriteAllText(temp, JsonSerializer.Serialize(snapshot));
         File.Move(temp, target, overwrite: true);
+        PruneSnapshotsForRoot(dir, rootKey);
         return target;
+    }
+
+    private static void PruneSnapshotsForRoot(string dir, string rootKey)
+    {
+        try
+        {
+            // Stamp format (yyyyMMddHHmmssfff) sorts lexicographically = chronologically.
+            var files = Directory.EnumerateFiles(dir, rootKey + "_*.json")
+                .OrderByDescending(f => f, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+            foreach (string stale in files.Skip(MaxSnapshotsPerRoot))
+            {
+                try { File.Delete(stale); } catch { }
+            }
+        }
+        catch
+        {
+            // Pruning is housekeeping; a failure must never fail the save.
+        }
     }
 
     /// <summary>
@@ -216,20 +244,32 @@ public static class FolderScanHistoryService
             return results;
         }
 
-        foreach (string file in Directory.EnumerateFiles(dir, "*.json"))
+        // Filenames already encode the root hash: read ONLY this root's snapshots.
+        // Previously every *.json in the directory was slurped whole (any size, any
+        // root) and filtered afterwards, so one huge/corrupt snapshot stalled or OOMed
+        // every history load (Disk Map, Health Report, MCP).
+        string rootKey = RootKeyFor(fullRoot);
+        foreach (string file in Directory.EnumerateFiles(dir, rootKey + "_*.json"))
         {
             try
             {
+                if (new FileInfo(file).Length > MaxSnapshotFileBytes)
+                {
+                    continue;
+                }
+
                 var snapshot = JsonSerializer.Deserialize<FolderScanSnapshot>(File.ReadAllText(file));
                 if (snapshot != null &&
+                    !string.IsNullOrWhiteSpace(snapshot.RootPath) &&
                     string.Equals(NormalizeRoot(snapshot.RootPath), NormalizeRoot(fullRoot), StringComparison.OrdinalIgnoreCase))
                 {
                     results.Add(snapshot);
                 }
             }
-            catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
+            catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException or ArgumentException)
             {
-                // Skipped by design; see summary.
+                // Skipped by design; see summary. (ArgumentException: a snapshot whose
+                // stored root is malformed must not escape - "never thrown on".)
             }
         }
 

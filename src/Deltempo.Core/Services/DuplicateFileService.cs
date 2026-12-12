@@ -57,8 +57,33 @@ public class DuplicateFileService
         IProgress<(int scanned, int candidates)>? progress = null,
         CancellationToken ct = default)
     {
+        try
+        {
+            return await FindDuplicatesCoreAsync(targetPaths, minFileSizeBytes, progress, ct).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            // Cancellation mid-scan (incl. a pre-cancelled token throwing out of the
+            // phase Task.Runs before any phase check could run) returns an honest
+            // empty result instead of crashing the caller - the UI cancel button
+            // expects "scan stopped", not an exception.
+            return new DuplicateScanResult { TotalScannedFiles = 0, Elapsed = TimeSpan.Zero };
+        }
+    }
+
+    private static async Task<DuplicateScanResult> FindDuplicatesCoreAsync(
+        IEnumerable<string> targetPaths,
+        long minFileSizeBytes,
+        IProgress<(int scanned, int candidates)>? progress,
+        CancellationToken ct)
+    {
         var stopwatch = System.Diagnostics.Stopwatch.StartNew();
-        var filesBySize = new ConcurrentDictionary<long, ConcurrentBag<string>>();
+
+        // Enumeration metadata rides along through every phase: previously phase 3
+        // re-stated every candidate (new FileInfo + Exists + Length + LastWriteTime,
+        // plus an attributes syscall inside IsProtected) even though the walk that
+        // found the file had already read exactly those values.
+        var filesBySize = new ConcurrentDictionary<long, ConcurrentBag<(string FilePath, long Length, DateTime LastWriteUtc, FileAttributes Attributes)>>();
         int scannedCount = 0;
 
         await Task.Run(() =>
@@ -90,7 +115,8 @@ public class DuplicateFileService
 
                         if (fileInfo.Length < minFileSizeBytes) continue;
 
-                        filesBySize.GetOrAdd(fileInfo.Length, _ => new ConcurrentBag<string>()).Add(fileInfo.FullName);
+                        filesBySize.GetOrAdd(fileInfo.Length, _ => new ConcurrentBag<(string, long, DateTime, FileAttributes)>())
+                            .Add((fileInfo.FullName, fileInfo.Length, fileInfo.LastWriteTimeUtc, fileInfo.Attributes));
                     }
                 }
                 catch (Exception ex)
@@ -118,20 +144,20 @@ public class DuplicateFileService
         }
 
         // Phase 2: First 4KB Header Hash
-        var filesByHeader = new ConcurrentDictionary<string, ConcurrentBag<string>>();
+        var filesByHeader = new ConcurrentDictionary<string, ConcurrentBag<(string FilePath, long Length, DateTime LastWriteUtc, FileAttributes Attributes)>>();
 
         await Task.Run(() =>
         {
             Parallel.ForEach(potentialDuplicateSizes, new ParallelOptions { CancellationToken = ct, MaxDegreeOfParallelism = Environment.ProcessorCount }, sizeGroup =>
             {
-                foreach (var filePath in sizeGroup.Value)
+                foreach (var candidate in sizeGroup.Value)
                 {
                     if (ct.IsCancellationRequested) break;
-                    string headerHash = ComputeHeaderHash(filePath);
+                    string headerHash = ComputeHeaderHash(candidate.FilePath);
                     if (string.IsNullOrEmpty(headerHash)) continue;
 
                     string key = $"{sizeGroup.Key}:{headerHash}";
-                    filesByHeader.GetOrAdd(key, _ => new ConcurrentBag<string>()).Add(filePath);
+                    filesByHeader.GetOrAdd(key, _ => new ConcurrentBag<(string, long, DateTime, FileAttributes)>()).Add(candidate);
                 }
             });
         }, ct);
@@ -151,19 +177,27 @@ public class DuplicateFileService
         }
 
         // Phase 3: Full SHA-256 Hash
-        var filesByFullHash = new ConcurrentDictionary<string, ConcurrentBag<string>>();
+        var filesByFullHash = new ConcurrentDictionary<string, ConcurrentBag<(string FilePath, long Length, DateTime LastWriteUtc, FileAttributes Attributes)>>();
 
         await Task.Run(() =>
         {
             Parallel.ForEach(potentialFullMatches, new ParallelOptions { CancellationToken = ct, MaxDegreeOfParallelism = Math.Max(2, Environment.ProcessorCount / 2) }, headerGroup =>
             {
-                foreach (var filePath in headerGroup.Value)
+                // Key is "{size}:{headerHash}". A file no larger than the header block
+                // was hashed in full by phase 2 already - reopening it here was pure waste.
+                int sep = headerGroup.Key.IndexOf(':');
+                long groupSize = sep > 0 && long.TryParse(headerGroup.Key.AsSpan(0, sep), out long parsed) ? parsed : -1;
+                string headerHash = sep >= 0 ? headerGroup.Key[(sep + 1)..] : headerGroup.Key;
+
+                foreach (var candidate in headerGroup.Value)
                 {
                     if (ct.IsCancellationRequested) break;
-                    string fullHash = ComputeFullHash(filePath);
+                    string fullHash = groupSize >= 0 && groupSize <= HeaderBufferSize
+                        ? headerHash
+                        : ComputeFullHash(candidate.FilePath);
                     if (string.IsNullOrEmpty(fullHash)) continue;
 
-                    filesByFullHash.GetOrAdd(fullHash, _ => new ConcurrentBag<string>()).Add(filePath);
+                    filesByFullHash.GetOrAdd(fullHash, _ => new ConcurrentBag<(string, long, DateTime, FileAttributes)>()).Add(candidate);
                 }
             });
         }, ct);
@@ -174,22 +208,21 @@ public class DuplicateFileService
             var fileList = new List<DuplicateFileItem>();
             long groupSize = 0;
 
-            foreach (var filePath in kvp.Value)
+            foreach (var candidate in kvp.Value)
             {
                 try
                 {
-                    var fi = new FileInfo(filePath);
-                    if (!fi.Exists) continue;
+                    if (!File.Exists(candidate.FilePath)) continue;
 
-                    groupSize = fi.Length;
-                    bool isProtected = ProtectionPolicy.IsProtected(filePath, out _);
+                    groupSize = candidate.Length;
+                    bool isProtected = ProtectionPolicy.IsProtected(candidate.FilePath, out _, candidate.Attributes);
 
                     fileList.Add(new DuplicateFileItem
                     {
-                        FilePath = filePath,
-                        FileName = fi.Name,
-                        SizeBytes = fi.Length,
-                        LastModified = fi.LastWriteTime,
+                        FilePath = candidate.FilePath,
+                        FileName = Path.GetFileName(candidate.FilePath),
+                        SizeBytes = candidate.Length,
+                        LastModified = candidate.LastWriteUtc,
                         Sha256Hash = kvp.Key,
                         IsProtected = isProtected
                     });
@@ -262,7 +295,7 @@ public class DuplicateFileService
             if (bytesRead <= 0) return string.Empty;
 
             // Static HashData avoids allocating a SHA256 instance per candidate file.
-            return Convert.ToHexString(SHA256.HashData(buffer.AsSpan(0, bytesRead)));
+            return Convert.ToHexString(SHA256.HashData(buffer.AsSpan(0, bytesRead))).ToLowerInvariant();
         }
         catch
         {
@@ -277,7 +310,9 @@ public class DuplicateFileService
             using var stream = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 65536);
 
             // Static HashData(Stream) uses an internally pooled read buffer.
-            return Convert.ToHexString(SHA256.HashData(stream));
+            // Lowercase via the shared helper framing (PatchIntegrityVerifier) so all
+            // hash strings in the app share one casing.
+            return WinTempCleaner.Core.Update.PatchIntegrityVerifier.ComputeSha256Hex(stream);
         }
         catch
         {

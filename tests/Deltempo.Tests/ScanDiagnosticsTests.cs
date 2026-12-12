@@ -27,7 +27,10 @@ public class ScanDiagnosticsTests
     [Fact]
     public void ScanPipeline_ReportsSlowDirectoriesAndVolumeResolution()
     {
-        string core = Read("src", "Deltempo.Core", "Services", "CleanerService.cs");
+        // The scanner moved to the Scanning partial during the file split; pin the
+        // behaviour across the partial family, not one particular file.
+        string core = Read("src", "Deltempo.Core", "Services", "CleanerService.cs")
+            + Read("src", "Deltempo.Core", "Services", "CleanerService.Scanning.cs");
         Assert.Contains("[Scan timing]", core);
 
         string coordinator = Read("src", "Deltempo.Core", "Scanning", "VolumeScanCoordinator.cs");

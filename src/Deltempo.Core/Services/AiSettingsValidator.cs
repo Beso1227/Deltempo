@@ -109,6 +109,27 @@ public static class AiSettingsValidator
                     "Ollama endpoint must be an absolute http:// or https:// address, for example http://localhost:11434.",
                     AiSettingsIssueSeverity.Error));
             }
+            else if (!string.IsNullOrEmpty(uri.UserInfo) ||
+                     !string.IsNullOrEmpty(uri.Query) ||
+                     !string.IsNullOrEmpty(uri.Fragment) ||
+                     !(uri.AbsolutePath == "/" || uri.AbsolutePath.Length == 0))
+            {
+                // The client composes `{endpoint}/api/chat` by string concatenation;
+                // user-info (`http://localhost@evil/`), a query, or a path silently
+                // retarget every prompt - including file-analysis evidence - to a
+                // different host than the one the user sees in the box.
+                issues.Add(new AiSettingsIssue(
+                    FieldEndpoint,
+                    "Ollama endpoint must be a bare scheme://host:port with no credentials, path, query or fragment.",
+                    AiSettingsIssueSeverity.Error));
+            }
+            else if (!uri.IsLoopback)
+            {
+                issues.Add(new AiSettingsIssue(
+                    FieldEndpoint,
+                    "Ollama endpoint is not on this machine: file-analysis prompts will be sent to that host.",
+                    AiSettingsIssueSeverity.Warning));
+            }
         }
 
         // A model identifier is a wire value; a space in it is always a typo, and the

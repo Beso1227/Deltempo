@@ -43,7 +43,7 @@
   <p>
     <a href="https://github.com/Beso1227/Deltempo/releases/latest"><picture><source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/github/v/release/Beso1227/Deltempo?style=flat&label=RELEASE&color=00F2B0&labelColor=16212B"><img alt="最新版本" src="https://img.shields.io/github/v/release/Beso1227/Deltempo?style=flat&label=RELEASE&color=00F2B0" height="28" /></picture></a>
     <a href="https://github.com/Beso1227/Deltempo/actions/workflows/ci.yml"><picture><source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/github/actions/workflow/status/Beso1227/Deltempo/ci.yml?style=flat&label=CI&logo=github&labelColor=16212B"><img alt="CI 构建状态" src="https://img.shields.io/github/actions/workflow/status/Beso1227/Deltempo/ci.yml?style=flat&label=CI&logo=github" height="28" /></picture></a>
-    <a href="docs/TESTING.md"><picture><source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/badge/tests-1872_passed-00F2B0?style=flat&label=QUALITY&labelColor=16212B"><img alt="测试：1872 通过，0 失败" src="https://img.shields.io/badge/tests-1872_passed-00F2B0?style=flat&label=QUALITY" height="28" /></picture></a>
+    <a href="docs/TESTING.md"><picture><source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/badge/tests-1989_passed-00F2B0?style=flat&label=QUALITY&labelColor=16212B"><img alt="测试：1989 通过，0 失败" src="https://img.shields.io/badge/tests-1989_passed-00F2B0?style=flat&label=QUALITY" height="28" /></picture></a>
     <a href="LICENSE"><picture><source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/github/license/Beso1227/Deltempo?style=flat&label=LICENSE&color=00F2B0&logo=github&labelColor=16212B"><img alt="许可证：MIT" src="https://img.shields.io/github/license/Beso1227/Deltempo?style=flat&label=LICENSE&color=00F2B0&logo=github" height="28" /></picture></a>
   </p>
 
@@ -493,7 +493,7 @@ dotnet build deltempo.sln -c Release
 # 因此按单个项目检查只会静默地漏掉解决方案的其余部分。
 dotnet format deltempo.sln --verify-no-changes --no-restore
 
-# 执行自动化测试套件（1872 个通过的单元与集成测试）
+# 执行自动化测试套件（1989 个通过的单元与集成测试）
 # xunit.v3 运行在 Microsoft.Testing.Platform 上，.NET 10 SDK 的 `dotnet test` 无法驱动它
 #（"Testing with VSTest target is no longer supported"）。请先构建一次，
 # 然后直接调用测试可执行文件。

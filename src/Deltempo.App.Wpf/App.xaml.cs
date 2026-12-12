@@ -426,8 +426,8 @@ public partial class App : System.Windows.Application
                     // Write health signal file
                     File.WriteAllText(healthSignalPath, signalText);
 
-                    // Signal the EventWaitHandle
-                    string eventName = $"Local\\Deltempo_Health_{txId}";
+                    // Signal the EventWaitHandle (nonce-bound name; see TransactionJournal)
+                    string eventName = TransactionJournal.HealthEventName(txId, healthNonce);
                     using var evt = System.Threading.EventWaitHandle.OpenExisting(eventName);
                     evt.Set();
 

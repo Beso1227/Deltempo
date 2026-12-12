@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
@@ -65,8 +66,9 @@ public static class McpServerService
         ArgumentNullException.ThrowIfNull(output);
         ArgumentNullException.ThrowIfNull(diagnostics);
 
+        var lineReader = new CappedLineReader(input);
         string? line;
-        while ((line = await input.ReadLineAsync(cancellationToken).ConfigureAwait(false)) != null)
+        while ((line = await lineReader.ReadLineAsync(MaxLineChars, cancellationToken).ConfigureAwait(false)) != null)
         {
             if (string.IsNullOrWhiteSpace(line))
             {
@@ -82,6 +84,73 @@ public static class McpServerService
         }
 
         return 0;
+    }
+
+    /// <summary>Per-line input cap (1 MiB). Requests are small JSON objects; an unbounded line is a memory-exhaustion vector for whoever fronts this server.</summary>
+    private const int MaxLineChars = 1024 * 1024;
+
+    /// <summary>
+    /// Stateful capped line reader. Chunk reads must preserve the leftover past each
+    /// newline (a naive read-chunk-until-newline loop discards the next line's start).
+    /// An oversize line is drained to its terminator and reported as a JSON string
+    /// sentinel, which the dispatcher rejects as a non-object request - the loop
+    /// keeps serving instead of buffering forever.
+    /// </summary>
+    private sealed class CappedLineReader
+    {
+        private const string OversizeSentinel = "\"__oversize_line__\"";
+
+        private readonly TextReader _input;
+        private readonly char[] _buffer = new char[4096];
+        private int _pos;
+        private int _len;
+
+        public CappedLineReader(TextReader input) => _input = input;
+
+        public async Task<string?> ReadLineAsync(int maxChars, CancellationToken cancellationToken)
+        {
+            var sb = new StringBuilder();
+            bool overflowing = false;
+
+            while (true)
+            {
+                if (_pos >= _len)
+                {
+                    _len = await _input.ReadAsync(_buffer.AsMemory(), cancellationToken).ConfigureAwait(false);
+                    _pos = 0;
+                    if (_len == 0)
+                    {
+                        if (sb.Length == 0 && !overflowing)
+                        {
+                            return null;
+                        }
+
+                        return overflowing ? OversizeSentinel : sb.ToString().TrimEnd('\r');
+                    }
+                }
+
+                char c = _buffer[_pos++];
+                if (c == '\n')
+                {
+                    return overflowing ? OversizeSentinel : sb.ToString().TrimEnd('\r');
+                }
+
+                if (overflowing)
+                {
+                    continue;
+                }
+
+                if (sb.Length < maxChars)
+                {
+                    sb.Append(c);
+                }
+                else
+                {
+                    overflowing = true;
+                    sb.Clear();
+                }
+            }
+        }
     }
 
     internal static async Task<string?> HandleLineAsync(
@@ -103,6 +172,16 @@ public static class McpServerService
         using (document)
         {
             var root = document.RootElement;
+
+            // Valid JSON but not an object (`[]`, `"x"`, `123`): TryGetProperty below
+            // would throw InvalidOperationException OUTSIDE the dispatch guard and
+            // terminate the whole server loop. Answer Invalid Request and keep serving.
+            if (root.ValueKind != JsonValueKind.Object)
+            {
+                await diagnostics.WriteLineAsync("[deltempo-mcp] non-object request line").ConfigureAwait(false);
+                return Error(null, -32600, "Invalid Request");
+            }
+
             string? id = root.TryGetProperty("id", out var idElement) ? idElement.GetRawText() : null;
             string method = root.TryGetProperty("method", out var methodElement) && methodElement.ValueKind == JsonValueKind.String
                 ? methodElement.GetString() ?? string.Empty
@@ -490,7 +569,7 @@ public static class McpServerService
                     return Task.FromResult<object>(PlanSummary(created));
                 }),
             new("execute_plan",
-                "Execute a previously created plan. Requires the planId and its one-time confirmation code. Plans are single-use and expire.",
+                "Execute a previously created plan. Requires the planId and its one-time confirmation code. Plans are single-use and expire. The code is issued to the calling agent itself; a human principal should review the plan's scope and totals before execution.",
                 """{"type":"object","properties":{"planId":{"type":"string"},"confirmationCode":{"type":"string"}},"required":["planId","confirmationCode"]}""",
                 async (args, ct) =>
                 {

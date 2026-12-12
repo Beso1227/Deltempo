@@ -653,19 +653,22 @@ public class UpdatePipelineSecurityTests
     }
 
     [Fact]
-    public void ChecksumGate_ReleaseHasNoChecksumAsset_StandsAsBefore()
+    public void ChecksumGate_ReleaseHasNoChecksumAsset_Rejects()
     {
-        // No checksums.sha256 asset on the release: Authenticode + HTTPS + size
-        // remain the defense layers, and this accepted fallback is not an error.
-        UpdateService.EnsurePublishedChecksumAvailable(
-            releaseChecksumUrl: null,
-            expectedSha256: null,
-            manifestUrl: null);
+        // No checksums.sha256 asset and no manifest: previously this fell through and
+        // the staged artifact was verified against its OWN hash (always passes).
+        // Publisher identity alone is not an integrity binding - fail closed.
+        Assert.Throws<SecurityException>(() =>
+            UpdateService.EnsurePublishedChecksumAvailable(
+                releaseChecksumUrl: null,
+                expectedSha256: null,
+                manifestUrl: null));
 
-        UpdateService.EnsurePublishedChecksumAvailable(
-            releaseChecksumUrl: string.Empty,
-            expectedSha256: null,
-            manifestUrl: null);
+        Assert.Throws<SecurityException>(() =>
+            UpdateService.EnsurePublishedChecksumAvailable(
+                releaseChecksumUrl: string.Empty,
+                expectedSha256: null,
+                manifestUrl: null));
     }
 
     [Fact]
@@ -694,7 +697,7 @@ public class UpdatePipelineSecurityTests
                 releaseChecksumUrl: "https://github.com/Beso1227/Deltempo/releases/download/v2.0.0/checksums.sha256");
         });
 
-        Assert.Contains("Checksum verification was expected but failed", ex.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("fail closed", ex.Message, StringComparison.OrdinalIgnoreCase);
     }
 
     #endregion

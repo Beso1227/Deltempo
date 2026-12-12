@@ -3166,6 +3166,35 @@
                                                 </StackPanel>
                                             </Grid>
 
+                                            <!-- Undo Vault: protected runs awaiting restore -->
+                                            <Grid Margin="0,4,0,8">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel Grid.Column="0">
+                                                    <TextBlock x:Name="SettingsVaultTitleText" Text="Undo Vault"
+                                                               FontSize="12.5" FontWeight="SemiBold"
+                                                               Foreground="{DynamicResource TextHighBrush}"/>
+                                                    <TextBlock x:Name="SettingsVaultStatusText"
+                                                               Text="Verified copies taken before protected recycles. Restores never overwrite existing files."
+                                                               FontSize="10.5" Foreground="{DynamicResource TextMutedBrush}"
+                                                               TextWrapping="Wrap"/>
+                                                </StackPanel>
+                                                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                                    <Button x:Name="SettingsRestoreVaultBtn"
+                                                            Style="{DynamicResource PillButton}" Padding="12,7" Margin="0,0,8,0"
+                                                            Content="Restore latest"
+                                                            AutomationProperties.Name="Restore latest Undo Vault run"
+                                                            Click="SettingsRestoreLatestVault_Click"/>
+                                                    <Button x:Name="SettingsOpenVaultBtn"
+                                                            Style="{DynamicResource PillButton}" Padding="12,7"
+                                                            Content="Open folder"
+                                                            AutomationProperties.Name="Open Undo Vault folder"
+                                                            Click="SettingsOpenVault_Click"/>
+                                                </StackPanel>
+                                            </Grid>
+
                                             <!-- Windows Explorer Context Menu -->
                                             <Grid Margin="0,4,0,0">
                                                 <Grid.ColumnDefinitions>

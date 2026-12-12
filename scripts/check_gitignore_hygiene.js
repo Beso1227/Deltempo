@@ -44,6 +44,10 @@ const JUNK_PATTERNS = [
   // Secrets and key material (test fixture exempted below)
   /\.(pem|key|pfx|p12|keystore)$/i,
   /(^|\/)\.env(\..*)?$/i,
+  // Local signing-material backup (.secrets/ holds the release PFX + password;
+  // the password .txt and .b64 copy match no extension rule above).
+  /(^|\/)\.secrets\//i,
+  /password/i,
   // Compiled binaries - this repo tracks none; releases are built, not committed
   /\.(dll|exe|msi|msix|appx)$/i,
   // Local databases and profiler/coverage state

@@ -23,8 +23,9 @@ public static class DiagnosticRedactor
         @"[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}",
         RegexOptions.Compiled);
 
+    // Optional quote after the label: JSON shapes (`"password":"…"`) otherwise never match.
     private static readonly Regex PasswordAssignment = new(
-        @"(?i)(password|passwd|pwd|passphrase)\s*[:=]\s*(""[^""]*""|[^,\s}]+)",
+        @"(?i)(password|passwd|pwd|passphrase)""?\s*[:=]\s*(""[^""]*""|[^,\s}]+)",
         RegexOptions.Compiled);
 
     /// <summary>Redacts one free-text value. Null/empty pass through as empty.</summary>
@@ -104,6 +105,12 @@ public static class DiagnosticRedactor
         result = Regex.Replace(
             result,
             @"(?i)([A-Z]:\\Users\\)[^\\/\s""]+",
+            "${1}[USER]");
+
+        // UNC profiles (`\\server\share\Users\<name>`) carry a username too.
+        result = Regex.Replace(
+            result,
+            @"(?i)(\\\\[^""\s]+?\\Users\\)[^\\/\s""]+",
             "${1}[USER]");
 
         return result;

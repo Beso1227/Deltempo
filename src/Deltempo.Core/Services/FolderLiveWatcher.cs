@@ -36,6 +36,8 @@ public sealed class FolderLiveWatcher : IDisposable
         public int EventCount { get; set; }
     }
 
+    private const int MaxTrackedWriters = 10_000;
+
     private readonly object _lock = new();
     private readonly Dictionary<string, WriterState> _writers = new(StringComparer.OrdinalIgnoreCase);
     private readonly string _root;
@@ -142,6 +144,20 @@ public sealed class FolderLiveWatcher : IDisposable
         {
             if (!_writers.TryGetValue(fullPath, out var state))
             {
+                // Hard cap: a busy tree watched without polling GetTopWriters (the only
+                // other eviction point) grew this dictionary without bound.
+                if (_writers.Count >= MaxTrackedWriters)
+                {
+                    foreach (string stale in _writers
+                        .OrderBy(kv => kv.Value.LastActivityUtc)
+                        .Take(_writers.Count - MaxTrackedWriters + 1000)
+                        .Select(kv => kv.Key)
+                        .ToList())
+                    {
+                        _writers.Remove(stale);
+                    }
+                }
+
                 state = new WriterState { FullPath = fullPath };
                 _writers[fullPath] = state;
             }

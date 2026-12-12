@@ -1,4 +1,8 @@
 using System.IO;
+using System.Security.AccessControl;
+using System.Security.Cryptography;
+using System.Security.Principal;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -102,6 +106,18 @@ public class TransactionJournal
     public string ErrorMessage { get; set; } = string.Empty;
 
     /// <summary>
+    /// HMAC-SHA256 (lowercase hex) over the canonical serialization with this field
+    /// empty, keyed by the update store's signing key (.journal-key). The journal is
+    /// an instruction set consumed by elevated recovery/coordinator code; the digest
+    /// and containment checks elsewhere prove self-consistency, this proves the
+    /// record was written by elevated Deltempo code holding the store key.
+    /// Empty on legacy journals written before signing existed - Load rejects those
+    /// once a store key exists.
+    /// </summary>
+    [JsonPropertyName("integrityHmac")]
+    public string IntegrityHmac { get; set; } = string.Empty;
+
+    /// <summary>
     /// Valid state transitions. Returns the new state if valid, or null if invalid.
     /// </summary>
     public static TransactionState? NextState(TransactionState current, TransactionState desired)
@@ -121,6 +137,11 @@ public class TransactionJournal
             TransactionState.Installed when desired == TransactionState.Launched => desired,
             TransactionState.Launched when desired == TransactionState.HealthCheckPassed => desired,
             TransactionState.HealthCheckPassed when desired == TransactionState.Committed => desired,
+            // Startup recovery verifies the installed binary and commits directly from
+            // Installed/Launched/HealthCheckPassed. (These edges were missing: recovery
+            // threw, the transaction stayed "incomplete" forever, and re-ran every launch.)
+            TransactionState.Installed when desired == TransactionState.Committed => desired,
+            TransactionState.Launched when desired == TransactionState.Committed => desired,
             // Rollback can be initiated from all active pre-terminal states
             TransactionState.Discovered when desired == TransactionState.RolledBack => desired,
             TransactionState.Downloaded when desired == TransactionState.RolledBack => desired,
@@ -153,27 +174,219 @@ public class TransactionJournal
         return Path.Combine(GetDirectoryPath(), "health.signal");
     }
 
+    /// <summary>
+    /// The named health-handshake event for a transaction. The per-transaction nonce
+    /// is part of the name: without it the name is predictable from the transaction id
+    /// alone and any same-user process could pre-signal it to force a commit.
+    /// </summary>
+    public static string HealthEventName(string transactionId, string? healthNonce)
+    {
+        return string.IsNullOrWhiteSpace(healthNonce)
+            ? $"Local\\Deltempo_Health_{transactionId}"
+            : $"Local\\Deltempo_Health_{transactionId}_{healthNonce}";
+    }
+
+    /// <summary>
+    /// HMAC over the canonical serialization with <see cref="IntegrityHmac"/> empty.
+    /// Serialization is deterministic for this model (declaration order, source-gen
+    /// context), so Load can recompute it from the deserialized record.
+    /// </summary>
+    private string ComputeIntegrityHmac(byte[] key)
+    {
+        string previous = IntegrityHmac;
+        IntegrityHmac = string.Empty;
+        string canonical = JsonSerializer.Serialize(this, JsonOptions);
+        IntegrityHmac = previous;
+        using var hmac = new HMACSHA256(key);
+        return Convert.ToHexString(hmac.ComputeHash(Encoding.UTF8.GetBytes(canonical))).ToLowerInvariant();
+    }
+
+    private static bool VerifyIntegrity(TransactionJournal journal, string storageRoot)
+    {
+        byte[]? key = GetOrCreateJournalKey(storageRoot);
+        if (key == null)
+        {
+            // No key available (key file unreadable AND uncreatable): legacy/test
+            // stores keep working unsigned. Elevated production always resolves a key.
+            return true;
+        }
+
+        string stored = journal.IntegrityHmac ?? string.Empty;
+        if (stored.Length == 0)
+        {
+            return false;
+        }
+
+        string expected = journal.ComputeIntegrityHmac(key);
+        return CryptographicOperations.FixedTimeEquals(
+            Encoding.ASCII.GetBytes(expected),
+            Encoding.ASCII.GetBytes(stored.ToLowerInvariant()));
+    }
+
+    private const string JournalKeyFileName = ".journal-key";
+    private const int JournalKeyBytes = 32;
+
+    /// <summary>
+    /// Loads or creates the store signing key. A key file writable by a broad
+    /// principal (Everyone/Users/Authenticated Users) is treated as planted:
+    /// deleted and recreated, invalidating anything signed with it.
+    /// Returns null when no key can be established (callers then go unsigned).
+    /// </summary>
+    private static byte[]? GetOrCreateJournalKey(string storageRoot)
+    {
+        try
+        {
+            Directory.CreateDirectory(storageRoot);
+            string keyPath = Path.Combine(storageRoot, JournalKeyFileName);
+
+            if (File.Exists(keyPath))
+            {
+                if (HasBroadWriteAccess(keyPath))
+                {
+                    try { File.Delete(keyPath); } catch { return null; }
+                }
+                else
+                {
+                    byte[] existing = File.ReadAllBytes(keyPath);
+                    if (existing.Length == JournalKeyBytes)
+                    {
+                        return existing;
+                    }
+
+                    try { File.Delete(keyPath); } catch { return null; }
+                }
+            }
+
+            byte[] key = RandomNumberGenerator.GetBytes(JournalKeyBytes);
+            string temp = keyPath + ".tmp-" + Guid.NewGuid().ToString("N");
+            File.WriteAllBytes(temp, key);
+            TryRestrictKeyAcl(temp);
+            try
+            {
+                File.Move(temp, keyPath, overwrite: false);
+            }
+            catch (IOException) when (File.Exists(keyPath))
+            {
+                try { File.Delete(temp); } catch { }
+                byte[] raced = File.ReadAllBytes(keyPath);
+                return raced.Length == JournalKeyBytes ? raced : null;
+            }
+
+            return key;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private static bool HasBroadWriteAccess(string path)
+    {
+        try
+        {
+            var security = new FileInfo(path).GetAccessControl();
+            var broadSids = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+            {
+                "S-1-1-0",      // Everyone
+                "S-1-5-32-545", // BUILTIN\Users
+                "S-1-5-11",     // Authenticated Users
+            };
+            const FileSystemRights writeRights =
+                FileSystemRights.Write | FileSystemRights.Modify | FileSystemRights.FullControl |
+                FileSystemRights.CreateFiles | FileSystemRights.CreateDirectories |
+                FileSystemRights.Delete | FileSystemRights.ChangePermissions;
+
+            foreach (FileSystemAccessRule rule in security.GetAccessRules(true, true, typeof(SecurityIdentifier)))
+            {
+                if (rule.AccessControlType == AccessControlType.Allow &&
+                    broadSids.Contains(rule.IdentityReference.Value) &&
+                    (rule.FileSystemRights & writeRights) != 0)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+        catch
+        {
+            return true;
+        }
+    }
+
+    private static void TryRestrictKeyAcl(string path)
+    {
+        try
+        {
+            var security = new FileInfo(path).GetAccessControl();
+            security.SetAccessRuleProtection(true, false);
+            foreach (FileSystemAccessRule rule in security.GetAccessRules(true, true, typeof(SecurityIdentifier)))
+            {
+                security.RemoveAccessRule(rule);
+            }
+
+            security.AddAccessRule(new FileSystemAccessRule(
+                "BUILTIN\\Administrators", FileSystemRights.FullControl, AccessControlType.Allow));
+            security.AddAccessRule(new FileSystemAccessRule(
+                "SYSTEM", FileSystemRights.FullControl, AccessControlType.Allow));
+
+            // Unelevated creators (tests, temp stores) must still read their own key;
+            // elevated production runs are covered by Administrators above.
+            if (!WinTempCleaner.Services.ElevationService.IsRunAsAdmin())
+            {
+                string? user = WindowsIdentity.GetCurrent()?.Name;
+                if (!string.IsNullOrEmpty(user))
+                {
+                    security.AddAccessRule(new FileSystemAccessRule(
+                        user, FileSystemRights.Read, AccessControlType.Allow));
+                }
+            }
+
+            new FileInfo(path).SetAccessControl(security);
+        }
+        catch
+        {
+            // Best effort: the broad-write check at load still gates planted keys.
+        }
+    }
+
     public void Save()
     {
         UpdatedAtUtc = DateTime.UtcNow;
         string dir = GetDirectoryPath();
         Directory.CreateDirectory(dir);
+
+        byte[]? signingKey = GetOrCreateJournalKey(GetStorageRoot());
+        if (signingKey != null)
+        {
+            IntegrityHmac = ComputeIntegrityHmac(signingKey);
+        }
+
         string json = JsonSerializer.Serialize(this, JsonOptions);
         string path = GetJournalPath();
+
+        // Atomic replace (temp file + move): truncating the live journal in place meant
+        // a crash/power loss mid-save corrupted it, Load returned null, and a
+        // half-installed update was stranded with no recovery record at all.
+        string tempPath = path + ".tmp-" + Guid.NewGuid().ToString("N");
 
         // Retry with backoff to handle concurrent access from multiple processes
         for (int attempt = 0; attempt < 5; attempt++)
         {
             try
             {
-                using var fs = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.Read);
-                using var writer = new StreamWriter(fs);
-                writer.Write(json);
+                File.WriteAllText(tempPath, json);
+                File.Move(tempPath, path, overwrite: true);
                 return;
             }
             catch (IOException) when (attempt < 4)
             {
                 Thread.Sleep(50 * (attempt + 1));
+            }
+            catch
+            {
+                try { File.Delete(tempPath); } catch { }
+                throw;
             }
         }
     }
@@ -196,6 +409,11 @@ public class TransactionJournal
         if (!File.Exists(journalPath))
             return null;
 
+        // A legitimate journal is ~1 KB. Refuse to slurp a planted multi-GB file into
+        // memory at every startup enumeration.
+        if (new FileInfo(journalPath).Length > 1024 * 1024)
+            return null;
+
         for (int attempt = 0; attempt < 4; attempt++)
         {
             try
@@ -209,6 +427,13 @@ public class TransactionJournal
                 {
                     // The journal body must belong to the directory it was loaded
                     // from; a mismatched identity means planted or corrupted state.
+                    return null;
+                }
+                if (journal != null && !VerifyIntegrity(journal, baseDir))
+                {
+                    // Self-consistent but unsigned/forged: elevated recovery and the
+                    // coordinator must never execute instructions from a record the
+                    // store key did not sign.
                     return null;
                 }
                 if (journal != null) journal.StorageRoot = baseDir;

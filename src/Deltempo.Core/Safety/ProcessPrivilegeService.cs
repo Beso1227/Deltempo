@@ -58,12 +58,23 @@ public static class ProcessPrivilegeService
         lock (LockObj)
         {
             if (_privilegesEnabled) return;
-            SetIncreasePrivilege(SeBackupName);
-            SetIncreasePrivilege(SeRestoreName);
-            SetIncreasePrivilege(SeTakeOwnershipName);
-            SetIncreasePrivilege(SeSecurityName);
-            SetIncreasePrivilege(SeDebugName);
-            _privilegesEnabled = true;
+
+            // Honest accounting: previously _privilegesEnabled was set unconditionally,
+            // so a non-elevated token silently proceeded as if fully privileged and
+            // every later force-delete failed file-by-file as raw access-denied.
+            // (&= evaluates every operand - all five are attempted.)
+            bool allEnabled = true;
+            allEnabled &= SetIncreasePrivilege(SeBackupName);
+            allEnabled &= SetIncreasePrivilege(SeRestoreName);
+            allEnabled &= SetIncreasePrivilege(SeTakeOwnershipName);
+            allEnabled &= SetIncreasePrivilege(SeSecurityName);
+            allEnabled &= SetIncreasePrivilege(SeDebugName);
+            _privilegesEnabled = allEnabled;
+
+            if (!allEnabled)
+            {
+                Trace.WriteLine("[ProcessPrivilegeService] Not all required privileges could be enabled (non-elevated token?); privileged operations will fail closed per-file.");
+            }
         }
     }
 
@@ -78,7 +89,12 @@ public static class ProcessPrivilegeService
                     var tp = new TokenPrivileges { Count = 1, Attr = PrivilegeAttributeEnabled };
                     if (LookupPrivilegeValue(null, privilegeName, ref tp.Luid))
                     {
-                        return AdjustTokenPrivileges(tokenHandle, false, ref tp, 0, IntPtr.Zero, IntPtr.Zero);
+                        bool adjusted = AdjustTokenPrivileges(tokenHandle, false, ref tp, 0, IntPtr.Zero, IntPtr.Zero);
+
+                        // AdjustTokenPrivileges returns TRUE even when the privilege was
+                        // NOT assigned (ERROR_NOT_ALL_ASSIGNED, 1300). Read the error
+                        // immediately, before any other P/Invoke overwrites it.
+                        return adjusted && Marshal.GetLastWin32Error() == 0;
                     }
                 }
                 finally

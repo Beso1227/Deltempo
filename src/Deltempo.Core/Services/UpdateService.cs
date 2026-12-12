@@ -3,6 +3,7 @@ using System.IO;
 using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Security;
 using System.Security.AccessControl;
 using System.Security.Cryptography;
@@ -69,6 +70,33 @@ public static class UpdateService
     /// substitution or malfunction, and must fail before allocation-before-validation
     /// can exhaust the (elevated) process. Mirrors UpdateDownloader's bounded reads.
     /// </summary>
+    /// <summary>
+    /// ApiHttpClient follows redirects automatically, unlike the artifact downloader
+    /// which validates every hop. Integrity METADATA (checksums, signed manifest) must
+    /// not enjoy a weaker policy than the artifact it describes: after an automatic
+    /// redirect, the final URI must still be an allowlisted GitHub host (or the
+    /// project's own Pages host used by the checksum-manifest fallback).
+    /// </summary>
+    private static void EnsureMetadataRedirectAllowed(HttpResponseMessage response, string requestedUrl)
+    {
+        Uri? finalUri = response.RequestMessage?.RequestUri;
+        if (finalUri == null ||
+            string.Equals(finalUri.AbsoluteUri, requestedUrl, StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        if (UpdateSecurityValidator.IsValidRedirectTarget(finalUri, out _) ||
+            (finalUri.Scheme == Uri.UriSchemeHttps &&
+             finalUri.Host.Equals("beso1227.github.io", StringComparison.OrdinalIgnoreCase)))
+        {
+            return;
+        }
+
+        throw new SecurityException(
+            $"Update metadata redirect rejected: final host '{finalUri.Host}' is not an allowlisted GitHub host.");
+    }
+
     private static async Task<string> ReadBoundedStringAsync(HttpResponseMessage response, CancellationToken ct)
     {
         await using Stream stream = await response.Content.ReadAsStreamAsync(ct);
@@ -161,12 +189,14 @@ public static class UpdateService
 
     /// <summary>
     /// The checksum gate of the no-manifest update branch (called from
-    /// DownloadAndApplyUpdateAsync before any download). Fail closed: when the release
-    /// declared a `checksums.sha256` asset but no hash could be obtained for the
-    /// artifact, refuse the update - the SHA-256 layer must never silently degrade to
-    /// Authenticode-only. A release that lists no checksum asset at all is allowed
-    /// through with its remaining defense layers (HTTPS allowlist, size, Authenticode).
-    /// Internal so the parity/security suite can prove all four branches without
+    /// DownloadAndApplyUpdateAsync before any download). Fail closed: without a signed
+    /// manifest, the branch must hold a SHA-256 obtained from the release's published
+    /// checksums. Previously a release listing no checksum asset at all was allowed
+    /// through, and the staged artifact was then verified against its OWN hash
+    /// (journal.ExpectedSha256 = actualSha) - a check that always passes. Publisher-only
+    /// verification (CN match, no thumbprint pin) is not an integrity binding, so the
+    /// no-hash case is refused outright.
+    /// Internal so the parity/security suite can prove all branches without
     /// touching the network.
     /// </summary>
     internal static void EnsurePublishedChecksumAvailable(
@@ -181,15 +211,12 @@ public static class UpdateService
             return;
         }
 
-        bool checksumAsserted = !string.IsNullOrWhiteSpace(releaseChecksumUrl);
-        bool hashObtained = !string.IsNullOrWhiteSpace(expectedSha256);
-
-        if (checksumAsserted && !hashObtained)
+        if (string.IsNullOrWhiteSpace(expectedSha256))
         {
             throw new SecurityException(
-                "Checksum verification was expected but failed: the release lists a checksums.sha256 " +
-                "asset whose hash could not be fetched or parsed, so the SHA-256 integrity check cannot " +
-                "run and the update is rejected (fail closed) rather than verified by Authenticode alone.");
+                "No signed manifest and no published SHA-256 hash for this artifact: the integrity " +
+                "check cannot run against an external value, so the update is rejected (fail closed) " +
+                "rather than verified against the downloaded file's own hash / publisher identity alone.");
         }
     }
 
@@ -239,26 +266,20 @@ public static class UpdateService
                         string chkUrl = "";
                         string? manifestUrl = null;
                         long sBytes = 0;
+                        string selectedAssetName = "";
                         if (rel.TryGetProperty("assets", out var aEl) && aEl.ValueKind == JsonValueKind.Array)
                         {
+                            var selection = SelectGuiUpdateAsset(aEl, RuntimeInformation.ProcessArchitecture);
+                            dlUrl = selection.DownloadUrl;
+                            manifestUrl = selection.ManifestUrl;
+                            sBytes = selection.SizeBytes;
+                            selectedAssetName = selection.AssetName;
                             foreach (var asset in aEl.EnumerateArray())
                             {
                                 string aName = asset.TryGetProperty("name", out var anEl) ? anEl.GetString() ?? "" : "";
-                                if (aName.Equals("Deltempo.exe", StringComparison.OrdinalIgnoreCase) ||
-                                    aName.Equals("WinTempCleaner.exe", StringComparison.OrdinalIgnoreCase))
-                                {
-                                    dlUrl = asset.TryGetProperty("browser_download_url", out var dlEl) ? dlEl.GetString() ?? "" : "";
-                                    sBytes = asset.TryGetProperty("size", out var sSizeEl) ? sSizeEl.GetInt64() : 0;
-                                }
-                                else if (aName.Equals("checksums.sha256", StringComparison.OrdinalIgnoreCase))
+                                if (aName.Equals("checksums.sha256", StringComparison.OrdinalIgnoreCase))
                                 {
                                     chkUrl = asset.TryGetProperty("browser_download_url", out var cEl) ? cEl.GetString() ?? "" : "";
-                                }
-                                else if (aName.EndsWith(".json", StringComparison.OrdinalIgnoreCase) &&
-                                         (aName.Contains("manifest", StringComparison.OrdinalIgnoreCase) ||
-                                          aName.Contains("update", StringComparison.OrdinalIgnoreCase)))
-                                {
-                                    manifestUrl = asset.TryGetProperty("browser_download_url", out var mEl) ? mEl.GetString() ?? "" : "";
                                 }
                             }
                         }
@@ -269,10 +290,12 @@ public static class UpdateService
                             try
                             {
                                 using var cResp = await ApiHttpClient.GetAsync(chkUrl, ct);
+                                EnsureMetadataRedirectAllowed(cResp, chkUrl);
                                 if (cResp.IsSuccessStatusCode)
                                 {
                                     string cText = await ReadBoundedStringAsync(cResp, ct);
-                                    parsedSha = ParseSha256FromChecksums(cText, "Deltempo.exe");
+                                    parsedSha = ParseSha256FromChecksums(cText,
+                                        string.IsNullOrEmpty(selectedAssetName) ? "Deltempo.exe" : selectedAssetName);
                                     if (string.IsNullOrEmpty(parsedSha))
                                         parsedSha = ParseSha256FromChecksums(cText, "WinTempCleaner.exe");
                                 }
@@ -336,27 +359,21 @@ public static class UpdateService
                 string checksumUrl = "";
                 string? manifestUrl = null;
                 long sizeBytes = 0;
+                string selectedAssetName = "";
 
                 if (root.TryGetProperty("assets", out var assetsEl) && assetsEl.ValueKind == JsonValueKind.Array)
                 {
+                    var selection = SelectGuiUpdateAsset(assetsEl, RuntimeInformation.ProcessArchitecture);
+                    downloadUrl = selection.DownloadUrl;
+                    manifestUrl = selection.ManifestUrl;
+                    sizeBytes = selection.SizeBytes;
+                    selectedAssetName = selection.AssetName;
                     foreach (var asset in assetsEl.EnumerateArray())
                     {
                         string name = asset.TryGetProperty("name", out var anEl) ? anEl.GetString() ?? "" : "";
-                        if (name.Equals("Deltempo.exe", StringComparison.OrdinalIgnoreCase) ||
-                            name.Equals("WinTempCleaner.exe", StringComparison.OrdinalIgnoreCase))
-                        {
-                            downloadUrl = asset.TryGetProperty("browser_download_url", out var dlEl) ? dlEl.GetString() ?? "" : "";
-                            sizeBytes = asset.TryGetProperty("size", out var sEl) ? sEl.GetInt64() : 0;
-                        }
-                        else if (name.Equals("checksums.sha256", StringComparison.OrdinalIgnoreCase))
+                        if (name.Equals("checksums.sha256", StringComparison.OrdinalIgnoreCase))
                         {
                             checksumUrl = asset.TryGetProperty("browser_download_url", out var cEl) ? cEl.GetString() ?? "" : "";
-                        }
-                        else if (name.EndsWith(".json", StringComparison.OrdinalIgnoreCase) &&
-                                 (name.Contains("manifest", StringComparison.OrdinalIgnoreCase) ||
-                                  name.Contains("update", StringComparison.OrdinalIgnoreCase)))
-                        {
-                            manifestUrl = asset.TryGetProperty("browser_download_url", out var mEl) ? mEl.GetString() ?? "" : "";
                         }
                     }
                 }
@@ -367,10 +384,12 @@ public static class UpdateService
                     try
                     {
                         using var cResp = await ApiHttpClient.GetAsync(checksumUrl, ct);
+                        EnsureMetadataRedirectAllowed(cResp, checksumUrl);
                         if (cResp.IsSuccessStatusCode)
                         {
                             string cText = await ReadBoundedStringAsync(cResp, ct);
-                            parsedSha = ParseSha256FromChecksums(cText, "Deltempo.exe");
+                            parsedSha = ParseSha256FromChecksums(cText,
+                                string.IsNullOrEmpty(selectedAssetName) ? "Deltempo.exe" : selectedAssetName);
                             if (string.IsNullOrEmpty(parsedSha))
                                 parsedSha = ParseSha256FromChecksums(cText, "WinTempCleaner.exe");
                         }
@@ -413,6 +432,63 @@ public static class UpdateService
     /// </summary>
     internal const string ChecksumManifestFallbackUrl = "https://beso1227.github.io/Deltempo/checksums.sha256";
 
+    internal readonly record struct GuiAssetSelection(string DownloadUrl, string? ManifestUrl, long SizeBytes, string AssetName);
+
+    internal static string PreferredGuiAssetName(Architecture arch) =>
+        arch == Architecture.Arm64 ? "Deltempo-arm64.exe" : "Deltempo.exe";
+
+    internal static string PreferredCliAssetName(Architecture arch) =>
+        arch == Architecture.Arm64 ? "deltempo_cli-arm64.exe" : CliProvisioningService.CliFileName;
+
+    /// <summary>
+    /// Picks the GUI update asset for the running architecture. The preferred-arch
+    /// asset wins; the legacy WinTempCleaner.exe name is only a fallback when no
+    /// preferred asset exists. There is deliberately NO cross-architecture fallback:
+    /// an x64 binary cannot run on Arm64 (and vice versa) as a native install.
+    /// The signed manifest is x64-only today (the pipeline signs Deltempo.exe), so
+    /// on Arm64 it is not selected and the checksums branch carries the update.
+    /// Internal for tests.
+    /// </summary>
+    internal static GuiAssetSelection SelectGuiUpdateAsset(JsonElement assetsArray, Architecture arch)
+    {
+        string preferred = PreferredGuiAssetName(arch);
+        string? downloadUrl = null;
+        string assetName = string.Empty;
+        long sizeBytes = 0;
+        string? legacyUrl = null;
+        string legacyName = string.Empty;
+        long legacySize = 0;
+        string? manifestUrl = null;
+
+        foreach (var asset in assetsArray.EnumerateArray())
+        {
+            string name = asset.TryGetProperty("name", out var anEl) ? anEl.GetString() ?? string.Empty : string.Empty;
+            if (name.Equals(preferred, StringComparison.OrdinalIgnoreCase))
+            {
+                downloadUrl = asset.TryGetProperty("browser_download_url", out var dlEl) ? dlEl.GetString() ?? string.Empty : string.Empty;
+                sizeBytes = asset.TryGetProperty("size", out var sEl) && sEl.TryGetInt64(out long parsed) ? parsed : 0;
+                assetName = name;
+            }
+            else if (name.Equals("WinTempCleaner.exe", StringComparison.OrdinalIgnoreCase))
+            {
+                legacyUrl = asset.TryGetProperty("browser_download_url", out var dlEl) ? dlEl.GetString() ?? string.Empty : string.Empty;
+                legacySize = asset.TryGetProperty("size", out var sEl) && sEl.TryGetInt64(out long parsed) ? parsed : 0;
+                legacyName = name;
+            }
+            else if (arch != Architecture.Arm64 &&
+                     name.EndsWith(".json", StringComparison.OrdinalIgnoreCase) &&
+                     (name.Contains("manifest", StringComparison.OrdinalIgnoreCase) ||
+                      name.Contains("update", StringComparison.OrdinalIgnoreCase)))
+            {
+                manifestUrl = asset.TryGetProperty("browser_download_url", out var mEl) ? mEl.GetString() ?? string.Empty : string.Empty;
+            }
+        }
+
+        return downloadUrl != null
+            ? new GuiAssetSelection(downloadUrl, manifestUrl, sizeBytes, assetName)
+            : new GuiAssetSelection(legacyUrl ?? string.Empty, manifestUrl, legacySize, legacyName);
+    }
+
     /// <summary>
     /// Picks the checksum manifest to trust: the release asset when the release publishes one,
     /// otherwise the published fallback.
@@ -446,23 +522,33 @@ public static class UpdateService
             string checksumUrl = "";
             long sizeBytes = 0;
 
+            string preferredCliName = PreferredCliAssetName(RuntimeInformation.ProcessArchitecture);
+            string selectedCliName = string.Empty;
             if (root.TryGetProperty("assets", out var assetsEl) && assetsEl.ValueKind == JsonValueKind.Array)
             {
                 foreach (var asset in assetsEl.EnumerateArray())
                 {
                     string assetName = asset.TryGetProperty("name", out var anEl) ? anEl.GetString() ?? "" : "";
-                    if (assetName.Equals(CliProvisioningService.CliFileName, StringComparison.OrdinalIgnoreCase))
+                    bool isPreferred = assetName.Equals(preferredCliName, StringComparison.OrdinalIgnoreCase);
+                    bool isFallback = assetName.Equals(CliProvisioningService.CliFileName, StringComparison.OrdinalIgnoreCase);
+                    if (isPreferred || (isFallback && string.IsNullOrEmpty(cliUrl)))
                     {
                         cliUrl = asset.TryGetProperty("browser_download_url", out var dlEl) ? dlEl.GetString() ?? "" : "";
                         sizeBytes = asset.TryGetProperty("size", out var sEl) && sEl.TryGetInt64(out long parsedSize)
                             ? parsedSize
                             : 0;
+                        selectedCliName = assetName;
                     }
                     else if (assetName.Equals("checksums.sha256", StringComparison.OrdinalIgnoreCase))
                     {
                         checksumUrl = asset.TryGetProperty("browser_download_url", out var cEl) ? cEl.GetString() ?? "" : "";
                     }
                 }
+            }
+
+            if (string.IsNullOrEmpty(selectedCliName))
+            {
+                selectedCliName = preferredCliName;
             }
 
             if (string.IsNullOrEmpty(cliUrl)) return null;
@@ -476,16 +562,17 @@ public static class UpdateService
             string manifest;
             using (var cResp = await ApiHttpClient.GetAsync(manifestUrl, ct))
             {
+                EnsureMetadataRedirectAllowed(cResp, manifestUrl);
                 if (!cResp.IsSuccessStatusCode) return null;
                 manifest = await ReadBoundedStringAsync(cResp, ct);
             }
 
-            string sha = ParseSha256FromChecksums(manifest, CliProvisioningService.CliFileName);
+            string sha = ParseSha256FromChecksums(manifest, selectedCliName);
             if (string.IsNullOrEmpty(sha))
             {
                 Trace.WriteLine(
                     $"[Deltempo] Checksum manifest at {manifestUrl} has no entry for " +
-                    $"{CliProvisioningService.CliFileName}; refusing to stage an unverified binary.");
+                    $"{selectedCliName}; refusing to stage an unverified binary.");
                 return null;
             }
 
@@ -571,7 +658,7 @@ public static class UpdateService
 
         if (!string.IsNullOrWhiteSpace(manifestUrl))
         {
-            if (!UpdateSecurityValidator.IsValidDownloadUrl(manifestUrl, out string manifestUrlReason))
+            if (!UpdateSecurityValidator.IsValidManifestUrl(manifestUrl, out string manifestUrlReason))
             {
                 throw new SecurityException($"Security violation: manifest URL rejected — {manifestUrlReason}");
             }
@@ -579,6 +666,7 @@ public static class UpdateService
             string manifestJson;
             using (var manifestResp = await ApiHttpClient.GetAsync(manifestUrl, ct))
             {
+                EnsureMetadataRedirectAllowed(manifestResp, manifestUrl);
                 if (!manifestResp.IsSuccessStatusCode)
                 {
                     throw new SecurityException($"Failed to fetch update manifest: HTTP {(int)manifestResp.StatusCode}.");
@@ -637,12 +725,17 @@ public static class UpdateService
                              File.Exists(winTempCleanerExe) ? winTempCleanerExe : deltempoExe;
         }
 
-        string updatesDir = Path.Combine(
+        string updatesRoot = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
-            "Deltempo", "Updates", txId);
+            "Deltempo", "Updates");
+        string updatesDir = Path.Combine(updatesRoot, txId);
         string stagedDir = Path.Combine(updatesDir, "staged");
 
-        // Restrictive ACLs on the staging directory: only SYSTEM and the current user.
+        // Lock the store root BEFORE creating the transaction directory: with the
+        // default inherited ACL a medium-integrity process could create its own
+        // transaction directory (with a forged journal) under Updates/.
+        Directory.CreateDirectory(updatesRoot);
+        SetRestrictedStagingAcl(updatesRoot);
         Directory.CreateDirectory(updatesDir);
         SetRestrictedStagingAcl(updatesDir);
         Directory.CreateDirectory(stagedDir);
@@ -666,28 +759,35 @@ public static class UpdateService
         {
             // 4. Download to transaction staging directory — enforced max size + cancellation.
             string artifactName = manifestArtifactName ?? Path.GetFileName(currentExePath);
-            var (stagedPath, actualSha, fileSize) = await UpdateDownloader.DownloadAsync(
+            // The expected hash is always an EXTERNAL value: the signed manifest's, or
+            // (no-manifest branch) the caller-supplied published checksum. The checksum
+            // gate above guarantees one of them is non-empty, so the download and the
+            // staged verification bind to that value - never to the file's own hash.
+            string expectedSha256External = manifestExpectedSha256 ?? expectedSha256 ?? string.Empty;
+            var (stagedPath, _, fileSize) = await UpdateDownloader.DownloadAsync(
                 downloadUrl, stagedDir, artifactName,
-                manifestExpectedSha256 ?? "", manifestExpectedSize ?? 0, progress, ct);
+                expectedSha256External, manifestExpectedSize ?? 0, progress, ct);
 
             journal.StagedPath = stagedPath;
-            journal.ExpectedSha256 = manifestExpectedSha256 ?? actualSha;
+            journal.ExpectedSha256 = expectedSha256External;
             journal.ExpectedSizeBytes = manifestExpectedSize ?? fileSize;
             journal.TransitionTo(TransactionState.Downloaded);
 
-            // 5. Verify staged binary against MANIFEST values (not against itself).
+            // 5. Verify staged binary against external MANIFEST/checksum values (not against itself).
             var fi = new FileInfo(stagedPath);
             if (!PatchIntegrityVerifier.VerifyStagedArtifact(
                     stagedPath,
-                    manifestExpectedSha256 ?? actualSha,
-                    manifestExpectedSize ?? fileSize,
+                    expectedSha256External,
+                    manifestExpectedSize ?? 0,
                     out string integrityError))
             {
                 throw new SecurityException($"Update integrity verification failed: {integrityError}");
             }
 
             // 6. Authenticode publisher verification — reject unexpected or expired publishers.
-            if (!PatchIntegrityVerifier.TryVerifyAuthenticode(stagedPath, out string publisherSubject))
+            string? effectivePin = PinnedThumbprintOverrideForTests ??
+                (string.IsNullOrWhiteSpace(PinnedPublisherThumbprint) ? null : PinnedPublisherThumbprint);
+            if (!PatchIntegrityVerifier.TryVerifyAuthenticode(stagedPath, out string publisherSubject, out string signerThumbprint, effectivePin))
             {
                 throw new SecurityException("Update binary is not signed with a trusted publisher identity.");
             }
@@ -696,6 +796,16 @@ public static class UpdateService
             if (!IsTrustedPublisher(publisherSubject))
             {
                 throw new SecurityException($"Update binary signed by untrusted publisher: {publisherSubject}");
+            }
+
+            // Exact-certificate pinning (when configured): the CN check above trusts any
+            // chain-valid certificate NAMED Deltempo; the pin trusts only OUR certificate.
+            // (Defense in depth: the verifier already used the pin to waive the OS chain
+            // requirement for our self-signed cert; this check rejects chain-valid but
+            // wrong-certificate signers the verifier's chain path accepted.)
+            if (!PublisherThumbprintMatches(signerThumbprint, effectivePin))
+            {
+                throw new SecurityException("Update binary signer thumbprint does not match the pinned Deltempo publisher certificate.");
             }
 
             journal.TransitionTo(TransactionState.DownloadVerified);
@@ -758,7 +868,7 @@ public static class UpdateService
             journal.TransitionTo(TransactionState.Failed);
             try
             {
-                if (Directory.Exists(stagedDir))
+                if (Directory.Exists(stagedDir) && !TreeContainsReparsePoint(stagedDir))
                     Directory.Delete(stagedDir, true);
             }
             catch { }
@@ -767,8 +877,13 @@ public static class UpdateService
     }
 
     /// <summary>
-    /// Sets restrictive Windows ACLs on a staging directory so that only SYSTEM and the
-    /// current user can access it. Prevents staging-directory substitution attacks.
+    /// Sets restrictive Windows ACLs on the update store so that only SYSTEM and
+    /// Administrators can access it. Prevents staging-directory substitution attacks.
+    /// The current user's SID is deliberately NOT granted: Deltempo always runs
+    /// elevated (requireAdministrator), and a same-account medium-integrity process
+    /// shares that SID - granting it let standard-token code plant or rewrite the
+    /// transaction journal that elevated startup recovery trusts. Administrators-group
+    /// access covers the elevated process; medium tokens get nothing.
     /// Fails closed: if ACLs cannot be set, the directory is treated as unusable.
     /// </summary>
     private static void SetRestrictedStagingAcl(string directoryPath)
@@ -785,14 +900,10 @@ public static class UpdateService
                 security.RemoveAccessRule((System.Security.AccessControl.FileSystemAccessRule)rule);
             }
 
-            string currentUser = System.Security.Principal.WindowsIdentity.GetCurrent()?.Name ?? string.Empty;
-            if (!string.IsNullOrEmpty(currentUser))
-            {
-                security.AddAccessRule(new System.Security.AccessControl.FileSystemAccessRule(
-                    currentUser,
-                    System.Security.AccessControl.FileSystemRights.FullControl,
-                    System.Security.AccessControl.AccessControlType.Allow));
-            }
+            security.AddAccessRule(new System.Security.AccessControl.FileSystemAccessRule(
+                "BUILTIN\\Administrators",
+                System.Security.AccessControl.FileSystemRights.FullControl,
+                System.Security.AccessControl.AccessControlType.Allow));
 
             security.AddAccessRule(new System.Security.AccessControl.FileSystemAccessRule(
                 "SYSTEM",
@@ -808,6 +919,44 @@ public static class UpdateService
             throw new SecurityException("Unable to apply restrictive ACLs to update staging directory.");
         }
     }
+
+    /// <summary>
+    /// Pinned Authenticode signer thumbprint (hex SHA-1 fingerprint of the release
+    /// signing certificate in the SIGNING_CERTIFICATE_PFX repo secret). The cert is
+    /// self-signed (CN=Deltempo, issued 2026-12-12, expires 2036): OS chain trust can
+    /// never validate it, so the pin IS the anchor - PatchIntegrityVerifier waives the
+    /// chain requirement only for this exact thumbprint (signature + EKU still enforced).
+    /// Rotation: issue a new cert, update the secret, pin the new thumbprint here in
+    /// the release that first ships binaries signed with it (clients reject the new
+    /// signer until they update - ship the pin one release ahead of the rotation).
+    /// </summary>
+    internal const string PinnedPublisherThumbprint = "8A4D876C9E16931A49B641A385B2E0D95D183A71";
+
+    /// <summary>Test seam for the pinned thumbprint. Production code never sets it.</summary>
+    internal static string? PinnedThumbprintOverrideForTests;
+
+    /// <summary>
+    /// True when the signer thumbprint matches the pin. An empty pin means pinning
+    /// is not configured yet and everything passes (CN policy still applies); a
+    /// configured pin requires an exact (case/space/colon-insensitive) match.
+    /// </summary>
+    internal static bool PublisherThumbprintMatches(string? actualThumbprint, string? pinnedThumbprint)
+    {
+        string pinned = NormalizeThumbprint(pinnedThumbprint);
+        if (pinned.Length == 0)
+        {
+            return true;
+        }
+
+        string actual = NormalizeThumbprint(actualThumbprint);
+        return actual.Length > 0 &&
+            string.Equals(actual, pinned, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static string NormalizeThumbprint(string? thumbprint) =>
+        string.IsNullOrWhiteSpace(thumbprint)
+            ? string.Empty
+            : thumbprint.Replace(" ", string.Empty).Replace(":", string.Empty).Trim();
 
     /// <summary>
     /// Publisher trust policy. Only Deltempo's known signer CN values are trusted,

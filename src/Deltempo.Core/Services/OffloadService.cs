@@ -124,13 +124,15 @@ public static class OffloadService
         }
 
         // The manifest is written while originals still exist on both
-        // sides, so it always describes a recoverable state.
+        // sides, so it always describes a recoverable state. It is REWRITTEN after
+        // phase 2 with the true per-file statuses: the preliminary copy claims
+        // Offloaded (enum default 0) before anything was recycled.
         string manifestPath = Path.Combine(
             destRoot,
             "deltempo-offload-" + DateTime.UtcNow.ToString("yyyyMMddHHmmssfff", CultureInfo.InvariantCulture) + ".json");
         try
         {
-            File.WriteAllText(manifestPath, JsonSerializer.Serialize(result.Items, new JsonSerializerOptions { WriteIndented = true }));
+            WriteManifest(result, manifestPath);
             result.ManifestPath = manifestPath;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -147,22 +149,71 @@ public static class OffloadService
 
         // Phase 2: only now recycling. A refusal keeps both copies and
         // says so; it does not strand the files already recycled.
-        foreach (var item in createdCopies)
+        try
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            if (recycle(item.SourcePath))
+            foreach (var item in createdCopies)
             {
-                item.Status = OffloadItemStatus.Offloaded;
-                item.Detail = "Copied, verified byte for byte, original moved to the Recycle Bin.";
+                cancellationToken.ThrowIfCancellationRequested();
+
+                // Re-verify the SOURCE still matches the bytes that were copied and
+                // hashed. A live file appended between copy and recycle (log, DB,
+                // VM image) would otherwise lose its newest bytes to the Recycle Bin
+                // while the manifest claims byte-for-byte identity with the copy.
+                if (!SourceStillMatchesVerifiedCopy(item))
+                {
+                    item.Status = OffloadItemStatus.RecycleFailedOriginalKept;
+                    item.Detail = "Source changed after its copy was verified; original kept (the verified copy holds the earlier bytes).";
+                    continue;
+                }
+
+                if (recycle(item.SourcePath))
+                {
+                    item.Status = OffloadItemStatus.Offloaded;
+                    item.Detail = "Copied, verified byte for byte, original moved to the Recycle Bin.";
+                }
+                else
+                {
+                    item.Status = OffloadItemStatus.RecycleFailedOriginalKept;
+                    item.Detail = "Verified copy kept beside the original, which could not be recycled.";
+                }
             }
-            else
+        }
+        finally
+        {
+            // Record the outcome phase 2 actually reached, even on cancellation.
+            try { WriteManifest(result, manifestPath); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                item.Status = OffloadItemStatus.RecycleFailedOriginalKept;
-                item.Detail = "Verified copy kept beside the original, which could not be recycled.";
+                System.Diagnostics.Trace.WriteLine($"[Offload] Final manifest rewrite failed: {ex.Message}");
             }
         }
 
         return result;
+    }
+
+    private static void WriteManifest(OffloadResult result, string manifestPath)
+    {
+        string temp = manifestPath + ".tmp-" + Guid.NewGuid().ToString("N");
+        File.WriteAllText(temp, JsonSerializer.Serialize(result.Items, new JsonSerializerOptions { WriteIndented = true }));
+        File.Move(temp, manifestPath, overwrite: true);
+    }
+
+    private static bool SourceStillMatchesVerifiedCopy(OffloadItemResult item)
+    {
+        try
+        {
+            var info = new FileInfo(item.SourcePath);
+            if (!info.Exists || info.Length != item.SizeBytes)
+            {
+                return false;
+            }
+
+            return string.Equals(ComputeSha256Hex(item.SourcePath), item.Sha256Hex, StringComparison.OrdinalIgnoreCase);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
     }
 
     private static OffloadItemResult? TryCopyAndVerify(
@@ -237,12 +288,8 @@ public static class OffloadService
         }
     }
 
-    private static string ComputeSha256Hex(string path)
-    {
-        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
-        using var sha = SHA256.Create();
-        return Convert.ToHexString(sha.ComputeHash(stream));
-    }
+    private static string ComputeSha256Hex(string path) =>
+        WinTempCleaner.Core.Update.PatchIntegrityVerifier.ComputeSha256HexFile(path);
 
     private static void DeleteQuietly(string path)
     {

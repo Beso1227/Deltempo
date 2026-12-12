@@ -7,6 +7,7 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using WinTempCleaner.Core.Safety;
 
 namespace WinTempCleaner.Services;
 
@@ -124,6 +125,15 @@ public static class UndoVaultService
         var fail = (string detail) => new UndoVaultProtectResult { Success = false, Detail = detail };
 
         Directory.CreateDirectory(vaultDirectory);
+
+        // Prune BEFORE the cap check: expired and over-cap runs are evicted oldest-first
+        // so a full vault frees space instead of permanently refusing protection.
+        // (PruneExpired existed but had no product caller - the vault filled to its cap
+        // and then blocked every subsequent protected recycle, forever.)
+        int retentionDays = 30;
+        try { retentionDays = SettingsService.Current.UndoVaultRetentionDays; } catch { }
+        PruneExpired(vaultDirectory, retentionDays, configuredMaxBytes);
+
         long cap = EffectiveCapBytes(vaultDirectory, configuredMaxBytes);
         long existingTotal = GetVaultTotalBytes(vaultDirectory);
 
@@ -256,7 +266,13 @@ public static class UndoVaultService
         CancellationToken cancellationToken)
     {
         var result = new UndoVaultRestoreResult();
+
+        // The run comes from a manifest file: its RunId and per-entry names/paths are
+        // attacker-controlled if the vault was tampered with. Restore must never read
+        // or write outside the vault run directory, and never restore OVER a protected
+        // location (a forged manifest turning restore into an arbitrary write).
         string runDir = Path.Combine(vaultDirectory, run.RunId);
+        bool runContained = IsPlainName(run.RunId) && IsInsideDirectory(vaultDirectory, runDir);
 
         foreach (var entry in run.Entries)
         {
@@ -264,8 +280,29 @@ public static class UndoVaultService
             var item = new UndoVaultRestoreItem { OriginalPath = entry.OriginalPath };
             result.Items.Add(item);
 
+            if (!runContained)
+            {
+                item.Status = UndoVaultRestoreStatus.Failed;
+                item.Detail = "Run id escapes the vault directory; refusing to restore from a tampered manifest.";
+                continue;
+            }
+
             try
             {
+                if (!IsPlainName(entry.VaultFileName))
+                {
+                    item.Status = UndoVaultRestoreStatus.Failed;
+                    item.Detail = "Vault file name escapes the run directory; refusing to restore from a tampered manifest.";
+                    continue;
+                }
+
+                if (!IsRestoreTargetAllowed(entry.OriginalPath))
+                {
+                    item.Status = UndoVaultRestoreStatus.Failed;
+                    item.Detail = "Original path is protected or crosses a junction; refusing to restore over it.";
+                    continue;
+                }
+
                 string vaultPath = Path.Combine(runDir, entry.VaultFileName);
                 if (!File.Exists(vaultPath))
                 {
@@ -373,6 +410,29 @@ public static class UndoVaultService
         return (freed, deleted);
     }
 
+    private static bool IsPlainName(string? name) =>
+        !string.IsNullOrWhiteSpace(name) &&
+        string.Equals(Path.GetFileName(name), name, StringComparison.Ordinal) &&
+        name.IndexOfAny(Path.GetInvalidFileNameChars()) < 0;
+
+    /// <summary>
+    /// Restore targets come from the manifest: refuse protected locations (system
+    /// roots, credential stores, personal libraries), network paths, and anything
+    /// routed through a reparse component (the write would land at the link target).
+    /// </summary>
+    private static bool IsRestoreTargetAllowed(string? originalPath)
+    {
+        if (string.IsNullOrWhiteSpace(originalPath) ||
+            PathSecurity.IsNetworkOrUncPath(originalPath) ||
+            ProtectionPolicy.IsProtected(originalPath, out _))
+        {
+            return false;
+        }
+
+        string? parent = Path.GetDirectoryName(Path.GetFullPath(originalPath));
+        return string.IsNullOrEmpty(parent) || !PathSecurity.HasReparsePointComponent(parent);
+    }
+
     private static bool IsInsideDirectory(string parent, string child)
     {
         string fullParent = Path.GetFullPath(parent).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
@@ -396,10 +456,6 @@ public static class UndoVaultService
         }
     }
 
-    private static string ComputeSha256Hex(string path)
-    {
-        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
-        using var sha = SHA256.Create();
-        return Convert.ToHexString(sha.ComputeHash(stream));
-    }
+    private static string ComputeSha256Hex(string path) =>
+        WinTempCleaner.Core.Update.PatchIntegrityVerifier.ComputeSha256HexFile(path);
 }

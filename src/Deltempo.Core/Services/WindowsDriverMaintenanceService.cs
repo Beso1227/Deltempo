@@ -1014,8 +1014,7 @@ public static class WindowsDriverMaintenanceService
         {
             if (!File.Exists(path)) return null;
             using var stream = File.OpenRead(path);
-            byte[] hash = SHA256.HashData(stream);
-            return Convert.ToHexString(hash);
+            return WinTempCleaner.Core.Update.PatchIntegrityVerifier.ComputeSha256Hex(stream);
         }
         catch
         {

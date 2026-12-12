@@ -3,17 +3,10 @@ using System;
 namespace WinTempCleaner.Core.Abstractions;
 
 /// <summary>
-/// Abstraction over system time for deterministic, testable time-dependent operations.
+/// System UTC clock. (The ISystemClock interface that once sat here was removed:
+/// nothing in production consumed it as a type.)
 /// </summary>
-public interface ISystemClock
-{
-    DateTime UtcNow { get; }
-}
-
-/// <summary>
-/// Production implementation using standard system UTC clock.
-/// </summary>
-public class SystemClock : ISystemClock
+public class SystemClock
 {
     public static readonly SystemClock Instance = new();
     public DateTime UtcNow => DateTime.UtcNow;

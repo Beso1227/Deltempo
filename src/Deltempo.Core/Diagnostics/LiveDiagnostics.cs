@@ -32,8 +32,15 @@ public static class LiveDiagnostics
     private static readonly string SessionId = Guid.NewGuid().ToString("N");
     private static readonly AsyncLocal<string?> CurrentOperation = new();
 
+    // The optional quote after the label catches JSON shapes (`"apiKey":"…"`) where the
+    // closing quote sits between label and separator and the pattern otherwise never matches.
     private static readonly Regex SecretAssignment = new(
-        @"(?i)(api[_-]?key|token|secret|password|authorization)\s*[:=]\s*(""[^""]*""|[^,\s}]+)",
+        @"(?i)(api[_-]?key|token|secret|password|authorization)""?\s*[:=]\s*(""[^""]*""|[^,\s}]+)",
+        RegexOptions.Compiled);
+
+    // Bare provider keys in free text (no label to anchor on): GitHub PATs, Groq, xAI.
+    private static readonly Regex BareProviderToken = new(
+        @"\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{16,}\b|\bgithub_pat_[A-Za-z0-9_]{16,}\b|\bgsk_[A-Za-z0-9]{16,}\b|\bxai-[A-Za-z0-9]{16,}\b",
         RegexOptions.Compiled);
     private static readonly Regex BearerToken = new(
         @"(?i)\bBearer\s+[A-Za-z0-9._\-]+",
@@ -52,6 +59,10 @@ public static class LiveDiagnostics
         RegexOptions.Compiled);
     private static readonly Regex OtherUserProfileEscaped = new(
         @"(?i)([A-Z]:\\\\Users\\\\)[^\\/\s""]+",
+        RegexOptions.Compiled);
+
+    private static readonly Regex OtherUserProfileUnc = new(
+        @"(?i)(\\\\[^""\s]+?\\Users\\)[^\\/\s""]+",
         RegexOptions.Compiled);
 
     /// <summary>
@@ -198,6 +209,7 @@ public static class LiveDiagnostics
         result = ApiToken.Replace(result, "<REDACTED>");
         result = QueryKeyToken.Replace(result, "$1<REDACTED>");
         result = GoogleApiKey.Replace(result, "<REDACTED>");
+        result = BareProviderToken.Replace(result, "<REDACTED>");
 
         // JSON escapes backslashes, so mask both the raw and the escaped home path.
         string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
@@ -211,6 +223,7 @@ public static class LiveDiagnostics
         // relocated home): a username is identifying even when it is not ours.
         result = OtherUserProfile.Replace(result, "${1}[USER]");
         result = OtherUserProfileEscaped.Replace(result, "${1}[USER]");
+        result = OtherUserProfileUnc.Replace(result, "${1}[USER]");
 
         return result;
     }

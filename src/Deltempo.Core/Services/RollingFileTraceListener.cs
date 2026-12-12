@@ -17,6 +17,8 @@ internal sealed class RollingFileTraceListener : TextWriterTraceListener
     private const int MaxBackups = 3;
 
     private readonly object _gate = new();
+    private readonly string _path;
+    private long _bytesWritten;
 
     /// <summary>
     /// Creates the listener (rolling if needed), or returns null when the log
@@ -46,6 +48,8 @@ internal sealed class RollingFileTraceListener : TextWriterTraceListener
     private RollingFileTraceListener(string path)
         : base(new StreamWriter(path, append: true, Encoding.UTF8) { AutoFlush = true })
     {
+        _path = path;
+        try { _bytesWritten = new FileInfo(path).Length; } catch { _bytesWritten = 0; }
     }
 
     private static void RollIfNeeded(string path)
@@ -78,7 +82,9 @@ internal sealed class RollingFileTraceListener : TextWriterTraceListener
 
         lock (_gate)
         {
-            base.Write($"{DateTime.UtcNow:O} {LiveDiagnostics.Redact(message ?? string.Empty)}");
+            string line = $"{DateTime.UtcNow:O} {LiveDiagnostics.Redact(message ?? string.Empty)}";
+            base.Write(line);
+            TrackBytesAndRoll(line.Length);
         }
     }
 
@@ -88,7 +94,49 @@ internal sealed class RollingFileTraceListener : TextWriterTraceListener
 
         lock (_gate)
         {
-            base.WriteLine($"{DateTime.UtcNow:O} {LiveDiagnostics.Redact(message ?? string.Empty)}");
+            string line = $"{DateTime.UtcNow:O} {LiveDiagnostics.Redact(message ?? string.Empty)}";
+            base.WriteLine(line);
+            TrackBytesAndRoll(line.Length + Environment.NewLine.Length);
+        }
+    }
+
+    /// <summary>
+    /// Rolls the log when this session's writes push it past the cap. Previously
+    /// RollIfNeeded ran only once at startup, so deltempo.log grew without bound for
+    /// the lifetime of a long-running process. Char count is a conservative proxy for
+    /// bytes (UTF-8 is &lt;= 3 bytes/char for BMP text; the margin absorbs it, and the
+    /// startup roll re-checks the true file size on every launch). Caller holds _gate.
+    /// </summary>
+    private void TrackBytesAndRoll(long approxBytes)
+    {
+        _bytesWritten += approxBytes;
+        if (_bytesWritten < MaxBytes)
+        {
+            return;
+        }
+
+        try
+        {
+            Writer?.Flush();
+            Writer?.Dispose();
+            RollIfNeeded(_path);
+            Writer = new StreamWriter(_path, append: true, Encoding.UTF8) { AutoFlush = true };
+            _bytesWritten = 0;
+        }
+        catch
+        {
+            // Rolling must never break the trace path: reopen in append mode if the
+            // swap failed halfway, else drop to Null so writes stop throwing.
+            try
+            {
+                Writer = new StreamWriter(_path, append: true, Encoding.UTF8) { AutoFlush = true };
+            }
+            catch
+            {
+                Writer = TextWriter.Null;
+            }
+
+            _bytesWritten = 0;
         }
     }
 

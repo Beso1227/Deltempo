@@ -64,6 +64,27 @@ public class RulepackEngineTests : IDisposable
     }
 
     [Fact]
+    public void LoadUserRulepacks_MalformedJson_IsSkippedNotFatal()
+    {
+        File.WriteAllText(Path.Combine(_testRulesDir, "broken.json"), "{ this is not json ]]]");
+        File.WriteAllText(Path.Combine(_testRulesDir, "array.json"), "[1,2,3]");
+        File.WriteAllText(Path.Combine(_testRulesDir, "empty.json"), "");
+        var good = new RulepackDefinition
+        {
+            Id = "StillLoads",
+            Name = "Still Loads",
+            Category = "User Cache",
+            PathTemplates = new List<string> { @"%TEMP%\Ok" }
+        };
+        File.WriteAllText(Path.Combine(_testRulesDir, "good.json"), JsonSerializer.Serialize(good));
+
+        var loaded = RulepackEngine.LoadUserRulepacks(_testRulesDir);
+
+        var only = Assert.Single(loaded);
+        Assert.Equal("StillLoads", only.Id);
+    }
+
+    [Fact]
     public void MultiDriveDetector_GetReadyDriveRoots_ReturnsAtLeastSystemDrive()
     {
         var drives = MultiDriveDetector.GetReadyDriveRoots();

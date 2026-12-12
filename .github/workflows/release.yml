@@ -259,9 +259,11 @@ jobs:
               & $signtool.FullName sign /f $pfxPath /p "$env:SIGNING_CERTIFICATE_PASSWORD" /fd $digestAlgo /tr $tsUrl /td $digestAlgo $target
               if ($LASTEXITCODE -ne 0) { Write-Error "::error::Authenticode signing failed for $binary."; exit 1 }
 
-              # Verify the signature is actually present and valid before publishing.
-              & $signtool.FullName verify /pa $target
-              if ($LASTEXITCODE -ne 0) { Write-Error "::error::Signature verification failed for $binary."; exit 1 }
+              # Verify a signer is actually embedded before publishing. NOT `signtool verify /pa`:
+              # the release cert is self-signed (pinned by thumbprint in UpdateService.
+              # PinnedPublisherThumbprint), so OS chain policy (/pa) rejects it by design.
+              $sig = Get-AuthenticodeSignature $target
+              if ($null -eq $sig.SignerCertificate) { Write-Error "::error::No signer certificate embedded in $binary."; exit 1 }
             }
             Write-Host "Binaries signed and verified successfully."
           }

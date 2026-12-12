@@ -43,7 +43,7 @@
   <p>
     <a href="https://github.com/Beso1227/Deltempo/releases/latest"><picture><source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/github/v/release/Beso1227/Deltempo?style=flat&label=RELEASE&color=00F2B0&labelColor=16212B"><img alt="Latest Release" src="https://img.shields.io/github/v/release/Beso1227/Deltempo?style=flat&label=RELEASE&color=00F2B0" height="28" /></picture></a>
     <a href="https://github.com/Beso1227/Deltempo/actions/workflows/ci.yml"><picture><source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/github/actions/workflow/status/Beso1227/Deltempo/ci.yml?style=flat&label=CI&logo=github&labelColor=16212B"><img alt="CI Build Status" src="https://img.shields.io/github/actions/workflow/status/Beso1227/Deltempo/ci.yml?style=flat&label=CI&logo=github" height="28" /></picture></a>
-    <a href="docs/TESTING.md"><picture><source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/badge/tests-1872_passed-00F2B0?style=flat&label=QUALITY&labelColor=16212B"><img alt="Tests: 1872 passed, 0 failed" src="https://img.shields.io/badge/tests-1872_passed-00F2B0?style=flat&label=QUALITY" height="28" /></picture></a>
+    <a href="docs/TESTING.md"><picture><source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/badge/tests-1989_passed-00F2B0?style=flat&label=QUALITY&labelColor=16212B"><img alt="Tests: 1989 passed, 0 failed" src="https://img.shields.io/badge/tests-1989_passed-00F2B0?style=flat&label=QUALITY" height="28" /></picture></a>
     <a href="LICENSE"><picture><source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/github/license/Beso1227/Deltempo?style=flat&label=LICENSE&color=00F2B0&logo=github&labelColor=16212B"><img alt="License: MIT" src="https://img.shields.io/github/license/Beso1227/Deltempo?style=flat&label=LICENSE&color=00F2B0&logo=github" height="28" /></picture></a>
   </p>
 
@@ -105,7 +105,7 @@ Most cleaners ask you to trust a black box. Deltempo is built around the opposit
 
 - **Measured, never invented.** Scan totals come from an actual walk. Unknowns are named. “Reclaimed” means verified after execution — not copied from a pre-clean estimate.
 - **Safety before deletion.** Files are classified into risk tiers, planned first, bounded to authorised roots, shielded when recently modified, and revalidated immediately before removal.
-- **No installation required.** Deltempo is a portable single-file GUI plus a companion console CLI. No account, ads, bundled offers, background service, or telemetry. It ships with 1872 automated tests (100% pass rate, 0 failed, 0 skipped) plus adversarial filesystem fuzzing.
+- **No installation required.** Deltempo is a portable single-file GUI plus a companion console CLI. No account, ads, bundled offers, background service, or telemetry. It ships with 1989 automated tests (100% pass rate, 0 failed, 0 skipped) plus adversarial filesystem fuzzing.
 - **Humans and agents use the same facts.** The GUI, JSON CLI, `ask` command, health report, and MCP server all expose the same measured state and safety decisions.
 - **Repair paths stay visible.** When a file or location must not be touched, Deltempo explains the refusal instead of silently hiding it or guessing.
 
@@ -511,7 +511,7 @@ dotnet build deltempo.sln -c Release
 # so a per-project check silently covers only part of the solution.
 dotnet format deltempo.sln --verify-no-changes --no-restore
 
-# Execute the automated test suite (1872 passing unit & integration tests)
+# Execute the automated test suite (1989 passing unit & integration tests)
 # xunit.v3 runs on Microsoft.Testing.Platform, which the .NET 10 SDK's `dotnet test`
 # cannot drive ("Testing with VSTest target is no longer supported"). Build once,
 # then invoke the test executable directly.

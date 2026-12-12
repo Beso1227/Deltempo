@@ -96,6 +96,15 @@ public static class ForceDeleteGate
             return new ForceDeleteGateDecision(ForceDeleteTier.AbsoluteBlock, normalized, "Network/UNC targets cannot be force deleted.");
         }
 
+        // 2b. Reject paths routed through an ancestor junction/symlink. Every check above
+        // is lexical: `Temp\link\file.bin` looks approved while the bytes deleted are the
+        // junction TARGET's, outside the tree the user approved. (A leaf link is fine -
+        // the engine unlinks it as a link - but reparse ancestors are never traversed.)
+        if (PathSecurity.HasReparseAncestorComponent(normalized))
+        {
+            return new ForceDeleteGateDecision(ForceDeleteTier.AbsoluteBlock, normalized, "An ancestor directory is a junction/symlink: the lexical path does not identify the file it appears to. Target the real path instead.");
+        }
+
         // 3. Protect Deltempo's own executing binaries and base directory
         string baseDir = AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\').ToLowerInvariant();
         if (lower == baseDir || lower.StartsWith(baseDir + "\\"))

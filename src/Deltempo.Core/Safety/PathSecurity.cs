@@ -359,6 +359,31 @@ public static class PathSecurity
         }
     }
 
+    /// <summary>
+    /// True when any ANCESTOR component of <paramref name="path"/> (excluding the leaf
+    /// itself) is a reparse point. The leaf is excluded deliberately: a leaf link can be
+    /// unlinked as a link, but acting through an ancestor junction deletes the TARGET's
+    /// file while every lexical check on the link path passes. Fails closed (true) when
+    /// the walk cannot be evaluated, matching <see cref="HasReparsePointComponent"/>.
+    /// </summary>
+    public static bool HasReparseAncestorComponent(string path)
+    {
+        if (string.IsNullOrWhiteSpace(path))
+            return false;
+
+        try
+        {
+            string trimmed = path.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            string? parent = Path.GetDirectoryName(trimmed);
+            return !string.IsNullOrEmpty(parent) && HasReparsePointComponent(parent);
+        }
+        catch (Exception ex)
+        {
+            Trace.WriteLine($"[PathSecurity] Ancestor reparse walk failed: treating as hazardous ({ex.GetType().Name}: {ex.Message})");
+            return true;
+        }
+    }
+
     // NOTE: IsUncPath used to be a wrapper around IsNetworkOrUncPath with no product
     // caller. ForceDeleteGate calls IsNetworkOrUncPath directly, and the test now
     // pins that, so the rule is covered where it is enforced.

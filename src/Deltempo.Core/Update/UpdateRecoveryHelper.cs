@@ -68,6 +68,7 @@ public static class UpdateRecoveryHelper
 
                     case TransactionState.Installed:
                     case TransactionState.Launched:
+                    case TransactionState.HealthCheckPassed:
                         Log(logAction, "  State: Installed but not verified. Checking installed binary...");
                         if (VerifyInstalledBinary(tx))
                         {
@@ -121,7 +122,11 @@ public static class UpdateRecoveryHelper
             if (Directory.Exists(dir))
             {
                 string stagedDir = Path.Combine(dir, "staged");
-                if (Directory.Exists(stagedDir))
+                // Never recursive-delete a tree containing a reparse point from the
+                // elevated recovery context: a planted junction would redirect the
+                // delete into its target. (The pending-artifact purge already refuses
+                // such trees; recovery must too.)
+                if (Directory.Exists(stagedDir) && !TreeContainsReparsePoint(stagedDir))
                     Directory.Delete(stagedDir, recursive: true);
 
                 Log(logAction, "  Staged files cleaned up.");
@@ -136,8 +141,10 @@ public static class UpdateRecoveryHelper
     /// <summary>
     /// Verifies a rollback backup before it is restored over the installed
     /// binary: it must live inside the transaction's own directory, traverse
-    /// no reparse points, be a structurally valid PE, and — when the journal
-    /// recorded a digest at backup time — match that digest. Internal so
+    /// no reparse points, be a structurally valid PE, and match the digest the
+    /// journal recorded at backup time. A missing digest REFUSES the rollback:
+    /// it previously skipped the hash check entirely, letting a forged journal
+    /// (empty digest + planted PE) overwrite the installed binary. Internal so
     /// tests can pin the checks directly.
     /// </summary>
     internal static bool VerifyBackupForRollback(TransactionJournal tx, string backupPath, out string reason)
@@ -165,8 +172,13 @@ public static class UpdateRecoveryHelper
             return false;
         }
 
-        if (!string.IsNullOrWhiteSpace(tx.BackupSha256) &&
-            !PatchIntegrityVerifier.VerifySha256(backupPath, tx.BackupSha256, out _))
+        if (string.IsNullOrWhiteSpace(tx.BackupSha256))
+        {
+            reason = "Backup digest is missing from the journal; refusing unverified rollback.";
+            return false;
+        }
+
+        if (!PatchIntegrityVerifier.VerifySha256(backupPath, tx.BackupSha256, out _))
         {
             reason = "Backup SHA-256 does not match the journal digest.";
             return false;
@@ -196,6 +208,16 @@ public static class UpdateRecoveryHelper
             if (!VerifyBackupForRollback(tx, tx.BackupPath, out string backupReason))
             {
                 Log(logAction, $"  Backup verification failed before rollback: {backupReason}");
+                return false;
+            }
+
+            // The target is equally journal-supplied: rollback may only ever restore
+            // over this app's own executables in the running app's install directory.
+            // Without this, a forged journal could move any PE over any file the
+            // elevated process can write.
+            if (!IsAllowedRollbackTarget(tx.TargetPath))
+            {
+                Log(logAction, $"  Rollback target {tx.TargetPath} is outside the install directory or not a Deltempo executable; refusing.");
                 return false;
             }
 
@@ -233,6 +255,62 @@ public static class UpdateRecoveryHelper
         }
     }
 
+    private static readonly string[] RollbackTargetNames = ["Deltempo.exe", "Deltempo-arm64.exe", "WinTempCleaner.exe", "deltempo_cli.exe", "deltempo_cli-arm64.exe"];
+
+    private static bool IsAllowedRollbackTarget(string targetPath)
+    {
+        if (string.IsNullOrWhiteSpace(targetPath))
+        {
+            return false;
+        }
+
+        string fileName = Path.GetFileName(targetPath);
+        if (!RollbackTargetNames.Any(n => n.Equals(fileName, StringComparison.OrdinalIgnoreCase)))
+        {
+            return false;
+        }
+
+        string canonicalTarget = PathSecurity.NormalizeCanonicalPath(targetPath);
+        string canonicalBase = PathSecurity.NormalizeCanonicalPath(AppContext.BaseDirectory);
+        return !string.IsNullOrEmpty(canonicalTarget)
+            && !string.IsNullOrEmpty(canonicalBase)
+            && PathSecurity.IsSubpathOf(canonicalTarget, canonicalBase);
+    }
+
+    private static bool TreeContainsReparsePoint(string root)
+    {
+        try
+        {
+            if (PathSecurity.HasReparsePointComponent(root))
+            {
+                return true;
+            }
+
+            foreach (string dir in Directory.EnumerateDirectories(root, "*", SearchOption.AllDirectories))
+            {
+                if (PathSecurity.IsReparsePointOrLink(dir))
+                {
+                    return true;
+                }
+            }
+
+            foreach (string file in Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories))
+            {
+                if (PathSecurity.IsReparsePointOrLink(file))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+        catch
+        {
+            // Fail closed: an uninspectable tree is treated as containing a link.
+            return true;
+        }
+    }
+
     private static bool VerifyInstalledBinary(TransactionJournal tx)
     {
         try
@@ -253,10 +331,8 @@ public static class UpdateRecoveryHelper
             // Verify SHA-256 if expected hash was recorded
             if (!string.IsNullOrWhiteSpace(tx.ExpectedSha256))
             {
-                using var sha = System.Security.Cryptography.SHA256.Create();
                 fs.Seek(0, SeekOrigin.Begin);
-                byte[] hash = sha.ComputeHash(fs);
-                string actualHash = Convert.ToHexString(hash).ToLowerInvariant();
+                string actualHash = PatchIntegrityVerifier.ComputeSha256Hex(fs);
                 if (!actualHash.Equals(tx.ExpectedSha256.Trim().ToLowerInvariant(), StringComparison.OrdinalIgnoreCase))
                     return false;
             }

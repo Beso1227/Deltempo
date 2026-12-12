@@ -129,6 +129,31 @@ public class UpdateTransactionCoordinator
                 return false;
             }
 
+            // The backup path is equally journal-supplied: Stage 10 deletes and writes
+            // to it, so it must be contained in this transaction's directory (a planted
+            // journal naming an arbitrary BackupPath got an elevated delete+copy there).
+            string backupCanonical = PathSecurity.NormalizeCanonicalPath(_journal.BackupPath);
+            if (string.IsNullOrEmpty(backupCanonical) || !PathSecurity.IsSubpathOf(backupCanonical, txDirCanonical))
+            {
+                Log($"Backup path is outside the transaction directory: {_journal.BackupPath}");
+                _journal.TransitionTo(TransactionState.Failed, "Backup file outside transaction directory.");
+                return false;
+            }
+
+            // The install target is journal-supplied too: only Deltempo's own
+            // executables, never inside the update store itself.
+            string targetFileName = Path.GetFileName(_journal.TargetPath ?? string.Empty);
+            string[] allowedTargetNames = ["Deltempo.exe", "Deltempo-arm64.exe", "WinTempCleaner.exe", "deltempo_cli.exe", "deltempo_cli-arm64.exe"];
+            string targetCanonical = PathSecurity.NormalizeCanonicalPath(_journal.TargetPath);
+            if (!allowedTargetNames.Any(n => n.Equals(targetFileName, StringComparison.OrdinalIgnoreCase)) ||
+                string.IsNullOrEmpty(targetCanonical) ||
+                PathSecurity.IsSubpathOf(targetCanonical, txDirCanonical))
+            {
+                Log($"Refusing to install to journal target {_journal.TargetPath}: not an allowed Deltempo executable outside the update store.");
+                _journal.TransitionTo(TransactionState.Failed, "Install target outside allowed locations.");
+                return false;
+            }
+
             // Stage 10: Backup current executable and free target path
             _journal.TransitionTo(TransactionState.BackupCreated);
             Log($"Backing up current executable to {_journal.BackupPath}");
@@ -155,11 +180,7 @@ public class UpdateTransactionCoordinator
                     // Record the backup digest so rollback (here and in startup
                     // recovery) can verify the backup bytes before restoring
                     // them over the target.
-                    using (var sha = SHA256.Create())
-                    using (var backupStream = new FileStream(_journal.BackupPath, FileMode.Open, FileAccess.Read, FileShare.Read))
-                    {
-                        _journal.BackupSha256 = Convert.ToHexString(sha.ComputeHash(backupStream)).ToLowerInvariant();
-                    }
+                    _journal.BackupSha256 = PatchIntegrityVerifier.ComputeSha256HexFile(_journal.BackupPath);
                     _journal.Save();
 
                     // Rename TargetPath to TargetPath.old in same directory (frees TargetPath name immediately)
@@ -186,12 +207,13 @@ public class UpdateTransactionCoordinator
             }
 
             // Stage 11: Install new executable
+            string installTargetPath = _journal.TargetPath!; // non-empty: enforced by the target guard above
             _journal.TransitionTo(TransactionState.InstallStarted);
             Log($"Installing {_journal.StagedPath} to {_journal.TargetPath}");
 
             bool moveOk = RetryFileAction(() =>
             {
-                File.Copy(_journal.StagedPath, _journal.TargetPath, overwrite: true);
+                File.Copy(_journal.StagedPath, installTargetPath, overwrite: true);
             });
 
             if (moveOk)
@@ -203,7 +225,7 @@ public class UpdateTransactionCoordinator
                 Log("File.Copy failed. Attempting File.Move fallback.");
                 moveOk = RetryFileAction(() =>
                 {
-                    File.Move(_journal.StagedPath, _journal.TargetPath, overwrite: true);
+                    File.Move(_journal.StagedPath, installTargetPath, overwrite: true);
                 });
 
                 if (moveOk)
@@ -213,7 +235,7 @@ public class UpdateTransactionCoordinator
                 else
                 {
                     Log("File.Move failed. Attempting MoveFileEx fallback.");
-                    moveOk = MoveFileExW(_journal.StagedPath, _journal.TargetPath, MOVEFILE_REPLACE_EXISTING | MOVEFILE_COPY_ALLOWED);
+                    moveOk = MoveFileExW(_journal.StagedPath, installTargetPath, MOVEFILE_REPLACE_EXISTING | MOVEFILE_COPY_ALLOWED);
                 }
             }
 
@@ -259,8 +281,10 @@ public class UpdateTransactionCoordinator
                 _journal.Save();
             }
 
-            // Create health handshake named event BEFORE launching updated binary
-            string eventName = $"Local\\Deltempo_Health_{_journal.TransactionId}";
+            // Create health handshake named event BEFORE launching updated binary.
+            // The nonce is part of the name so a same-user process cannot pre-signal a
+            // predictable (transaction-id-only) event to force a commit.
+            string eventName = TransactionJournal.HealthEventName(_journal.TransactionId, _journal.HealthNonce);
             using var healthEvent = new EventWaitHandle(false, EventResetMode.ManualReset, eventName);
 
             // Stage 13: Launch updated binary with --update-handshake

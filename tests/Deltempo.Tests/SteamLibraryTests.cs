@@ -131,4 +131,34 @@ public class SteamLibraryTests : IDisposable
         Assert.Null(dota.MeasuredInstallBytes);
         Assert.Null(dota.ShaderCacheBytes);
     }
+
+    [Fact]
+    public async Task Scan_MalformedLibraryFolders_FallsBackToMainLibraryWithNote()
+    {
+        string root = Path.Combine(_sandboxDir, "SteamBroken");
+        string apps = Path.Combine(root, "steamapps");
+        Directory.CreateDirectory(apps);
+        File.WriteAllText(Path.Combine(apps, "libraryfolders.vdf"), "\"libraryfolders\" {{{ unbalanced");
+        WriteManifest(apps, "730", "Counter-Strike 2", "Counter-Strike Global Offensive", "9000");
+
+        var result = await SteamLibraryService.ScanSteamAsync(root);
+
+        Assert.Single(result.Games);
+        Assert.Contains(result.Notes, n => n.Contains("could not be parsed", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public async Task Scan_MalformedAppManifest_SkipsOnlyThatGame()
+    {
+        string root = Path.Combine(_sandboxDir, "SteamPartial");
+        string apps = Path.Combine(root, "steamapps");
+        Directory.CreateDirectory(apps);
+        WriteManifest(apps, "570", "Dota 2", "dota 2 beta", "12345");
+        File.WriteAllText(Path.Combine(apps, "appmanifest_730.acf"), "\"AppState\" {{{ broken");
+
+        var result = await SteamLibraryService.ScanSteamAsync(root);
+
+        Assert.Single(result.Games);
+        Assert.Equal("570", result.Games[0].AppId);
+    }
 }

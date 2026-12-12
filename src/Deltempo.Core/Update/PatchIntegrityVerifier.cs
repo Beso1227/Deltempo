@@ -14,6 +14,24 @@ namespace WinTempCleaner.Core.Update;
 /// </summary>
 public static class PatchIntegrityVerifier
 {
+    /// <summary>
+    /// THE sha256-to-hex helper (lowercase). Hash-to-hex was hand-rolled at eight sites
+    /// with divergent casing (lowercase in Update, uppercase Convert.ToHexString default
+    /// in Services); all compares here and at call sites are OrdinalIgnoreCase, but one
+    /// casing everywhere removes a whole class of future ordinal-compare bugs.
+    /// </summary>
+    public static string ComputeSha256Hex(Stream stream)
+    {
+        using var sha = SHA256.Create();
+        return Convert.ToHexString(sha.ComputeHash(stream)).ToLowerInvariant();
+    }
+
+    public static string ComputeSha256HexFile(string filePath)
+    {
+        using var fs = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.Read);
+        return ComputeSha256Hex(fs);
+    }
+
     public static bool VerifySha256(string filePath, string expectedSha256, out string actualSha256)
     {
         actualSha256 = string.Empty;
@@ -24,10 +42,7 @@ public static class PatchIntegrityVerifier
 
         try
         {
-            using var sha = SHA256.Create();
-            using var fs = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.Read);
-            byte[] hashBytes = sha.ComputeHash(fs);
-            actualSha256 = Convert.ToHexString(hashBytes).ToLowerInvariant();
+            actualSha256 = ComputeSha256HexFile(filePath);
 
             return actualSha256.Equals(expectedSha256.Trim().ToLowerInvariant(), StringComparison.OrdinalIgnoreCase);
         }
@@ -133,9 +148,21 @@ public static class PatchIntegrityVerifier
     /// Verifies the embedded Authenticode signature over the file bytes and,
     /// on success, reports the signer certificate subject.
     /// </summary>
-    public static bool TryVerifyAuthenticode(string filePath, out string publisherSubject)
+    public static bool TryVerifyAuthenticode(string filePath, out string publisherSubject) =>
+        TryVerifyAuthenticode(filePath, out publisherSubject, out _);
+
+    /// <summary>
+    /// As above, plus the signer certificate's thumbprint (SHA-1 fingerprint, hex)
+    /// for exact-certificate pinning by callers. When <paramref name="pinnedThumbprint"/>
+    /// is supplied and matches the signer, the OS chain requirement is waived: the pin
+    /// itself is the trust anchor (the release signing certificate is self-signed, so
+    /// no OS chain can ever validate it). Message-digest binding, signature validity
+    /// and the code-signing EKU are still enforced in all cases.
+    /// </summary>
+    public static bool TryVerifyAuthenticode(string filePath, out string publisherSubject, out string signerThumbprint, string? pinnedThumbprint = null)
     {
         publisherSubject = string.Empty;
+        signerThumbprint = string.Empty;
         if (!File.Exists(filePath)) return false;
 
         var embeddedCerts = new List<X509Certificate2>();
@@ -358,15 +385,23 @@ public static class PatchIntegrityVerifier
             chain.ChainPolicy.RevocationFlag = X509RevocationFlag.EntireChain;
             chain.ChainPolicy.VerificationFlags = X509VerificationFlags.NoFlag;
             chain.ChainPolicy.ApplicationPolicy.Add(new Oid(CodeSigningOid));
-            if (!chain.Build(primarySigner)) return false;
+            bool chainOk = chain.Build(primarySigner);
+            bool pinOk = !string.IsNullOrWhiteSpace(pinnedThumbprint) &&
+                string.Equals(
+                    NormalizeThumbprint(primarySigner.Thumbprint),
+                    NormalizeThumbprint(pinnedThumbprint),
+                    StringComparison.OrdinalIgnoreCase);
+            if (!chainOk && !pinOk) return false;
 
             publisherSubject = primarySigner.Subject;
+            signerThumbprint = primarySigner.Thumbprint;
             return true;
         }
         catch
         {
             // Unsigned, tampered, malformed, or any verification failure fails closed.
             publisherSubject = string.Empty;
+            signerThumbprint = string.Empty;
             return false;
         }
         finally
@@ -377,6 +412,11 @@ public static class PatchIntegrityVerifier
             }
         }
     }
+
+    private static string NormalizeThumbprint(string? thumbprint) =>
+        string.IsNullOrWhiteSpace(thumbprint)
+            ? string.Empty
+            : thumbprint.Replace(" ", string.Empty).Replace(":", string.Empty).Trim();
 
     // Legacy weak-digest OIDs are deliberately unmapped: a block signed with
     // a broken legacy hash fails closed rather than being verified with it.

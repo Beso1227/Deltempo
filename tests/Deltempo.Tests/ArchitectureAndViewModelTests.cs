@@ -12,7 +12,7 @@ public class ArchitectureAndViewModelTests
     [Fact]
     public void SystemClock_ReturnsAccurateCurrentTime()
     {
-        ISystemClock clock = SystemClock.Instance;
+        SystemClock clock = SystemClock.Instance;
         var now = clock.UtcNow;
         var systemNow = DateTime.UtcNow;
 
@@ -22,7 +22,7 @@ public class ArchitectureAndViewModelTests
     [Fact]
     public void PhysicalFileSystem_BasicOperationsWorkOnSandbox()
     {
-        IFileSystem fs = PhysicalFileSystem.Instance;
+        PhysicalFileSystem fs = PhysicalFileSystem.Instance;
         string tempDir = Path.Combine(Path.GetTempPath(), "Deltempo_FsTest_" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(tempDir);
 
@@ -54,7 +54,7 @@ public class ArchitectureAndViewModelTests
     [Fact]
     public void WindowsRegistryProvider_ReadSafelyHandlesMissingKeys()
     {
-        IRegistryProvider reg = WindowsRegistryProvider.Instance;
+        WindowsRegistryProvider reg = WindowsRegistryProvider.Instance;
         var val = reg.GetCurrentUserValue(@"Software\NonExistentVendor_Deltempo_12345", "NonExistentKey");
         Assert.Null(val);
     }

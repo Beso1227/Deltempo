@@ -151,4 +151,58 @@ public class UndoVaultTests : IDisposable
         Assert.Equal(42, freed);
         Assert.Empty(UndoVaultService.LoadRuns(_vaultDir));
     }
+
+    [Fact]
+    public async Task Protect_PrunesExpiredRunsBeforeCapCheck()
+    {
+        // Fill the vault with an expired run, then protect under a cap that would
+        // refuse if the expired run still counted. Protect must prune first.
+        string oldFile = Path.Combine(_srcDir, "old.bin");
+        File.WriteAllBytes(oldFile, new byte[500]);
+        var first = await UndoVaultService.ProtectFilesAsync(new[] { oldFile }, _vaultDir, configuredMaxBytes: 1000);
+        Assert.True(first.Success, first.Detail);
+
+        string manifestPath = Path.Combine(_vaultDir, first.Run!.RunId, "manifest.json");
+        var run = JsonSerializer.Deserialize<UndoVaultRun>(File.ReadAllText(manifestPath))!;
+        run.CreatedUtc = DateTime.UtcNow.AddDays(-60);
+        File.WriteAllText(manifestPath, JsonSerializer.Serialize(run));
+
+        string newFile = Path.Combine(_srcDir, "new.bin");
+        File.WriteAllBytes(newFile, new byte[700]);
+        var second = await UndoVaultService.ProtectFilesAsync(new[] { newFile }, _vaultDir, configuredMaxBytes: 1000);
+
+        Assert.True(second.Success, second.Detail);
+        var runs = UndoVaultService.LoadRuns(_vaultDir);
+        Assert.Single(runs);
+        Assert.Equal(second.Run!.RunId, runs[0].RunId);
+    }
+
+    [Fact]
+    public async Task Restore_TamperedManifestPaths_AreRefused()
+    {
+        string file = Path.Combine(_srcDir, "data.bin");
+        File.WriteAllBytes(file, new byte[] { 7, 7, 7 });
+        var protect = await UndoVaultService.ProtectFilesAsync(new[] { file }, _vaultDir, configuredMaxBytes: 1_000_000);
+        Assert.True(protect.Success, protect.Detail);
+        File.Delete(file);
+
+        // (a) VaultFileName traversing out of the run directory.
+        string originalVaultName = protect.Run!.Entries[0].VaultFileName;
+        var traversal = protect.Run;
+        traversal.Entries[0].VaultFileName = "..\\..\\outside.bin";
+        var r1 = await UndoVaultService.RestoreRunAsync(traversal, _vaultDir);
+        Assert.Equal(1, r1.FailedCount);
+        Assert.False(File.Exists(file));
+
+        // (b) OriginalPath pointed at a protected personal library (Documents):
+        // writable, so only the policy guard can refuse it.
+        var protectedTarget = protect.Run;
+        protectedTarget.Entries[0].VaultFileName = originalVaultName;
+        protectedTarget.Entries[0].OriginalPath = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "deltempo-vault-probe-" + Guid.NewGuid().ToString("N") + ".txt");
+        var r2 = await UndoVaultService.RestoreRunAsync(protectedTarget, _vaultDir);
+        Assert.Equal(1, r2.FailedCount);
+        Assert.False(File.Exists(file));
+        Assert.False(File.Exists(protectedTarget.Entries[0].OriginalPath));
+    }
 }

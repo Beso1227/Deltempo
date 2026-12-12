@@ -248,6 +248,10 @@ public static class RootLeftoverPurgeService
     /// </summary>
     private static string? GetFileShieldBlockReason(string path)
     {
+        // Ancestor junctions redirect the delete to the target's file while every
+        // leaf check below passes (the lexical path itself is real). Walk components.
+        if (PathSecurity.HasReparsePointComponent(path))
+            return "Path crosses a junction or symlink; deleting it would remove the link target's file, not the scanned file.";
         if (ProtectionPolicy.IsProtected(path, out string policyReason))
             return policyReason;
         if (!InstalledAppService.IsSafeToDeleteResidual(path))

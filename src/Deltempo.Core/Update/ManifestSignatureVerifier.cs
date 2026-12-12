@@ -1,5 +1,7 @@
 using System.IO;
+using System.Security.AccessControl;
 using System.Security.Cryptography;
+using System.Security.Principal;
 using System.Text;
 using System.Text.Json;
 
@@ -65,9 +67,17 @@ public static class ManifestSignatureVerifier
                 throw new ArgumentException($"Invalid base64 public key for key id '{keyId}'.", nameof(keys), ex);
             }
 
-            // Validate that the key imports as an ECDSA key.
+            // Validate that the key imports as an ECDSA key AND is on the P-256 curve.
+            // Import alone also accepts P-384/P-521 keys; the verifier below pins
+            // ECDSA/SHA-256 verification, so a non-P-256 trust root must not be
+            // provisionable (algorithm/curve confusion).
             using var ecdsa = ECDsa.Create();
             ecdsa.ImportSubjectPublicKeyInfo(der, out _);
+            var curveOid = ecdsa.ExportParameters(false).Curve.Oid;
+            if (!string.Equals(curveOid?.Value, "1.2.840.10045.3.1.7", StringComparison.Ordinal))
+            {
+                throw new ArgumentException($"Public key for key id '{keyId}' is not an ECDSA P-256 key.");
+            }
 
             next[keyId] = der;
         }
@@ -164,7 +174,7 @@ public static class ManifestSignatureVerifier
         if (string.IsNullOrWhiteSpace(environmentVariableName))
             throw new ArgumentException("Environment variable name must not be empty.", nameof(environmentVariableName));
 
-        var base64 = Environment.GetEnvironmentVariable(environmentVariableName);
+        var base64 = GetProvisioningVariable(environmentVariableName);
         if (string.IsNullOrWhiteSpace(base64))
             return false;
 
@@ -209,6 +219,62 @@ public static class ManifestSignatureVerifier
     private static bool _provisioningAttempted;
 
     /// <summary>
+    /// Test seam for the machine-environment reader below. Production reads the
+    /// MACHINE environment block only: user-scope variables are writable by any
+    /// medium-integrity process of the same account, which would let it substitute
+    /// the update trust root for every later elevated launch. Tests override this
+    /// delegate instead of writing real machine variables.
+    /// </summary>
+    internal static Func<string, string?>? MachineEnvironmentForTests;
+
+    private static string? GetProvisioningVariable(string name) =>
+        MachineEnvironmentForTests?.Invoke(name) ??
+        Environment.GetEnvironmentVariable(name, EnvironmentVariableTarget.Machine);
+
+    /// <summary>
+    /// True when the file's ACL grants write access to a broad principal (Everyone,
+    /// Users, Authenticated Users). A trust-root file writable by a broad principal
+    /// is not a trust root. Any evaluation failure fails closed (true).
+    /// </summary>
+    private static bool HasBroadWriteAccess(string path)
+    {
+        try
+        {
+            var security = new FileInfo(path).GetAccessControl();
+            var broadSids = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+            {
+                "S-1-1-0",      // Everyone
+                "S-1-5-32-545", // BUILTIN\Users
+                "S-1-5-11",     // Authenticated Users
+            };
+            const FileSystemRights writeRights =
+                FileSystemRights.Write | FileSystemRights.Modify | FileSystemRights.FullControl |
+                FileSystemRights.CreateFiles | FileSystemRights.CreateDirectories |
+                FileSystemRights.Delete | FileSystemRights.ChangePermissions;
+
+            foreach (FileSystemAccessRule rule in security.GetAccessRules(true, true, typeof(SecurityIdentifier)))
+            {
+                if (rule.AccessControlType != AccessControlType.Allow)
+                {
+                    continue;
+                }
+
+                string sid = rule.IdentityReference.Value;
+                if (broadSids.Contains(sid) && (rule.FileSystemRights & writeRights) != 0)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+        catch
+        {
+            return true;
+        }
+    }
+
+    /// <summary>
     /// Resolves the operator-provisioned trusted key and installs it, once per process.
     ///
     /// This exists because the loading APIs are otherwise only reachable from tests: without a
@@ -238,24 +304,25 @@ public static class ManifestSignatureVerifier
                     return true; // Explicitly configured; never override.
             }
 
-            string? keyId = Environment.GetEnvironmentVariable(TrustedKeyIdVariable);
+            string? keyId = GetProvisioningVariable(TrustedKeyIdVariable);
             if (string.IsNullOrWhiteSpace(keyId))
                 keyId = DefaultTrustedKeyId;
 
             try
             {
-                string? path = Environment.GetEnvironmentVariable(TrustedKeyFileVariable);
+                string? path = GetProvisioningVariable(TrustedKeyFileVariable);
                 if (!string.IsNullOrWhiteSpace(path) && TryLoadProvisionedKeyFromFile(keyId, path))
                     return true;
 
-                if (!string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(TrustedKeyMaterialVariable))
+                if (!string.IsNullOrWhiteSpace(GetProvisioningVariable(TrustedKeyMaterialVariable))
                     && TryLoadProvisionedKeyFromEnvironment(keyId, TrustedKeyMaterialVariable))
                     return true;
 
                 string fallback = Path.Combine(
                     Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
                     "Deltempo", "update-signing-key.pub");
-                if (TryLoadProvisionedKeyFromFile(keyId, fallback))
+                if (File.Exists(fallback) && !HasBroadWriteAccess(fallback) &&
+                    TryLoadProvisionedKeyFromFile(keyId, fallback))
                     return true;
             }
             catch

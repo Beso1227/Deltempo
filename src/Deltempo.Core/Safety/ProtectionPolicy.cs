@@ -420,6 +420,37 @@ public static class ProtectionPolicy
         return false;
     }
 
+    /// <summary>
+    /// True when the path IS or lives under a non-disposable installer/app-state directory
+    /// (MSI Package Cache, per-user .NET root, Defender Backup/History/Quarantine,
+    /// Audacity SessionData, Windhawk, ...). The per-file denylist refuses these via
+    /// <see cref="NonDisposableStateDirectories"/>; recursive deletes must refuse them too,
+    /// wherever they live — most are NOT under AppData, so an AppData-scoped descendant
+    /// guard was blind to them.
+    /// </summary>
+    private static bool IsNonDisposableStatePath(string canonical)
+    {
+        foreach (var dir in NonDisposableStateDirectories)
+        {
+            if (IsSameDirectoryOrUnder(canonical, dir)) return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// True when the directory's own name is a credential store (`.ssh`, `.gnupg`).
+    /// These live at the profile root, outside AppData, so the AppData-scoped state
+    /// markers cannot see them; a recursive delete over a tree containing one would
+    /// wipe the user's keys.
+    /// </summary>
+    private static bool IsCredentialStoreDirectory(string canonical)
+    {
+        string leaf = Path.GetFileName(canonical.TrimEnd('\\', '/'));
+        return leaf.Equals(".ssh", StringComparison.OrdinalIgnoreCase) ||
+               leaf.Equals(".gnupg", StringComparison.OrdinalIgnoreCase);
+    }
+
     private static FrozenSet<string> BuildNonDisposableStateDirectories()
     {
         var winDir = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
@@ -749,6 +780,10 @@ public static class ProtectionPolicy
         @"\vault\",
         @"\ssh\",
         @"\gnupg\",
+        // Dotted forms: the per-file denylist protects `\.ssh\`/`\.gnupg\`; the undotted
+        // markers above never matched a real `.ssh` directory.
+        @"\.ssh\",
+        @"\.gnupg\",
     }.ToFrozenSet(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
@@ -839,8 +874,16 @@ public static class ProtectionPolicy
             return true;
         }
 
-        // The denylist is AppData-scoped, so nothing outside an AppData tree can match.
-        if (!canonical.ToLowerInvariant().Contains(@"\appdata\", StringComparison.Ordinal)) return false;
+        // The recursive guard is NOT AppData-scoped. Non-disposable installer/app state
+        // (MSI Package Cache, per-user .NET root, Defender Backup/History/Quarantine,
+        // Audacity sessions) and credential stores (.ssh/.gnupg) live outside AppData,
+        // and a recursive delete rooted at or containing them must be refused wherever
+        // they are. The AppData-state core check below stays internally AppData-scoped.
+        if (IsNonDisposableStatePath(canonical) || IsCredentialStoreDirectory(canonical))
+        {
+            matchedSubtree = canonical;
+            return true;
+        }
 
         if (IsAppDataStateCore(canonical))
         {
@@ -892,7 +935,8 @@ public static class ProtectionPolicy
                     if (string.IsNullOrEmpty(childCanonical)) continue;
 
                     string childLower = childCanonical.ToLowerInvariant();
-                    if (IsAppDataStateCore(childLower) || IsWindhawkStatePathCanonical(childCanonical))
+                    if (IsAppDataStateCore(childLower) || IsWindhawkStatePathCanonical(childCanonical) ||
+                        IsNonDisposableStatePath(childCanonical) || IsCredentialStoreDirectory(childCanonical))
                     {
                         matchedSubtree = childCanonical;
                         return true;

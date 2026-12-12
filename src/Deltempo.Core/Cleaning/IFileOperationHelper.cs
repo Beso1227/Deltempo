@@ -1,5 +1,6 @@
 using System.IO;
 using System.Runtime.InteropServices;
+using WinTempCleaner.Core.Safety;
 
 namespace WinTempCleaner.Core.Cleaning;
 
@@ -111,6 +112,7 @@ public static class IFileOperationHelper
     private const ushort FOF_NOCONFIRMATION = 0x0010;
     private const ushort FOF_SILENT = 0x0004;
     private const ushort FOF_NOERRORUI = 0x0400;
+    private const ushort FOF_NORECURSEREPARSE = 0x8000;
 
     [DllImport("shell32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     private static extern int SHFileOperationW(ref SHFILEOPSTRUCTW FileOp);
@@ -165,6 +167,12 @@ public static class IFileOperationHelper
         if (string.IsNullOrWhiteSpace(filePath) || (!File.Exists(filePath) && !Directory.Exists(filePath)))
             return false;
 
+        // Never recycle through (or of) a reparse point: the shell would act on the
+        // link target, not the approved path. Callers that need link removal unlink
+        // the link itself instead.
+        if (PathSecurity.HasReparsePointComponent(filePath))
+            return false;
+
         // COM reference wrappers are released in `finally`, on every path. Previously the
         // release happened only on the success branch, so any throw from
         // SHCreateItemFromParsingName, DeleteItem or PerformOperations reached the catch
@@ -180,7 +188,8 @@ public static class IFileOperationHelper
                 FileOperationFlags.FOF_ALLOWUNDO |
                 FileOperationFlags.FOF_NOCONFIRMATION |
                 FileOperationFlags.FOF_SILENT |
-                FileOperationFlags.FOF_NOERRORUI);
+                FileOperationFlags.FOF_NOERRORUI |
+                FileOperationFlags.FOF_NORECURSEREPARSE);
 
             int hr = SHCreateItemFromParsingName(filePath, IntPtr.Zero, IShellItemGuid, out shellItem);
             if (hr == 0 && shellItem != null)
@@ -212,7 +221,7 @@ public static class IFileOperationHelper
             {
                 wFunc = FO_DELETE,
                 pFrom = filePath + '\0' + '\0',
-                fFlags = FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_SILENT | FOF_NOERRORUI
+                fFlags = FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_SILENT | FOF_NOERRORUI | FOF_NORECURSEREPARSE
             };
             int result = SHFileOperationW(ref shOp);
             return result == 0 && !File.Exists(filePath) && !Directory.Exists(filePath);
@@ -254,11 +263,15 @@ public static class IFileOperationHelper
                 FileOperationFlags.FOF_ALLOWUNDO |
                 FileOperationFlags.FOF_NOCONFIRMATION |
                 FileOperationFlags.FOF_SILENT |
-                FileOperationFlags.FOF_NOERRORUI);
+                FileOperationFlags.FOF_NOERRORUI |
+                FileOperationFlags.FOF_NORECURSEREPARSE);
 
             foreach (var path in filePaths)
             {
                 if (string.IsNullOrWhiteSpace(path)) continue;
+
+                // Never hand the shell a path crossing a reparse point (see RecycleFile).
+                if (PathSecurity.HasReparsePointComponent(path)) continue;
                 int hr = SHCreateItemFromParsingName(path, IntPtr.Zero, IShellItemGuid, out object item);
                 if (hr == 0 && item != null)
                 {
@@ -304,7 +317,9 @@ public static class IFileOperationHelper
 
         // Fallback: Group in 100-file multi-string double-null terminated buffers
         const int chunkSize = 100;
-        var candidates = filePaths.Where(p => !string.IsNullOrWhiteSpace(p)).ToList();
+        var candidates = filePaths
+            .Where(p => !string.IsNullOrWhiteSpace(p) && !PathSecurity.HasReparsePointComponent(p))
+            .ToList();
         for (int i = 0; i < candidates.Count; i += chunkSize)
         {
             var chunk = candidates.Skip(i).Take(chunkSize).ToList();
@@ -323,7 +338,7 @@ public static class IFileOperationHelper
                 {
                     wFunc = FO_DELETE,
                     pFrom = sb.ToString(),
-                    fFlags = FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_SILENT | FOF_NOERRORUI
+                    fFlags = FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_SILENT | FOF_NOERRORUI | FOF_NORECURSEREPARSE
                 };
                 int res = SHFileOperationW(ref shOp);
                 if (res == 0)

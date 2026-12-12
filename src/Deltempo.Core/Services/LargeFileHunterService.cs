@@ -272,6 +272,16 @@ public class LargeFileScanResult
     public int DirectoriesScanned { get; set; }
     public List<string> InaccessibleDirectories { get; set; } = new();
     public bool ScanCompleted { get; set; } = true;
+
+    /// <summary>
+    /// True when the scan stopped descending at the depth cap with directories
+    /// unvisited. Previously the cap silently truncated while ScanCompleted stayed
+    /// true, presenting a partial hunt as complete.
+    /// </summary>
+    public bool TruncatedByDepth { get; set; }
+
+    /// <summary>Directories not descended into because of the depth cap.</summary>
+    public int DirectoriesSkippedByDepth { get; set; }
 }
 
 public static class LargeFileHunterService
@@ -292,6 +302,7 @@ public static class LargeFileHunterService
     }
 
     private const int FO_DELETE = 0x0003;
+    private const short FOF_NORECURSEREPARSE = unchecked((short)0x8000);
     private const short FOF_ALLOWUNDO = 0x0040;
     private const short FOF_NOCONFIRMATION = 0x0010;
     private const short FOF_SILENT = 0x0004;
@@ -340,6 +351,7 @@ public static class LargeFileHunterService
             int dirsScanned = 0;
             long totalBytesScanned = 0;
             bool scanCompleted = true;
+            int dirsSkippedByDepth = 0;
 
             foreach (var root in rootsToScan)
             {
@@ -373,41 +385,36 @@ public static class LargeFileHunterService
 
                     dirsScanned++;
 
-                    if (depth < maxDepth)
-                    {
-                        try
-                        {
-                            var subDirs = dirInfo.EnumerateDirectories("*", new EnumerationOptions
-                            {
-                                IgnoreInaccessible = true,
-                                RecurseSubdirectories = false,
-                                AttributesToSkip = FileAttributes.ReparsePoint
-                            });
-
-                            foreach (var subDir in subDirs)
-                            {
-                                if (ExcludedDirectoryNames.Contains(subDir.Name)) continue;
-                                dirStack.Push((subDir.FullName, depth + 1));
-                            }
-                        }
-                        catch (Exception ex)
-                        {
-                            inaccessibleDirs.Add(currentDir);
-                            System.Diagnostics.Trace.WriteLine($"[Deltempo] Subdir enumeration suppressed: {ex.Message}");
-                        }
-                    }
-
+                    // ONE enumeration pass per directory (the previous two-pass walk -
+                    // EnumerateDirectories then EnumerateFiles - opened every folder
+                    // twice). Reparse entries are skipped by the enumeration itself.
                     try
                     {
-                        var files = dirInfo.EnumerateFiles("*", new EnumerationOptions
+                        var children = dirInfo.EnumerateFileSystemInfos("*", new EnumerationOptions
                         {
                             IgnoreInaccessible = true,
                             RecurseSubdirectories = false,
                             AttributesToSkip = FileAttributes.ReparsePoint
                         });
 
-                        foreach (var file in files)
+                        foreach (var child in children)
                         {
+                            if (child is DirectoryInfo subDir)
+                            {
+                                if (ExcludedDirectoryNames.Contains(subDir.Name)) continue;
+                                if (depth < maxDepth)
+                                {
+                                    dirStack.Push((subDir.FullName, depth + 1));
+                                }
+                                else
+                                {
+                                    dirsSkippedByDepth++;
+                                }
+
+                                continue;
+                            }
+
+                            if (child is not FileInfo file) continue;
                             if (ct.IsCancellationRequested) { scanCompleted = false; break; }
                             if (ExcludedFileNames.Contains(file.Name)) continue;
 
@@ -471,7 +478,9 @@ public static class LargeFileHunterService
                 TotalBytesScanned = totalBytesScanned,
                 DirectoriesScanned = dirsScanned,
                 InaccessibleDirectories = inaccessibleDirs,
-                ScanCompleted = scanCompleted
+                ScanCompleted = scanCompleted,
+                TruncatedByDepth = dirsSkippedByDepth > 0,
+                DirectoriesSkippedByDepth = dirsSkippedByDepth
             };
         }, ct);
     }
@@ -594,7 +603,7 @@ public static class LargeFileHunterService
         {
             if (!File.Exists(filePath) && !Directory.Exists(filePath)) return false;
 
-            // Never recycle a reparse point. SHFileOperation without FOF_NORECURSION recurses
+            // Never recycle a reparse point. SHFileOperation without FOF_NORECURSEREPARSE recurses
             // into a junction and deletes the TARGET's contents, not the link. The link itself
             // is filesystem structure rather than a cleaning target, so refuse either way.
             if (WinTempCleaner.Core.Safety.PathSecurity.IsReparsePointOrLink(filePath))
@@ -604,8 +613,10 @@ public static class LargeFileHunterService
             }
 
             // Strict TOCTOU pre-deletion revalidation. Previously this ran only for files, so a
-            // directory reached SHFileOperation with no revalidation at all.
-            if (!WinTempCleaner.Core.Cleaning.CleanupExecutor.RevalidateBeforeDeletion(filePath, allowedRoot: string.Empty, expectedSize: -1, out string failureReason))
+            // directory reached SHFileOperation with no revalidation at all. No size expectation
+            // is passed: the previous `expectedSize: -1` sentinel bound to the non-nullable
+            // overload and made the drift check fail EVERY file (real size is never -1).
+            if (!WinTempCleaner.Core.Cleaning.CleanupExecutor.RevalidateBeforeDeletion(filePath, string.Empty, out string failureReason))
             {
                 Trace.WriteLine($"[Deltempo] MoveToRecycleBin blocked by safety revalidation: {failureReason} for {filePath}");
                 return false;
@@ -615,11 +626,17 @@ public static class LargeFileHunterService
             {
                 wFunc = FO_DELETE,
                 pFrom = filePath + '\0' + '\0',
-                fFlags = FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_SILENT
+                fFlags = FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_SILENT | FOF_NORECURSEREPARSE
             };
 
             int res = SHFileOperation(ref shf);
-            return res == 0;
+
+            // SHFileOperation can return 0 for a part-aborted operation; only claim success
+            // when nothing aborted and the path is verifiably gone.
+            return res == 0
+                && !shf.fAnyOperationsAborted
+                && !File.Exists(filePath)
+                && !Directory.Exists(filePath);
         }
         catch
         {

@@ -103,7 +103,7 @@ public static class DiagnosticIncidentService
             IncidentId = CreateIncidentId(now),
             TimestampUtc = now,
             Severity = severity,
-            Source = string.IsNullOrWhiteSpace(source) ? "unknown" : source,
+            Source = string.IsNullOrWhiteSpace(source) ? "unknown" : DiagnosticRedactor.Redact(source),
             ErrorCode = ErrorCodeFor(exception),
             ExceptionType = exception.GetType().FullName ?? exception.GetType().Name,
             Message = DiagnosticRedactor.Redact(exception.Message),
@@ -127,6 +127,8 @@ public static class DiagnosticIncidentService
         incident.RecentLogTail = includeTail
             ? DiagnosticRedactor.RedactLines((recentLogLines ?? ReadRecentLogTail()).TakeLast(MaxRecentLogLines))
             : new List<string>();
+
+        ApplySizeCaps(incident);
 
         try
         {
@@ -175,10 +177,31 @@ public static class DiagnosticIncidentService
                 return lines;
             }
 
-            using var reader = new StreamReader(path);
+            // Read only the tail region: a multi-GB log (or one enormous line) must not
+            // be slurped whole on every crash capture. Seek to the last 4 MiB and drop
+            // the partial first line.
+            long length = new FileInfo(path).Length;
+            const long tailWindowBytes = 4 * 1024 * 1024;
+            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+            if (length > tailWindowBytes)
+            {
+                stream.Seek(length - tailWindowBytes, SeekOrigin.Begin);
+            }
+
+            using var reader = new StreamReader(stream);
+            if (length > tailWindowBytes)
+            {
+                _ = reader.ReadLine(); // discard partial first line
+            }
+
             string? line;
             while ((line = reader.ReadLine()) != null)
             {
+                if (line.Length > 8192)
+                {
+                    line = line[..8192];
+                }
+
                 lines.Add(line);
                 if (lines.Count > maxLines * 2)
                 {
@@ -194,9 +217,65 @@ public static class DiagnosticIncidentService
         return lines.Skip(Math.Max(0, lines.Count - maxLines)).ToList();
     }
 
+    /// <summary>
+    /// Enforces <see cref="MaxBundleBytes"/> per field. The cap previously existed as an
+    /// unused constant: exception messages, chains, stack traces and log lines were
+    /// length-unbounded (only the log line COUNT was capped), so one pathological
+    /// exception could write a bundle of any size. Budgets: message 8K chars, chain
+    /// entries 4K each (max 8 kept + elision note), stack 32K, log tail 256K total.
+    /// </summary>
+    private static void ApplySizeCaps(DiagnosticIncident incident)
+    {
+        incident.Message = Truncate(incident.Message, 8192);
+        incident.StackTrace = Truncate(incident.StackTrace, 32768);
+
+        if (incident.ExceptionChain.Count > 8)
+        {
+            var kept = incident.ExceptionChain.Take(8).Select(s => Truncate(s, 4096)).ToList();
+            kept.Add($"... ({incident.ExceptionChain.Count - 8} more exception(s) elided)");
+            incident.ExceptionChain = kept;
+        }
+        else
+        {
+            for (int i = 0; i < incident.ExceptionChain.Count; i++)
+            {
+                incident.ExceptionChain[i] = Truncate(incident.ExceptionChain[i], 4096);
+            }
+        }
+
+        const int tailBudgetChars = 256 * 1024;
+        int used = 0;
+        var tail = new List<string>();
+        for (int i = incident.RecentLogTail.Count - 1; i >= 0; i--)
+        {
+            string line = Truncate(incident.RecentLogTail[i], 4096);
+            used += line.Length + 1;
+            if (used > tailBudgetChars && tail.Count > 0)
+            {
+                break;
+            }
+
+            tail.Add(line);
+        }
+
+        tail.Reverse();
+        incident.RecentLogTail = tail;
+    }
+
+    private static string Truncate(string? value, int maxChars)
+    {
+        if (string.IsNullOrEmpty(value) || value.Length <= maxChars)
+        {
+            return value ?? string.Empty;
+        }
+
+        return value[..maxChars] + "\n... (truncated)";
+    }
+
     public static void WriteBundle(DiagnosticIncident incident, string? incidentsDirectory = null)
     {
         ArgumentNullException.ThrowIfNull(incident);
+        ApplySizeCaps(incident);
         string root = incidentsDirectory ?? GetDefaultIncidentsDirectory();
         if (PathSecurity.HasReparsePointComponent(root))
         {

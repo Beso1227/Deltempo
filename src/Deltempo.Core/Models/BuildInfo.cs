@@ -92,10 +92,7 @@ public static class BuildInfo
                     }
                     if (File.Exists(path))
                     {
-                        using var sha = System.Security.Cryptography.SHA256.Create();
-                        using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
-                        byte[] hash = sha.ComputeHash(fs);
-                        _exeSha256 = Convert.ToHexString(hash).ToLowerInvariant();
+                        _exeSha256 = WinTempCleaner.Core.Update.PatchIntegrityVerifier.ComputeSha256HexFile(path);
                     }
                 }
                 catch

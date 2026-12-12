@@ -235,9 +235,10 @@ public static class AiProviderClient
 
     private static async Task<HttpResponseMessage> SendGeminiAsync(AiChatRequest request, CancellationToken ct)
     {
+        // The key travels in the x-goog-api-key HEADER, never the URL: query-string keys
+        // land in proxy/access logs and redirect targets.
         string url =
-            $"https://generativelanguage.googleapis.com/v1beta/models/{Uri.EscapeDataString(request.ModelId)}:generateContent" +
-            $"?key={Uri.EscapeDataString(request.ApiKey ?? string.Empty)}";
+            $"https://generativelanguage.googleapis.com/v1beta/models/{Uri.EscapeDataString(request.ModelId)}:generateContent";
 
         var payload = new
         {
@@ -255,8 +256,14 @@ public static class AiProviderClient
             }
         };
 
-        using var content = new StringContent(JsonSerializer.Serialize(payload), Encoding.UTF8, "application/json");
-        return await HttpClient.PostAsync(url, content, ct);
+        using var message = new HttpRequestMessage(HttpMethod.Post, url);
+        if (!string.IsNullOrWhiteSpace(request.ApiKey))
+        {
+            message.Headers.TryAddWithoutValidation("x-goog-api-key", request.ApiKey);
+        }
+
+        message.Content = new StringContent(JsonSerializer.Serialize(payload), Encoding.UTF8, "application/json");
+        return await HttpClient.SendAsync(message, ct);
     }
 
     /// <summary>
@@ -336,16 +343,13 @@ public static class AiProviderClient
 
     private static async Task<HttpResponseMessage> SendOllamaAsync(AiChatRequest request, CancellationToken ct)
     {
-        string host = string.IsNullOrWhiteSpace(request.OllamaEndpoint)
-            // Ollama binds to loopback by design: it is the provider a user picks
-            // specifically so nothing leaves the machine. Not debug code.
-            ? "http://localhost:11434" // DevSkim: ignore DS162092
-            : request.OllamaEndpoint.TrimEnd('/');
-
         // Normalised onto /api/chat + messages. The previous copies disagreed: two used
         // /api/generate with a single flat prompt, one used /api/chat. Only the OpenAI
         // compatible shape is exercised by the other providers, so one shape it is.
-        string url = $"{host}/api/chat";
+        // The base URI is composed from scheme/host/port only (see ResolveOllamaBaseUri):
+        // a settings-planted value like http://localhost:11434@evil/ cannot retarget
+        // file-analysis prompts to a third-party host.
+        Uri url = new(ResolveOllamaBaseUri(request.OllamaEndpoint), "/api/chat");
 
         var payload = new
         {
@@ -560,18 +564,50 @@ public static class AiProviderClient
 
     private static async Task<HttpResponseMessage> GetGeminiModelsAsync(string? apiKey, CancellationToken ct)
     {
-        string url =
-            "https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000" +
-            $"&key={Uri.EscapeDataString(apiKey ?? string.Empty)}";
-        return await HttpClient.GetAsync(url, ct);
+        using var message = new HttpRequestMessage(
+            HttpMethod.Get, "https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000");
+        if (!string.IsNullOrWhiteSpace(apiKey))
+        {
+            message.Headers.TryAddWithoutValidation("x-goog-api-key", apiKey);
+        }
+
+        return await HttpClient.SendAsync(message, ct);
+    }
+
+    /// <summary>
+    /// Resolves the Ollama base URI from the configured endpoint and composes request
+    /// URIs from scheme/host/port ONLY. Settings are deserialized without re-running
+    /// the UI validator, and the previous string concatenation (`{host}/api/chat`)
+    /// let user-info (`http://localhost:11434@evil/`), paths or queries silently
+    /// retarget every prompt. Anything but a bare http(s) origin is refused here.
+    /// Internal for tests.
+    /// </summary>
+    internal static Uri ResolveOllamaBaseUri(string? ollamaEndpoint)
+    {
+        string endpoint = string.IsNullOrWhiteSpace(ollamaEndpoint)
+            // Ollama binds to loopback by design: it is the provider a user picks
+            // specifically so nothing leaves the machine. Not debug code.
+            ? "http://localhost:11434" // DevSkim: ignore DS162092
+            : ollamaEndpoint.Trim();
+
+        if (!Uri.TryCreate(endpoint, UriKind.Absolute, out Uri? uri) ||
+            (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps) ||
+            !string.IsNullOrEmpty(uri.UserInfo) ||
+            !string.IsNullOrEmpty(uri.Query) ||
+            !string.IsNullOrEmpty(uri.Fragment) ||
+            !(uri.AbsolutePath == "/" || uri.AbsolutePath.Length == 0))
+        {
+            throw new InvalidOperationException(
+                "Invalid Ollama endpoint: expected a bare http:// or https:// origin (scheme://host:port) with no credentials, path, query or fragment.");
+        }
+
+        return new UriBuilder(uri.Scheme, uri.Host, uri.Port).Uri;
     }
 
     private static async Task<HttpResponseMessage> GetOllamaModelsAsync(string? ollamaEndpoint, CancellationToken ct)
     {
-        string host = string.IsNullOrWhiteSpace(ollamaEndpoint)
-            ? "http://localhost:11434" // DevSkim: ignore DS162092
-            : ollamaEndpoint.TrimEnd('/');
-        return await HttpClient.GetAsync($"{host}/api/tags", ct);
+        var url = new Uri(ResolveOllamaBaseUri(ollamaEndpoint), "/api/tags");
+        return await HttpClient.GetAsync(url, ct);
     }
 
     private static async Task<HttpResponseMessage> GetAnthropicModelsAsync(

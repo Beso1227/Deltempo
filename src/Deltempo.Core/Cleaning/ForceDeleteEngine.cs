@@ -296,6 +296,17 @@ public static class ForceDeleteEngine
             return;
         }
 
+        bool isDirectory = Directory.Exists(normalized);
+
+        // Reparse leaves are unlinked as links BEFORE any shell recycle/delete: routing
+        // a junction directory through the shell can recurse into (and delete) the
+        // target's contents instead of the link.
+        if (PathSecurity.IsReparsePointOrLink(normalized))
+        {
+            DeleteReparsePointLink(normalized, isDirectory, result, log);
+            return;
+        }
+
         if (options.SendToRecycleBinInstead)
         {
             bool recycled = CleanupExecutor.SendFileToRecycleBin(normalized);
@@ -312,14 +323,6 @@ public static class ForceDeleteEngine
                 result.Attempts.Add(new ForceDeleteAttempt(normalized, ForceDeleteStage.Delete, false, 0, "Recycle Bin operation failed; permanent deletion skipped."));
                 log?.Invoke($"[Shield] Recycle failed for {normalized}; skipping permanent deletion.", LogLevel.Warning);
             }
-            return;
-        }
-
-        bool isDirectory = Directory.Exists(normalized);
-
-        if (PathSecurity.IsReparsePointOrLink(normalized))
-        {
-            DeleteReparsePointLink(normalized, isDirectory, result, log);
             return;
         }
 

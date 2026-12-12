@@ -170,7 +170,7 @@ public static class SystemRepairService
         try
         {
             var scResult = await ExecuteProcessWithTelemetryAsync(
-                "sc.exe",
+                System32Tool("sc.exe"),
                 "query wuauserv",
                 RepairToolType.WindowsUpdateReset,
                 null,
@@ -372,6 +372,18 @@ public static class SystemRepairService
         string cleanDrive = (driveLetter.TrimEnd('\\', '/').Trim().ToUpperInvariant());
         if (!cleanDrive.EndsWith(":")) cleanDrive += ":";
 
+        // The drive value lands in an unquoted Arguments string ("{cleanDrive} /scan"):
+        // anything beyond a bare "X:" is switch/UNC smuggling (e.g. "C: /f", "\\evil\share").
+        if (cleanDrive.Length != 2 || cleanDrive[1] != ':' || !char.IsLetter(cleanDrive[0]))
+        {
+            return new RepairExecutionResult
+            {
+                Success = false,
+                ErrorMessage = $"Invalid drive letter '{driveLetter}'. Expected a single drive letter such as C:.",
+                Tool = RepairToolType.ChkdskScan
+            };
+        }
+
         return await ExecuteProcessWithTelemetryAsync(
             chkdskPath,
             $"{cleanDrive} /scan",
@@ -412,7 +424,7 @@ public static class SystemRepairService
             try
             {
                 Log($"[Servicing Stack] Stopping service: {svcName}...");
-                var result = await ExecuteProcessWithTelemetryAsync("net.exe", $"stop {svcName} /y", RepairToolType.WindowsUpdateReset, onOutput, null, ct, timeout: TimeSpan.FromMinutes(2));
+                var result = await ExecuteProcessWithTelemetryAsync(System32Tool("net.exe"), $"stop {svcName} /y", RepairToolType.WindowsUpdateReset, onOutput, null, ct, timeout: TimeSpan.FromMinutes(2));
                 if (!result.Success)
                 {
                     Log($"[Servicing Stack] Warning: could not stop {svcName} (exit {result.ExitCode}).");
@@ -457,7 +469,7 @@ public static class SystemRepairService
             try
             {
                 Log($"[Servicing Stack] Starting service: {svcName}...");
-                var result = await ExecuteProcessWithTelemetryAsync("net.exe", $"start {svcName}", RepairToolType.WindowsUpdateReset, onOutput, null, ct, timeout: TimeSpan.FromMinutes(2));
+                var result = await ExecuteProcessWithTelemetryAsync(System32Tool("net.exe"), $"start {svcName}", RepairToolType.WindowsUpdateReset, onOutput, null, ct, timeout: TimeSpan.FromMinutes(2));
                 if (!result.Success)
                 {
                     Log($"[Servicing Stack] Warning: could not start {svcName} (exit {result.ExitCode}).");
@@ -672,7 +684,17 @@ public static class SystemRepairService
         return null;
     }
 
-    private static async Task<RepairExecutionResult> ExecuteProcessWithTelemetryAsync(
+    /// <summary>
+    /// Absolute System32 path for a built-in tool. Bare names ("net.exe", "sc.exe")
+    /// resolve through the CURRENT DIRECTORY first under CreateProcess - launching
+    /// them elevated from a user-writable folder would execute a planted binary.
+    /// </summary>
+    private static string System32Tool(string toolName) =>
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), toolName);
+
+    // Internal (not private) so Deltempo.Tests can pin the kill-on-cancel behaviour
+    // with a real child process - see SystemRepairCancelTests.
+    internal static async Task<RepairExecutionResult> ExecuteProcessWithTelemetryAsync(
         string fileName,
         string arguments,
         RepairToolType tool,
@@ -781,7 +803,28 @@ public static class SystemRepairService
                     };
                 }
 
-                await Task.Delay(200, ct).ConfigureAwait(false);
+                try
+                {
+                    await Task.Delay(200, ct).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException)
+                {
+                    // Cancelling during the poll delay jumps straight here. Kill the
+                    // child before rethrowing: disposing the Process handle does NOT
+                    // terminate it, and the catch below cannot reach `proc` (declared
+                    // inside the try), so without this the "cancelled" elevated tool
+                    // (DISM/SFC/CHKDSK) keeps running indefinitely.
+                    try
+                    {
+                        if (!proc.HasExited)
+                        {
+                            proc.Kill(true);
+                        }
+                    }
+                    catch { }
+
+                    throw;
+                }
             }
 
             sw.Stop();

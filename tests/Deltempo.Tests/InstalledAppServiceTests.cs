@@ -78,17 +78,21 @@ public class InstalledAppServiceTests
     /// and nothing exercised it before.
     /// </summary>
     [Theory]
-    [InlineData("cmd.exe /c exit 0", true)]
-    [InlineData("cmd.exe /c exit 3010", true)]
-    [InlineData("cmd.exe /c exit 1641", true)]
-    [InlineData("cmd.exe /c exit 1", false)]
-    public async Task UninstallAppAsync_ClassifiesTheRealProcessExitCode(string command, bool expected)
+    [InlineData(0, true)]
+    [InlineData(3010, true)]
+    [InlineData(1641, true)]
+    [InlineData(1, false)]
+    public async Task UninstallAppAsync_ClassifiesTheRealProcessExitCode(int exitCode, bool expected)
     {
+        // Rooted System32 path: bare "cmd.exe" no longer passes uninstaller-target
+        // validation (by design — registry strings must not resolve through CWD/PATH).
+        string cmdPath = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.System), "cmd.exe");
         var app = new InstalledAppItem
         {
             DisplayName = "Deltempo Uninstall Harness",
             Publisher = "Deltempo Tests",
-            UninstallString = command
+            UninstallString = $"{cmdPath} /c exit {exitCode}"
         };
 
         Assert.Equal(expected, await InstalledAppService.UninstallAppAsync(app, silent: false, timeoutMs: 30_000));
@@ -115,7 +119,8 @@ public class InstalledAppServiceTests
         {
             DisplayName = "Deltempo Uninstall Harness",
             Publisher = "Deltempo Tests",
-            UninstallString = "cmd.exe /c ping -n 12 127.0.0.1 >nul"
+            UninstallString = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.System), "cmd.exe") + " /c ping -n 12 127.0.0.1 >nul"
         };
 
         var baseline = new InstalledAppItem

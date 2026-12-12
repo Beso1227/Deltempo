@@ -4,14 +4,6 @@ using System.Linq;
 
 namespace WinTempCleaner.Core.Discovery;
 
-public interface ITreemapItem
-{
-    string Id { get; }
-    string Title { get; }
-    long SizeBytes { get; }
-    string Category { get; }
-}
-
 public class TreemapNode<T> where T : class
 {
     public double X { get; set; }
@@ -55,88 +47,113 @@ public static class TreemapLayoutEngine
         if (totalSize <= 0) return result;
 
         double totalArea = viewportWidth * viewportHeight;
-        var normalizedItems = itemList.Select(item => (
-            Item: item,
-            Area: ((double)sizeSelector(item) / totalSize) * totalArea
-        )).ToList();
+        var areas = itemList.Select(item => ((double)sizeSelector(item) / totalSize) * totalArea).ToList();
 
-        LayoutRow(normalizedItems, 0, 0, viewportWidth, viewportHeight, result);
+        foreach (var rect in SquarifyAreas(areas, 0, 0, viewportWidth, viewportHeight))
+        {
+            result.Add(new TreemapNode<T>(
+                itemList[rect.Index], rect.X, rect.Y, rect.Width, rect.Height));
+        }
+
         return result;
     }
 
-    private static void LayoutRow<T>(
-        List<(T Item, double Area)> items,
-        double x, double y,
-        double width, double height,
-        List<TreemapNode<T>> output) where T : class
+    /// <summary>
+    /// The one squarified-treemap core (previously implemented twice - LayoutRow for
+    /// flat lists and SquarifyRows for trees - each copying row lists and re-scanning
+    /// Sum/Max/Min per candidate). Index-range based with running row aggregates:
+    /// same row-building decisions, O(1) worst-aspect evaluation per candidate and
+    /// zero list copies. Rects are emitted in input order.
+    /// </summary>
+    private static List<(int Index, double X, double Y, double Width, double Height)> SquarifyAreas(
+        IReadOnlyList<double> areas,
+        double x, double y, double width, double height)
     {
-        if (items.Count == 0 || width <= 1 || height <= 1) return;
+        var output = new List<(int Index, double X, double Y, double Width, double Height)>();
+        double rx = x, ry = y, rw = width, rh = height;
+        int start = 0;
+        int n = areas.Count;
 
-        if (items.Count == 1)
+        while (start < n && rw > 1 && rh > 1)
         {
-            output.Add(new TreemapNode<T>(items[0].Item, x, y, width, height));
-            return;
-        }
-
-        bool isHorizontal = width >= height;
-        double sideLength = isHorizontal ? height : width;
-
-        var currentRow = new List<(T Item, double Area)> { items[0] };
-        double currentWorst = CalculateWorstAspectRatio(currentRow, sideLength);
-
-        int i = 1;
-        while (i < items.Count)
-        {
-            var testRow = new List<(T Item, double Area)>(currentRow) { items[i] };
-            double testWorst = CalculateWorstAspectRatio(testRow, sideLength);
-
-            if (testWorst <= currentWorst)
+            if (n - start == 1)
             {
-                currentRow.Add(items[i]);
-                currentWorst = testWorst;
-                i++;
+                output.Add((start, rx, ry, rw, rh));
+                break;
             }
-            else
+
+            bool isHorizontal = rw >= rh;
+            double side = isHorizontal ? rh : rw;
+            double sideSq = side * side;
+
+            double Worst(double area, double max, double min)
+            {
+                double a2 = area * area;
+                return Math.Max((sideSq * max) / a2, a2 / (sideSq * min));
+            }
+
+            int end = start + 1;
+            double rowArea = areas[start], rowMax = rowArea, rowMin = rowArea;
+            double currentWorst = Worst(rowArea, rowMax, rowMin);
+
+            while (end < n)
+            {
+                double a = areas[end];
+                double tArea = rowArea + a;
+                double tMax = Math.Max(rowMax, a);
+                double tMin = Math.Min(rowMin, a);
+                double tWorst = Worst(tArea, tMax, tMin);
+                if (tWorst <= currentWorst)
+                {
+                    rowArea = tArea;
+                    rowMax = tMax;
+                    rowMin = tMin;
+                    currentWorst = tWorst;
+                    end++;
+                }
+                else
+                {
+                    break;
+                }
+            }
+
+            double thickness = rowArea / side;
+            if (thickness <= 0)
             {
                 break;
             }
-        }
 
-        // Layout the current row along the side
-        double rowArea = currentRow.Sum(r => r.Area);
-        double rowThickness = rowArea / sideLength;
-
-        if (rowThickness > 0)
-        {
             double offset = 0;
-            foreach (var elem in currentRow)
+            for (int i = start; i < end; i++)
             {
-                double elemLength = elem.Area / rowThickness;
+                double length = areas[i] / thickness;
                 if (isHorizontal)
                 {
-                    output.Add(new TreemapNode<T>(elem.Item, x, y + offset, rowThickness, elemLength));
+                    output.Add((i, rx, ry + offset, thickness, length));
                 }
                 else
                 {
-                    output.Add(new TreemapNode<T>(elem.Item, x + offset, y, elemLength, rowThickness));
+                    output.Add((i, rx + offset, ry, length, thickness));
                 }
-                offset += elemLength;
+
+                offset += length;
             }
 
-            // Recurse with the remaining rectangle and items
-            var remainingItems = items.Skip(currentRow.Count).ToList();
-            if (remainingItems.Count > 0)
+            if (isHorizontal)
             {
-                if (isHorizontal)
-                {
-                    LayoutRow(remainingItems, x + rowThickness, y, width - rowThickness, height, output);
-                }
-                else
-                {
-                    LayoutRow(remainingItems, x, y + rowThickness, width, height - rowThickness, output);
-                }
+                rx += thickness;
+                rw -= thickness;
             }
+            else
+            {
+                ry += thickness;
+                rh -= thickness;
+            }
+
+            start = end;
         }
+
+        return output;
     }
 
     /// <summary>
@@ -192,15 +209,16 @@ public static class TreemapLayoutEngine
         }
 
         double totalArea = width * height;
-        var normalized = visible
-            .Select(c => (Node: c, Area: ((double)c.SizeBytes / totalSize) * totalArea))
+        var areas = visible
+            .Select(c => ((double)c.SizeBytes / totalSize) * totalArea)
             .ToList();
 
-        foreach (var rect in SquarifyRows(normalized, x, y, width, height))
+        foreach (var rect in SquarifyAreas(areas, x, y, width, height))
         {
+            var rectNode = visible[rect.Index];
             result.Tiles.Add(new TreeTile
             {
-                Node = rect.Node,
+                Node = rectNode,
                 X = rect.X,
                 Y = rect.Y,
                 Width = rect.Width,
@@ -208,15 +226,15 @@ public static class TreemapLayoutEngine
                 Depth = depth + 1,
             });
 
-            if (!rect.Node.IsFile &&
-                !rect.Node.IsFoldedOther &&
+            if (!rectNode.IsFile &&
+                !rectNode.IsFoldedOther &&
                 depth + 1 < maxDepth &&
                 rect.Width >= minSubdivideWidth &&
                 rect.Height >= minSubdivideHeight)
             {
                 const double pad = 2.0;
                 LayoutTreeChildren(
-                    rect.Node,
+                    rectNode,
                     rect.X + pad,
                     rect.Y + pad,
                     Math.Max(0, rect.Width - (2 * pad)),
@@ -228,124 +246,5 @@ public static class TreemapLayoutEngine
                     result);
             }
         }
-    }
-
-    private static List<(DiskFolderNode Node, double X, double Y, double Width, double Height)> SquarifyRows(
-        List<(DiskFolderNode Node, double Area)> items,
-        double x,
-        double y,
-        double width,
-        double height)
-    {
-        var output = new List<(DiskFolderNode, double, double, double, double)>();
-        var remaining = new List<(DiskFolderNode Node, double Area)>(items);
-        double rx = x, ry = y, rw = width, rh = height;
-
-        while (remaining.Count > 0 && rw > 1 && rh > 1)
-        {
-            if (remaining.Count == 1)
-            {
-                output.Add((remaining[0].Node, rx, ry, rw, rh));
-                break;
-            }
-
-            bool isHorizontal = rw >= rh;
-            double sideLength = isHorizontal ? rh : rw;
-
-            var row = new List<(DiskFolderNode Node, double Area)> { remaining[0] };
-            double worst = CalculateWorstAspectRatioGeneric(row, sideLength);
-            int i = 1;
-            while (i < remaining.Count)
-            {
-                var testRow = new List<(DiskFolderNode Node, double Area)>(row) { remaining[i] };
-                double testWorst = CalculateWorstAspectRatioGeneric(testRow, sideLength);
-                if (testWorst <= worst)
-                {
-                    row.Add(remaining[i]);
-                    worst = testWorst;
-                    i++;
-                }
-                else
-                {
-                    break;
-                }
-            }
-
-            double rowArea = row.Sum(r => r.Area);
-            double thickness = rowArea / sideLength;
-            if (thickness <= 0)
-            {
-                break;
-            }
-
-            double offset = 0;
-            foreach (var elem in row)
-            {
-                double length = elem.Area / thickness;
-                if (isHorizontal)
-                {
-                    output.Add((elem.Node, rx, ry + offset, thickness, length));
-                }
-                else
-                {
-                    output.Add((elem.Node, rx + offset, ry, length, thickness));
-                }
-
-                offset += length;
-            }
-
-            if (isHorizontal)
-            {
-                rx += thickness;
-                rw -= thickness;
-            }
-            else
-            {
-                ry += thickness;
-                rh -= thickness;
-            }
-
-            remaining = remaining.Skip(row.Count).ToList();
-        }
-
-        return output;
-    }
-
-    private static double CalculateWorstAspectRatioGeneric(
-        List<(DiskFolderNode Node, double Area)> row,
-        double sideLength)
-    {
-        if (row.Count == 0 || sideLength <= 0)
-        {
-            return double.MaxValue;
-        }
-
-        double rowArea = row.Sum(r => r.Area);
-        if (rowArea <= 0)
-        {
-            return double.MaxValue;
-        }
-
-        double sideSq = sideLength * sideLength;
-        double maxArea = row.Max(r => r.Area);
-        double minArea = row.Min(r => r.Area);
-        return Math.Max((sideSq * maxArea) / (rowArea * rowArea), (rowArea * rowArea) / (sideSq * minArea));
-    }
-
-    private static double CalculateWorstAspectRatio<T>(List<(T Item, double Area)> row, double sideLength)
-    {
-        if (row.Count == 0 || sideLength <= 0) return double.MaxValue;
-
-        double rowArea = row.Sum(r => r.Area);
-        if (rowArea <= 0) return double.MaxValue;
-
-        double sideLengthSq = sideLength * sideLength;
-        double maxArea = row.Max(r => r.Area);
-        double minArea = row.Min(r => r.Area);
-
-        double ratio1 = (sideLengthSq * maxArea) / (rowArea * rowArea);
-        double ratio2 = (rowArea * rowArea) / (sideLengthSq * minArea);
-
-        return Math.Max(ratio1, ratio2);
     }
 }

@@ -359,11 +359,14 @@ public static class RestartManagerService
             return false;
         }
 
-        // 2. Refuse reparse points. A junction or symlink queued for deletion lets the
-        //    Session Manager act on the link target, which is outside the approved scope.
-        if (PathSecurity.IsReparsePointOrLink(canonicalPath))
+        // 2. Refuse reparse points anywhere in the path. A junction or symlink queued
+        //    for deletion lets the Session Manager act on the link target, which is
+        //    outside the approved scope — and an ANCESTOR junction redirects the queued
+        //    delete to the target's file while the leaf itself looks perfectly real.
+        //    Nothing revalidates at boot, so component-level refusal is the only guard.
+        if (PathSecurity.HasReparsePointComponent(canonicalPath))
         {
-            Trace.WriteLine($"[RestartManager] Refusing reboot deletion of reparse point '{canonicalPath}'.");
+            Trace.WriteLine($"[RestartManager] Refusing reboot deletion of path crossing a reparse point '{canonicalPath}'.");
             return false;
         }
 

@@ -29,16 +29,24 @@ public static class UpdateDownloader
     /// </summary>
     private const int MaxRedirects = 10;
 
-    private static readonly HttpClient Client = new(
+    private static readonly HttpClient DefaultClient = new(
         new HttpClientHandler { AllowAutoRedirect = false },
         disposeHandler: false)
     {
         Timeout = TimeSpan.FromMinutes(15)
     };
 
+    /// <summary>
+    /// Test seam: when set, downloads go through this client instead of
+    /// <see cref="DefaultClient"/>. Production code never sets it.
+    /// </summary>
+    internal static HttpClient? ClientOverrideForTests;
+
+    private static HttpClient Client => ClientOverrideForTests ?? DefaultClient;
+
     static UpdateDownloader()
     {
-        Client.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("Deltempo-Updater", "1.0"));
+        DefaultClient.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("Deltempo-Updater", "1.0"));
     }
 
     /// <summary>
@@ -64,7 +72,17 @@ public static class UpdateDownloader
         long maxDownloadSizeBytes = MaxDownloadSizeBytes)
     {
         Directory.CreateDirectory(stagingDir);
-        string stagedPath = Path.Combine(stagingDir, expectedFileName);
+
+        // The artifact name can originate from a (compromised) manifest. Reduce it to a
+        // bare file name so `..\..\evil.exe` or an absolute path cannot stage bytes
+        // outside the transaction directory.
+        string safeFileName = Path.GetFileName(expectedFileName);
+        if (string.IsNullOrWhiteSpace(safeFileName))
+        {
+            throw new ArgumentException("Expected file name must contain a file name.", nameof(expectedFileName));
+        }
+
+        string stagedPath = Path.Combine(stagingDir, safeFileName);
 
         for (int attempt = 0; attempt <= MaxRetries; attempt++)
         {
@@ -110,28 +128,36 @@ public static class UpdateDownloader
         HttpResponseMessage response;
         while (true)
         {
-            using var responseMessage = await Client.GetAsync(currentUri, HttpCompletionOption.ResponseHeadersRead, ct);
+            var responseMessage = await Client.GetAsync(currentUri, HttpCompletionOption.ResponseHeadersRead, ct);
 
             int statusCode = (int)responseMessage.StatusCode;
             if (statusCode >= 300 && statusCode < 400)
             {
-                // Redirect — validate the target before following.
-                if (redirectCount >= MaxRedirects)
+                // Redirect — validate the target before following. This hop's response is
+                // disposed here; only the final (non-redirect) response escapes the loop,
+                // owned by the using below. A `using var` on the loop variable disposed
+                // the FINAL response on break too, so every download threw
+                // ObjectDisposedException on the first body read.
+                Uri redirectUri;
+                using (responseMessage)
                 {
-                    throw new SecurityException($"Too many redirects (max {MaxRedirects}).");
-                }
+                    if (redirectCount >= MaxRedirects)
+                    {
+                        throw new SecurityException($"Too many redirects (max {MaxRedirects}).");
+                    }
 
-                var location = responseMessage.Headers.Location;
-                if (location == null)
-                {
-                    throw new SecurityException("Redirect response missing Location header.");
-                }
+                    var location = responseMessage.Headers.Location;
+                    if (location == null)
+                    {
+                        throw new SecurityException("Redirect response missing Location header.");
+                    }
 
-                var redirectUri = new Uri(currentUri, location);
+                    redirectUri = new Uri(currentUri, location);
 
-                if (!UpdateSecurityValidator.IsValidRedirectTarget(redirectUri, out string redirectReason))
-                {
-                    throw new SecurityException($"Redirect target rejected: {redirectReason}");
+                    if (!UpdateSecurityValidator.IsValidRedirectTarget(redirectUri, out string redirectReason))
+                    {
+                        throw new SecurityException($"Redirect target rejected: {redirectReason}");
+                    }
                 }
 
                 currentUri = redirectUri;
@@ -143,69 +169,72 @@ public static class UpdateDownloader
             break;
         }
 
-        response.EnsureSuccessStatusCode();
-
-        var contentLength = response.Content.Headers.ContentLength;
-        long totalBytes = contentLength ?? -1L;
-
-        // Reject oversized downloads before reading the body (Content-Length known).
-        if (totalBytes > 0 && totalBytes > maxDownloadSizeBytes)
+        using (response)
         {
-            throw new InvalidOperationException(
-                $"Download size limit exceeded: Content-Length {totalBytes} exceeds maximum {maxDownloadSizeBytes} bytes.");
-        }
+            response.EnsureSuccessStatusCode();
 
-        await using var contentStream = await response.Content.ReadAsStreamAsync(ct);
-        await using var fileStream = new FileStream(stagedPath, FileMode.Create, FileAccess.Write, FileShare.None, 65536, true);
+            var contentLength = response.Content.Headers.ContentLength;
+            long totalBytes = contentLength ?? -1L;
 
-        var buffer = new byte[65536];
-        long totalRead = 0;
-        int read;
-
-        using var sha = SHA256.Create();
-
-        while ((read = await contentStream.ReadAsync(buffer, 0, buffer.Length, ct)) > 0)
-        {
-            await fileStream.WriteAsync(buffer, 0, read, ct);
-            sha.TransformBlock(buffer, 0, read, null, 0);
-            totalRead += read;
-
-            // Enforce max size even when Content-Length is absent or misleading (streaming abort).
-            if (totalRead > maxDownloadSizeBytes)
+            // Reject oversized downloads before reading the body (Content-Length known).
+            if (totalBytes > 0 && totalBytes > maxDownloadSizeBytes)
             {
-                fileStream.Close();
-                File.Delete(stagedPath);
                 throw new InvalidOperationException(
-                    $"Download size limit exceeded: streamed {totalRead} bytes, maximum {maxDownloadSizeBytes} bytes.");
+                    $"Download size limit exceeded: Content-Length {totalBytes} exceeds maximum {maxDownloadSizeBytes} bytes.");
             }
 
-            if (totalBytes > 0)
+            await using var contentStream = await response.Content.ReadAsStreamAsync(ct);
+            await using var fileStream = new FileStream(stagedPath, FileMode.Create, FileAccess.Write, FileShare.None, 65536, true);
+
+            var buffer = new byte[65536];
+            long totalRead = 0;
+            int read;
+
+            using var sha = SHA256.Create();
+
+            while ((read = await contentStream.ReadAsync(buffer, 0, buffer.Length, ct)) > 0)
             {
-                progress?.Report((double)totalRead / totalBytes * 100.0);
+                await fileStream.WriteAsync(buffer, 0, read, ct);
+                sha.TransformBlock(buffer, 0, read, null, 0);
+                totalRead += read;
+
+                // Enforce max size even when Content-Length is absent or misleading (streaming abort).
+                if (totalRead > maxDownloadSizeBytes)
+                {
+                    fileStream.Close();
+                    File.Delete(stagedPath);
+                    throw new InvalidOperationException(
+                        $"Download size limit exceeded: streamed {totalRead} bytes, maximum {maxDownloadSizeBytes} bytes.");
+                }
+
+                if (totalBytes > 0)
+                {
+                    progress?.Report((double)totalRead / totalBytes * 100.0);
+                }
             }
+
+            sha.TransformFinalBlock([], 0, 0);
+            string actualSha256 = Convert.ToHexString(sha.Hash!).ToLowerInvariant();
+
+            await fileStream.FlushAsync(ct);
+            fileStream.Close();
+
+            // Verify size if expected.
+            if (expectedSize > 0 && Math.Abs(totalRead - expectedSize) > 1024)
+            {
+                File.Delete(stagedPath);
+                throw new InvalidOperationException($"Downloaded file size mismatch: expected {expectedSize}, got {totalRead}.");
+            }
+
+            // Verify hash if expected.
+            if (!string.IsNullOrWhiteSpace(expectedSha256) &&
+                !actualSha256.Equals(expectedSha256.Trim(), StringComparison.OrdinalIgnoreCase))
+            {
+                File.Delete(stagedPath);
+                throw new InvalidOperationException($"SHA-256 mismatch after download. Expected: {expectedSha256}, Got: {actualSha256}");
+            }
+
+            return (stagedPath, actualSha256, totalRead);
         }
-
-        sha.TransformFinalBlock([], 0, 0);
-        string actualSha256 = Convert.ToHexString(sha.Hash!).ToLowerInvariant();
-
-        await fileStream.FlushAsync(ct);
-        fileStream.Close();
-
-        // Verify size if expected.
-        if (expectedSize > 0 && Math.Abs(totalRead - expectedSize) > 1024)
-        {
-            File.Delete(stagedPath);
-            throw new InvalidOperationException($"Downloaded file size mismatch: expected {expectedSize}, got {totalRead}.");
-        }
-
-        // Verify hash if expected.
-        if (!string.IsNullOrWhiteSpace(expectedSha256) &&
-            !actualSha256.Equals(expectedSha256.Trim(), StringComparison.OrdinalIgnoreCase))
-        {
-            File.Delete(stagedPath);
-            throw new InvalidOperationException($"SHA-256 mismatch after download. Expected: {expectedSha256}, Got: {actualSha256}");
-        }
-
-        return (stagedPath, actualSha256, totalRead);
     }
 }

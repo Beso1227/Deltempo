@@ -190,4 +190,47 @@ public class DuplicateFileServiceTests : IDisposable
         Assert.False(group.Files[0].IsSelectedForDeletion); // Oldest kept
         Assert.False(group.Files[1].IsSelectedForDeletion); // Protected file NEVER selected
     }
+
+    [Fact]
+    public async Task FindDuplicatesAsync_EmptyFiles_AreSkippedWithoutThrowing()
+    {
+        File.WriteAllBytes(Path.Combine(_testDir, "empty1.bin"), Array.Empty<byte>());
+        File.WriteAllBytes(Path.Combine(_testDir, "empty2.bin"), Array.Empty<byte>());
+
+        var result = await DuplicateFileService.FindDuplicatesAsync([_testDir], minFileSizeBytes: 0);
+
+        Assert.Empty(result.Groups);
+    }
+
+    [Fact]
+    public async Task FindDuplicatesAsync_LockedFile_IsSkippedWithoutThrowing()
+    {
+        byte[] content = Encoding.UTF8.GetBytes("locked duplicate payload content here");
+        string locked = Path.Combine(_testDir, "locked.bin");
+        string twin = Path.Combine(_testDir, "twin.bin");
+        File.WriteAllBytes(locked, content);
+        File.WriteAllBytes(twin, content);
+
+        // Hold an exclusive lock: every open in the hash phases must fail soft
+        // (empty hash -> candidate skipped), never throw out of the scan.
+        using (new FileStream(locked, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+            var result = await DuplicateFileService.FindDuplicatesAsync([_testDir], minFileSizeBytes: 1);
+            Assert.Empty(result.Groups);
+        }
+    }
+
+    [Fact]
+    public async Task FindDuplicatesAsync_PreCancelledToken_ReturnsWithoutThrowing()
+    {
+        File.WriteAllBytes(Path.Combine(_testDir, "a.bin"), new byte[2048]);
+        File.WriteAllBytes(Path.Combine(_testDir, "b.bin"), new byte[2048]);
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+
+        var result = await DuplicateFileService.FindDuplicatesAsync(
+            [_testDir], minFileSizeBytes: 1, ct: cts.Token);
+
+        Assert.Empty(result.Groups);
+    }
 }

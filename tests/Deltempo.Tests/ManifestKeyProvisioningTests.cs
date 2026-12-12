@@ -37,6 +37,8 @@ public class ManifestKeyProvisioningTests : IDisposable
     private static string FixturesDir =>
         Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "Fixtures"));
 
+    private readonly Dictionary<string, string?> _machineEnv = new(StringComparer.OrdinalIgnoreCase);
+
     private static readonly string PublicKeyPemPath =
         Path.Combine(FixturesDir, "test-update-verification-key.pub");
 
@@ -46,6 +48,12 @@ public class ManifestKeyProvisioningTests : IDisposable
     public ManifestKeyProvisioningTests()
     {
         foreach (var v in EnvVars) Environment.SetEnvironmentVariable(v, null);
+
+        // Production provisioning reads the MACHINE environment only (user-scope vars
+        // are writable by same-account medium-integrity processes). Tests drive it
+        // through the seam instead of writing real machine variables.
+        ManifestSignatureVerifier.MachineEnvironmentForTests =
+            name => _machineEnv.TryGetValue(name, out string? v) ? v : null;
         ManifestSignatureVerifier.ClearTrustedKeys();
         ResetProvisioningAttempted();
     }
@@ -54,6 +62,8 @@ public class ManifestKeyProvisioningTests : IDisposable
     {
         GC.SuppressFinalize(this);
         foreach (var v in EnvVars) Environment.SetEnvironmentVariable(v, null);
+        _machineEnv.Clear();
+        ManifestSignatureVerifier.MachineEnvironmentForTests = null;
         ManifestSignatureVerifier.ClearTrustedKeys();
         ResetProvisioningAttempted();
     }
@@ -118,8 +128,8 @@ public class ManifestKeyProvisioningTests : IDisposable
     [Fact]
     public void ProvisioningFromKeyFile_MakesVerificationSucceed()
     {
-        Environment.SetEnvironmentVariable(ManifestSignatureVerifier.TrustedKeyIdVariable, TestKeyId);
-        Environment.SetEnvironmentVariable(ManifestSignatureVerifier.TrustedKeyFileVariable, PublicKeyPemPath);
+        _machineEnv[ManifestSignatureVerifier.TrustedKeyIdVariable] = TestKeyId;
+        _machineEnv[ManifestSignatureVerifier.TrustedKeyFileVariable] = PublicKeyPemPath;
         ResetProvisioningAttempted();
 
         Assert.True(ManifestSignatureVerifier.VerifySignature(SignedManifest()),
@@ -130,8 +140,8 @@ public class ManifestKeyProvisioningTests : IDisposable
     public void ProvisioningFromBase64Material_MakesVerificationSucceed()
     {
         string b64 = Convert.ToBase64String(DerFromPem(PublicKeyPemPath, "PUBLIC KEY"));
-        Environment.SetEnvironmentVariable(ManifestSignatureVerifier.TrustedKeyIdVariable, TestKeyId);
-        Environment.SetEnvironmentVariable(ManifestSignatureVerifier.TrustedKeyMaterialVariable, b64);
+        _machineEnv[ManifestSignatureVerifier.TrustedKeyIdVariable] = TestKeyId;
+        _machineEnv[ManifestSignatureVerifier.TrustedKeyMaterialVariable] = b64;
         ResetProvisioningAttempted();
 
         Assert.True(ManifestSignatureVerifier.VerifySignature(SignedManifest()),
@@ -143,8 +153,8 @@ public class ManifestKeyProvisioningTests : IDisposable
     {
         // The manifest is signed by the provisioned key but claims a different kid.
         // Key binding must still fail.
-        Environment.SetEnvironmentVariable(ManifestSignatureVerifier.TrustedKeyIdVariable, "some-other-key");
-        Environment.SetEnvironmentVariable(ManifestSignatureVerifier.TrustedKeyFileVariable, PublicKeyPemPath);
+        _machineEnv[ManifestSignatureVerifier.TrustedKeyIdVariable] = "some-other-key";
+        _machineEnv[ManifestSignatureVerifier.TrustedKeyFileVariable] = PublicKeyPemPath;
         ResetProvisioningAttempted();
 
         Assert.False(ManifestSignatureVerifier.VerifySignature(SignedManifest()),
@@ -171,8 +181,8 @@ public class ManifestKeyProvisioningTests : IDisposable
     [Fact]
     public void ProvisionedKey_DoesNotVerifyATamperedManifest()
     {
-        Environment.SetEnvironmentVariable(ManifestSignatureVerifier.TrustedKeyIdVariable, TestKeyId);
-        Environment.SetEnvironmentVariable(ManifestSignatureVerifier.TrustedKeyFileVariable, PublicKeyPemPath);
+        _machineEnv[ManifestSignatureVerifier.TrustedKeyIdVariable] = TestKeyId;
+        _machineEnv[ManifestSignatureVerifier.TrustedKeyFileVariable] = PublicKeyPemPath;
         ResetProvisioningAttempted();
 
         var manifest = SignedManifest();
@@ -193,8 +203,8 @@ public class ManifestKeyProvisioningTests : IDisposable
 
         // Point host provisioning at a path that does not exist. It must not disturb the
         // explicitly configured key.
-        Environment.SetEnvironmentVariable(ManifestSignatureVerifier.TrustedKeyFileVariable,
-            Path.Combine(Path.GetTempPath(), "definitely-missing-key.pub"));
+        _machineEnv[ManifestSignatureVerifier.TrustedKeyFileVariable] =
+            Path.Combine(Path.GetTempPath(), "definitely-missing-key.pub");
         ResetProvisioningAttempted();
 
         Assert.True(ManifestSignatureVerifier.VerifySignature(SignedManifest()));
@@ -207,7 +217,7 @@ public class ManifestKeyProvisioningTests : IDisposable
         // Documents the default an operator gets if they only drop a key file in place.
         Assert.False(string.IsNullOrWhiteSpace(ManifestSignatureVerifier.DefaultTrustedKeyId));
 
-        Environment.SetEnvironmentVariable(ManifestSignatureVerifier.TrustedKeyFileVariable, PublicKeyPemPath);
+        _machineEnv[ManifestSignatureVerifier.TrustedKeyFileVariable] = PublicKeyPemPath;
         ResetProvisioningAttempted();
 
         Assert.True(ManifestSignatureVerifier.TryProvisionTrustedKeysFromHost());

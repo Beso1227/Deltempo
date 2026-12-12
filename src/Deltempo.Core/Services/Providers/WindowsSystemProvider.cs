@@ -3,7 +3,7 @@ using WinTempCleaner.Models;
 
 namespace WinTempCleaner.Services.Providers;
 
-public class WindowsSystemProvider : ISystemProvider
+public class WindowsSystemProvider
 {
     public DriveTelemetryInfo GetSystemDriveTelemetry()
     {

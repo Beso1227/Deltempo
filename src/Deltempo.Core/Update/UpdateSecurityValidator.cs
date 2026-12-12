@@ -32,6 +32,10 @@ public static class UpdateSecurityValidator
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.NonBacktracking,
         TimeSpan.FromMilliseconds(100));
 
+    private static readonly string[] ArtifactFileNames = ["Deltempo.exe", "Deltempo-arm64.exe", "WinTempCleaner.exe", "deltempo_cli.exe", "deltempo_cli-arm64.exe", "checksums.sha256"];
+
+    private static readonly string[] ManifestFileNames = ["update-manifest.json", "Deltempo.exe", "WinTempCleaner.exe", "deltempo_cli.exe", "checksums.sha256"];
+
     public static bool IsValidDownloadUrl(string url, out string reason)
     {
         reason = string.Empty;
@@ -47,12 +51,41 @@ public static class UpdateSecurityValidator
             return false;
         }
 
-        return ValidateUri(uri, reason: out reason);
+        return ValidateUri(uri, ArtifactFileNames, out reason);
     }
 
     /// <summary>
-    /// Validates the final URI after an HTTP redirect. Rejects if the redirect target
-    /// falls outside the allowlist, ensuring a redirect cannot bypass host/path checks.
+    /// Validates a signed-manifest URL. Same origin rules as artifact downloads, but the
+    /// filename allowlist includes <c>update-manifest.json</c> — validating the manifest
+    /// with <see cref="IsValidDownloadUrl"/> rejected every real manifest before signature
+    /// verification could run.
+    /// </summary>
+    public static bool IsValidManifestUrl(string url, out string reason)
+    {
+        reason = string.Empty;
+        if (string.IsNullOrWhiteSpace(url))
+        {
+            reason = "URL is empty.";
+            return false;
+        }
+
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri))
+        {
+            reason = "Malformed URI.";
+            return false;
+        }
+
+        return ValidateUri(uri, ManifestFileNames, out reason);
+    }
+
+    /// <summary>
+    /// Validates the target of an HTTP redirect hop. GitHub release downloads redirect
+    /// from <c>github.com</c> to signed CDN URLs on <c>*.githubusercontent.com</c> whose
+    /// paths are opaque tokens — the strict release-path/filename rules that apply to the
+    /// initial URL would reject every real redirect. Redirect targets therefore get the
+    /// origin rules only (HTTPS, default port, no user-info, allowlisted GitHub hosts,
+    /// no traversal); body integrity is enforced by the manifest signature / expected
+    /// SHA-256 checked after download, not by the redirect path shape.
     /// </summary>
     public static bool IsValidRedirectTarget(Uri finalUri, out string reason)
     {
@@ -63,10 +96,60 @@ public static class UpdateSecurityValidator
             return false;
         }
 
-        return ValidateUri(finalUri, reason: out reason);
+        if (finalUri.Scheme != Uri.UriSchemeHttps)
+        {
+            reason = "Protocol must strictly be HTTPS.";
+            return false;
+        }
+
+        if (finalUri.Port != 0 && finalUri.Port != AllowedHttpsPort)
+        {
+            reason = $"Non-standard HTTPS port '{finalUri.Port}'. Only port {AllowedHttpsPort} is allowed.";
+            return false;
+        }
+
+        if (!string.IsNullOrEmpty(finalUri.UserInfo))
+        {
+            reason = "URL contains user-info credentials.";
+            return false;
+        }
+
+        if (!IsAllowedHost(finalUri.Host))
+        {
+            reason = $"Untrusted redirect host '{finalUri.Host}'. Must strictly originate from verified GitHub domains.";
+            return false;
+        }
+
+        string path = finalUri.AbsolutePath;
+        string decodedPath;
+        try
+        {
+            decodedPath = WebUtility.UrlDecode(path);
+        }
+        catch
+        {
+            decodedPath = path;
+        }
+
+        if (ContainsTraversal(path) || ContainsTraversal(decodedPath))
+        {
+            reason = "URL path contains traversal sequences.";
+            return false;
+        }
+
+        return true;
     }
 
-    private static bool ValidateUri(Uri uri, out string reason)
+    private static bool IsAllowedHost(string host)
+    {
+        string lowered = host.ToLowerInvariant();
+        return lowered.Equals("github.com", StringComparison.OrdinalIgnoreCase) ||
+               lowered.EndsWith(".github.com", StringComparison.OrdinalIgnoreCase) ||
+               lowered.Equals("githubusercontent.com", StringComparison.OrdinalIgnoreCase) ||
+               lowered.EndsWith(".githubusercontent.com", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static bool ValidateUri(Uri uri, string[] allowedFileNames, out string reason)
     {
         reason = string.Empty;
 
@@ -130,10 +213,9 @@ public static class UpdateSecurityValidator
 
         // Validate artifact filename.
         string fileName = Path.GetFileName(path);
-        string[] allowedFileNames = ["Deltempo.exe", "WinTempCleaner.exe", "deltempo_cli.exe", "checksums.sha256"];
         if (!allowedFileNames.Any(f => f.Equals(fileName, StringComparison.OrdinalIgnoreCase)))
         {
-            reason = $"Unexpected artifact filename '{fileName}'. Expected Deltempo.exe, WinTempCleaner.exe, deltempo_cli.exe, or checksums.sha256.";
+            reason = $"Unexpected artifact filename '{fileName}'. Expected one of: {string.Join(", ", allowedFileNames)}.";
             return false;
         }
 

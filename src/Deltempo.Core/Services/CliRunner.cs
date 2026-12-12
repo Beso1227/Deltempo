@@ -178,6 +178,10 @@ public static partial class CliRunner
                 exitCode = HandleDiagnostics(args);
                 break;
 
+            case "vault":
+                exitCode = await HandleVaultAsync(args);
+                break;
+
             case "mcp":
                 exitCode = await HandleMcpAsync(args);
                 break;
@@ -286,6 +290,7 @@ public static partial class CliRunner
         PrintCmdRow("status", "System telemetry dashboard with visual ASCII meters & admin status");
         PrintCmdRow("report [--deep]", "One-call PC health dossier for agents/scripts (--json; --deep adds duplicates + Steam)");
         PrintCmdRow("diagnostics [list|show <id>|open]", "List/read local crash incidents and diagnostics bundles (--json)");
+        PrintCmdRow("vault [list|restore <runId>|prune]", "List Undo Vault protected runs, restore one byte-for-byte, or prune old runs (--json)");
         PrintCmdRow("mcp", "Run the local MCP server for AI agents (stdio; plan/confirm safety)");
         PrintCmdRow("ask \"...\"", "Plain-words query (translates locally, shows the query, cleanup intent becomes a plan)");
         PrintCmdRow("update", "Check for newer releases on GitHub");

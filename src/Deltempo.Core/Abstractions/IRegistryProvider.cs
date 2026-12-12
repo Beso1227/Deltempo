@@ -3,19 +3,10 @@ using Microsoft.Win32;
 namespace WinTempCleaner.Core.Abstractions;
 
 /// <summary>
-/// Abstraction for accessing Windows Registry safely without hardcoded coupling.
+/// Registry access targeting HKEY_CURRENT_USER. (The IRegistryProvider interface
+/// that once sat here was removed: nothing consumed it as a type.)
 /// </summary>
-public interface IRegistryProvider
-{
-    object? GetCurrentUserValue(string subKey, string valueName);
-    void SetCurrentUserValue(string subKey, string valueName, object value, RegistryValueKind valueKind = RegistryValueKind.String);
-    void DeleteCurrentUserValue(string subKey, string valueName);
-}
-
-/// <summary>
-/// Production registry provider targeting HKEY_CURRENT_USER.
-/// </summary>
-public class WindowsRegistryProvider : IRegistryProvider
+public class WindowsRegistryProvider
 {
     public static readonly WindowsRegistryProvider Instance = new();
 

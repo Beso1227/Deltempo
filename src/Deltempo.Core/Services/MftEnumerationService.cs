@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Buffers.Binary;
 using System.ComponentModel;
 using System.IO;
 using System.Linq;
@@ -32,23 +33,86 @@ public static class MftEnumerationService
         public ulong HighUsn;
     }
 
-    [StructLayout(LayoutKind.Sequential, Pack = 1)]
-    private struct USN_RECORD_V2
+    /// <summary>
+    /// One parsed USN_RECORD_V2 (packed wire layout - see <see cref="ParseUsnChunk"/>).
+    /// </summary>
+    internal sealed class UsnParsedRecord
     {
-        public uint RecordLength;
-        public ushort MajorVersion;
-        public ushort MinorVersion;
         public ulong FileReferenceNumber;
         public ulong ParentFileReferenceNumber;
-        public ulong Usn;
         public long TimeStamp;
         public uint Reason;
-        public uint SourceInfo;
-        public uint SecurityId;
         public uint FileAttributes;
-        public ushort FileNameLength;
-        public ushort FileNameOffset;
-        // Followed by the UTF-16LE file name.
+        public string Name = string.Empty;
+    }
+
+    /// <summary>
+    /// Parses one FSCTL_ENUM_USN_DATA output chunk. Empirical layout (verified against
+    /// a live NTFS volume): an 8-byte next-start-FRN qword, then packed
+    /// USN_RECORD_V2 structures with a 60-byte fixed header:
+    /// RecordLength u32@0, MajorVersion u16@4, MinorVersion u16@6,
+    /// FileReferenceNumber u64@8, ParentFileReferenceNumber u64@16, Usn u64@24,
+    /// TimeStamp i64@32, Reason u32@40, SourceInfo u32@44, SecurityId u32@48,
+    /// FileAttributes u32@52, FileNameLength u16@56, FileNameOffset u16@58,
+    /// UTF-16LE name at recordStart+FileNameOffset (60 in practice).
+    ///
+    /// Turbo scan never worked before: records were read from offset 16 (skipping
+    /// into the first record), the USN bounds were 0..u64.MaxValue (the FS returns
+    /// instant EOF outside the journal's valid range), the start FRN was 0 (also
+    /// instant EOF - the NTFS root directory is FRN 5), and the volume handle path
+    /// was a UNC string instead of \\.\X:. Fallback to the normal walk hid all of it.
+    /// Only MajorVersion 2 records are parsed; anything else is skipped by
+    /// RecordLength or stops the chunk. Internal so tests can pin the layout.
+    /// </summary>
+    internal static (ulong NextStart, List<UsnParsedRecord> Records) ParseUsnChunk(ReadOnlySpan<byte> chunk)
+    {
+        var records = new List<UsnParsedRecord>();
+        if (chunk.Length < 8)
+        {
+            return (0, records);
+        }
+
+        ulong nextStart = BinaryPrimitives.ReadUInt64LittleEndian(chunk);
+        int offset = 8;
+
+        while (offset + 60 <= chunk.Length)
+        {
+            uint recordLength = BinaryPrimitives.ReadUInt32LittleEndian(chunk.Slice(offset));
+            if (recordLength < 60 || offset + (int)recordLength > chunk.Length)
+            {
+                break;
+            }
+
+            ushort majorVersion = BinaryPrimitives.ReadUInt16LittleEndian(chunk.Slice(offset + 4));
+            if (majorVersion == 2)
+            {
+                ushort nameLength = BinaryPrimitives.ReadUInt16LittleEndian(chunk.Slice(offset + 56));
+                ushort nameOffset = BinaryPrimitives.ReadUInt16LittleEndian(chunk.Slice(offset + 58));
+                string name = string.Empty;
+                long nameStart = (long)offset + nameOffset;
+                if (nameLength > 0 && nameOffset >= 60 &&
+                    nameStart + nameLength <= offset + recordLength &&
+                    nameStart + nameLength <= chunk.Length)
+                {
+                    name = System.Text.Encoding.Unicode.GetString(
+                        chunk.Slice((int)nameStart, nameLength));
+                }
+
+                records.Add(new UsnParsedRecord
+                {
+                    FileReferenceNumber = BinaryPrimitives.ReadUInt64LittleEndian(chunk.Slice(offset + 8)),
+                    ParentFileReferenceNumber = BinaryPrimitives.ReadUInt64LittleEndian(chunk.Slice(offset + 16)),
+                    TimeStamp = BinaryPrimitives.ReadInt64LittleEndian(chunk.Slice(offset + 32)),
+                    Reason = BinaryPrimitives.ReadUInt32LittleEndian(chunk.Slice(offset + 40)),
+                    FileAttributes = BinaryPrimitives.ReadUInt32LittleEndian(chunk.Slice(offset + 52)),
+                    Name = name,
+                });
+            }
+
+            offset += (int)recordLength;
+        }
+
+        return (nextStart, records);
     }
 
     private sealed class RawEntry
@@ -181,7 +245,14 @@ public static class MftEnumerationService
 
         var all = new Dictionary<ulong, RawEntry>();
         var recordBuffer = new byte[64 * 1024];
-        var enumData = new MFT_ENUM_DATA_V0 { StartFileReferenceNumber = 0, LowUsn = 0, HighUsn = ulong.MaxValue };
+
+        // FSCTL_ENUM_USN_DATA returns instant EOF (ERROR_HANDLE_EOF) when HighUsn
+        // exceeds the journal's MaxUsn or the start FRN is 0 - verified empirically
+        // against a live volume. The working combination is: start at the NTFS root
+        // directory (FRN 5), bounds = journal LowestValidUsn..MaxUsn (the full MFT,
+        // so parent chains for path reconstruction are complete).
+        var (lowUsn, highUsn) = QueryUsnJournalBounds(handle);
+        var enumData = new MFT_ENUM_DATA_V0 { StartFileReferenceNumber = 5, LowUsn = lowUsn, HighUsn = highUsn };
         int dataSize = Marshal.SizeOf<MFT_ENUM_DATA_V0>();
 
         while (true)
@@ -210,42 +281,27 @@ public static class MftEnumerationService
                     throw new Win32Exception(error, "FSCTL_ENUM_USN_DATA failed.");
                 }
 
-                if (bytesReturned < 16)
+                if (bytesReturned < 8)
                 {
                     break;
                 }
 
-                ulong nextStart = BitConverter.ToUInt64(recordBuffer, 0);
-                int offset = 16;
-                while (offset + Marshal.SizeOf<USN_RECORD_V2>() <= bytesReturned)
+                var (nextStart, parsedRecords) = ParseUsnChunk(recordBuffer.AsSpan(0, (int)bytesReturned));
+                foreach (var record in parsedRecords)
                 {
-                    var record = Marshal.PtrToStructure<USN_RECORD_V2>(
-                        Marshal.UnsafeAddrOfPinnedArrayElement(recordBuffer, offset));
-                    int nameBytes = record.FileNameLength;
-                    string name = nameBytes > 0 && offset + record.FileNameOffset + nameBytes <= bytesReturned
-                        ? System.Text.Encoding.Unicode.GetString(recordBuffer, offset + record.FileNameOffset, nameBytes)
-                        : string.Empty;
-
                     if ((record.Reason & UsnReasonRenameOldName) == 0)
                     {
                         all[record.FileReferenceNumber] = new RawEntry
                         {
                             Id = record.FileReferenceNumber,
                             ParentId = record.ParentFileReferenceNumber,
-                            Name = name,
+                            Name = record.Name,
                             Size = 0,
                             LastWriteUtc = DateTime.FromFileTimeUtc(record.TimeStamp),
                             IsDirectory = (record.FileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0,
                             IsReparse = (record.FileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0,
                         };
                     }
-
-                    if (record.RecordLength == 0)
-                    {
-                        break;
-                    }
-
-                    offset += (int)record.RecordLength;
                 }
 
                 if (nextStart == enumData.StartFileReferenceNumber)
@@ -377,7 +433,16 @@ public static class MftEnumerationService
 
         parts.Reverse();
         string relative = string.Join(Path.DirectorySeparatorChar.ToString(), parts);
-        return Path.Combine(volumeRoot, relative);
+        try
+        {
+            // GetFullPath collapses the root record's "." segment ("C:\.\Users\...")
+            // which would otherwise fail every IsUnderRoot prefix check downstream.
+            return Path.GetFullPath(Path.Combine(volumeRoot, relative));
+        }
+        catch (Exception ex) when (ex is ArgumentException or PathTooLongException)
+        {
+            return null;
+        }
     }
 
     private static bool IsUnderRoot(string fullPath, string fullRoot)
@@ -387,10 +452,45 @@ public static class MftEnumerationService
             fullPath.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
     }
 
+    private const uint FSCTL_QUERY_USN_JOURNAL = 0x000900F4;
+
+    /// <summary>
+    /// Reads USN_JOURNAL_DATA_V0 and returns the (FirstUsn, MaxUsn) bounds the
+    /// enumeration must stay inside. Throws Win32Exception when the journal cannot
+    /// be queried (no journal, access denied) - the caller reports turbo unavailable.
+    /// </summary>
+    private static (ulong LowUsn, ulong HighUsn) QueryUsnJournalBounds(SafeFileHandle handle)
+    {
+        // USN_JOURNAL_DATA_V0: JournalID@0, FirstUsn@8, NextUsn@16, LowestValidUsn@24,
+        // MaxUsn@32, MaximumSize@40, AllocationDelta@48 (all 8-byte fields, 56 total).
+        // Enumeration bounds are LowestValidUsn..MaxUsn: a HighUsn above MaxUsn (e.g.
+        // u64.MaxValue) makes FSCTL_ENUM_USN_DATA return instant EOF.
+        byte[] buffer = new byte[56];
+        bool ok = DeviceIoControl(handle, FSCTL_QUERY_USN_JOURNAL, IntPtr.Zero, 0, buffer, buffer.Length, out uint returned, IntPtr.Zero);
+        if (!ok || returned < 56)
+        {
+            throw new Win32Exception(
+                ok ? 87 : Marshal.GetLastWin32Error(),
+                "FSCTL_QUERY_USN_JOURNAL failed; the volume has no queryable USN journal.");
+        }
+
+        ulong lowestValidUsn = BinaryPrimitives.ReadUInt64LittleEndian(buffer.AsSpan(24));
+        ulong maxUsn = BinaryPrimitives.ReadUInt64LittleEndian(buffer.AsSpan(32));
+        if (maxUsn <= lowestValidUsn)
+        {
+            throw new InvalidOperationException("USN journal reports an empty valid USN range.");
+        }
+
+        return (lowestValidUsn, maxUsn);
+    }
+
     private static SafeFileHandle CreateFileHandle(string volumePath)
     {
+        // Volume device path: \\.\C: (the previous construction produced \\C:\ -
+        // a UNC path to a host literally named "C:" - so the open always failed
+        // and turbo enumeration never ran anywhere).
         return CreateFile(
-            @"\\" + volumePath + @"\",
+            @"\\.\" + volumePath,
             0x80000000,
             FileShare.ReadWrite | FileShare.Delete,
             IntPtr.Zero,

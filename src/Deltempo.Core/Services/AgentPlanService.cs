@@ -45,6 +45,8 @@ public sealed class AgentPlanRecord
     public DateTimeOffset CreatedUtc { get; set; }
     public DateTimeOffset ExpiresUtc { get; set; }
     public string ConfirmationHashHex { get; set; } = string.Empty;
+    /// <summary>Per-plan PBKDF2 salt (hex). Empty on legacy records, which no longer verify.</summary>
+    public string ConfirmationSaltHex { get; set; } = string.Empty;
     public string ScopeId { get; set; } = string.Empty;
     public string ScopeName { get; set; } = string.Empty;
     public List<string> Roots { get; set; } = new();
@@ -108,7 +110,8 @@ public static class AgentPlanService
         bool sendToRecycleBin = true,
         TimeSpan? lifetime = null,
         string? plansDirectory = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        ICollection<string>? onlyFilePaths = null)
     {
         ArgumentNullException.ThrowIfNull(directories);
         var roots = directories
@@ -137,14 +140,28 @@ public static class AgentPlanService
             sendToRecycleBin: sendToRecycleBin,
             ct: cancellationToken);
 
+        // Optional caller filter (e.g. `deltempo ask`): when the caller translated a
+        // user's filters into an explicit file set, the plan must contain ONLY those
+        // files. Without this, `ask "delete videos >1GB unused"` planned every
+        // eligible file in the folder while displaying the narrower query.
+        if (onlyFilePaths != null)
+        {
+            var allowed = new HashSet<string>(onlyFilePaths.Select(NormalizeActionKey), StringComparer.OrdinalIgnoreCase);
+            plan.Actions = plan.Actions
+                .Where(a => allowed.Contains(NormalizeActionKey(a.FilePath)))
+                .ToList();
+        }
+
         string code = GenerateConfirmationCode();
+        string saltHex = Convert.ToHexString(RandomNumberGenerator.GetBytes(16)).ToLowerInvariant();
         var now = DateTimeOffset.UtcNow;
         var record = new AgentPlanRecord
         {
             PlanId = "PLAN-" + Guid.NewGuid().ToString("N")[..12].ToUpperInvariant(),
             CreatedUtc = now,
             ExpiresUtc = now + (lifetime ?? DefaultPlanLifetime),
-            ConfirmationHashHex = HashCode(code),
+            ConfirmationHashHex = HashCode(code, saltHex),
+            ConfirmationSaltHex = saltHex,
             ScopeId = plan.ScopeId,
             ScopeName = plan.ScopeName,
             Roots = roots,
@@ -216,23 +233,85 @@ public static class AgentPlanService
             return await refuse("PLAN-EXPIRED", "This plan has expired. Create a fresh plan.");
         }
 
-        string suppliedHash = HashCode(confirmationCode.Trim());
-        if (!CryptographicOperations.FixedTimeEquals(
+        // Brute-force bound: after MaxConfirmationAttempts wrong codes the plan locks.
+        // The counter lives in its own append-only marker file so a read-only plan
+        // record cannot reset it.
+        if (ReadAttemptCount(record.PlanId, plansDirectory) >= MaxConfirmationAttempts)
+        {
+            TryClaimPlan(record.PlanId, plansDirectory);
+            return await refuse("PLAN-LOCKED", "This plan is locked after too many wrong confirmation codes. Create a fresh plan.");
+        }
+
+        string suppliedHash = string.IsNullOrWhiteSpace(record.ConfirmationSaltHex)
+            ? string.Empty
+            : HashCode(confirmationCode.Trim(), record.ConfirmationSaltHex);
+        if (suppliedHash.Length == 0 ||
+            !CryptographicOperations.FixedTimeEquals(
                 Encoding.ASCII.GetBytes(suppliedHash),
                 Encoding.ASCII.GetBytes(record.ConfirmationHashHex)))
         {
+            if (!RegisterFailedAttempt(record.PlanId, plansDirectory))
+            {
+                // The attempt could not be persisted: lock the plan rather than let
+                // an unwritable plans directory reset the counter.
+                TryClaimPlan(record.PlanId, plansDirectory);
+            }
+
             return await refuse("BAD-CONFIRMATION", "Confirmation code does not match this plan.");
         }
 
-        // Single-use: consume BEFORE executing so a retry can never
-        // replay the same plan, even if execution partially fails.
+        // Single-use: claim the plan atomically BEFORE executing so a retry (or a
+        // racing second process) can never replay it. CreateNew makes the claim the
+        // guard; the Consumed flag save is bookkeeping only.
+        if (!TryClaimPlan(record.PlanId, plansDirectory))
+        {
+            return await refuse("PLAN-CONSUMED", "This plan was already executed or cancelled.");
+        }
+
         MarkConsumed(record, plansDirectory);
+
+        // Re-derive eligibility from the planner RIGHT NOW and execute only the
+        // intersection. The stored record is unsigned plaintext: a tampered record
+        // naming shielded/unknown files with forged metadata previously executed
+        // those files (drift checks compared against the tamperer's own numbers).
+        // Fresh planner actions supply sizes, timestamps and tiers; anything the
+        // planner would not offer today is dropped, never executed.
+        List<PlannedFileAction> executableActions;
+        try
+        {
+            bool recycleIntent = !record.Actions.Any(a => a.Action == IntendedCleanupAction.DeletePermanently);
+            var fresh = CleanupPlanner.CreatePlan(
+                scopeId: record.ScopeId,
+                scopeName: record.ScopeName,
+                directories: record.Roots,
+                apply24HourShield: true,
+                sendToRecycleBin: recycleIntent,
+                ct: cancellationToken);
+            var confirmedPaths = new HashSet<string>(
+                record.Actions
+                    .Where(a => a.Action is IntendedCleanupAction.DeletePermanently or IntendedCleanupAction.MoveToRecycleBin)
+                    .Select(a => NormalizeActionKey(a.FilePath)),
+                StringComparer.OrdinalIgnoreCase);
+            executableActions = fresh.Actions
+                .Where(a => a.Action is IntendedCleanupAction.DeletePermanently or IntendedCleanupAction.MoveToRecycleBin)
+                .Where(a => confirmedPaths.Contains(NormalizeActionKey(a.FilePath)))
+                .ToList();
+
+            if (confirmedPaths.Count > 0 && executableActions.Count == 0)
+            {
+                return await refuse("PLAN-DRIFT", "None of the confirmed files are eligible any more (changed, shielded, or no longer present). Create a fresh plan.");
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or DirectoryNotFoundException or ArgumentException)
+        {
+            return await refuse("PLAN-DRIFT", "The confirmed files could not be revalidated against the planner. Create a fresh plan.");
+        }
 
         var plan = new CleanupPlan
         {
             ScopeId = record.ScopeId,
             ScopeName = record.ScopeName,
-            Actions = record.Actions,
+            Actions = executableActions,
         };
 
         try
@@ -323,23 +402,128 @@ public static class AgentPlanService
     internal static string GenerateConfirmationCode()
     {
         // 8 chars from an unambiguous alphabet (no 0/O/1/I/L confusables
-        // that humans misread when copying from a chat window).
+        // that humans misread when copying from a chat window). Rejection sampling:
+        // bytes >= 248 (31*8) are discarded so every symbol is equally likely -
+        // modulo reduction skewed the low symbols.
         const string alphabet = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
-        Span<byte> bytes = stackalloc byte[8];
-        RandomNumberGenerator.Fill(bytes);
+        const byte acceptBelow = 248;
         var chars = new char[8];
-        for (int i = 0; i < chars.Length; i++)
+        Span<byte> buffer = stackalloc byte[64];
+        int filled = 0;
+        while (filled < chars.Length)
         {
-            chars[i] = alphabet[bytes[i] % alphabet.Length];
+            RandomNumberGenerator.Fill(buffer);
+            foreach (byte b in buffer)
+            {
+                if (b >= acceptBelow)
+                {
+                    continue;
+                }
+
+                chars[filled++] = alphabet[b % alphabet.Length];
+                if (filled == chars.Length)
+                {
+                    break;
+                }
+            }
         }
 
         return new string(chars);
     }
 
-    internal static string HashCode(string code)
+    private const int ConfirmationHashIterations = 100_000;
+
+    /// <summary>
+    /// Slow per-plan salted hash (PBKDF2-HMAC-SHA256). The previous unsalted fast
+    /// SHA-256 let anyone who could read a plan record brute-force the ~40-bit code
+    /// offline in seconds.
+    /// </summary>
+    internal static string HashCode(string code, string saltHex)
     {
-        byte[] hash = SHA256.HashData(Encoding.UTF8.GetBytes("deltempo-agent-plan:" + code));
+        byte[] salt = Convert.FromHexString(saltHex);
+        byte[] hash = Rfc2898DeriveBytes.Pbkdf2(code, salt, ConfirmationHashIterations, HashAlgorithmName.SHA256, 32);
         return Convert.ToHexString(hash).ToLowerInvariant();
+    }
+
+    private const int MaxConfirmationAttempts = 5;
+
+    private static string NormalizeActionKey(string? path)
+    {
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            return string.Empty;
+        }
+
+        string canonical = PathSecurity.NormalizeCanonicalPath(path);
+        return string.IsNullOrEmpty(canonical) ? path.Trim() : canonical;
+    }
+
+    private static string ClaimPath(string planId, string? plansDirectory) =>
+        RecordPath(planId, plansDirectory) + ".claim";
+
+    private static string AttemptsPath(string planId, string? plansDirectory) =>
+        RecordPath(planId, plansDirectory) + ".attempts";
+
+    /// <summary>
+    /// Atomically claims a plan for single use via CreateNew marker file. Returns
+    /// false when already claimed; any other I/O failure also fails closed.
+    /// </summary>
+    private static bool TryClaimPlan(string planId, string? plansDirectory)
+    {
+        string claimPath = ClaimPath(planId, plansDirectory);
+        try
+        {
+            if (PathSecurity.HasReparsePointComponent(claimPath))
+            {
+                return false;
+            }
+
+            using var fs = new FileStream(claimPath, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+            fs.WriteByte(1);
+            return true;
+        }
+        catch (IOException) when (File.Exists(claimPath))
+        {
+            return false;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
+    private static int ReadAttemptCount(string planId, string? plansDirectory)
+    {
+        try
+        {
+            string path = AttemptsPath(planId, plansDirectory);
+            return File.Exists(path) ? (int)new FileInfo(path).Length : 0;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // An unreadable counter must not read as "no attempts": lock the plan.
+            return MaxConfirmationAttempts;
+        }
+    }
+
+    /// <returns>True when the failed attempt was durably recorded.</returns>
+    private static bool RegisterFailedAttempt(string planId, string? plansDirectory)
+    {
+        try
+        {
+            string path = AttemptsPath(planId, plansDirectory);
+            if (PathSecurity.HasReparsePointComponent(path))
+            {
+                return false;
+            }
+
+            File.AppendAllText(path, "x");
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
     }
 
     private static string RecordPath(string planId, string? plansDirectory)

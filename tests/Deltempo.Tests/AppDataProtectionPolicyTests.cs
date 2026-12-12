@@ -210,11 +210,12 @@ public class AppDataProtectionPolicyTests
     }
 
     /// <summary>
-    /// Outside AppData the denylist cannot match, so the walk is skipped entirely rather than
-    /// scanning an arbitrary tree. A pure-cache Program Files folder must not be refused.
+    /// The recursive guard is no longer AppData-scoped (Package Cache, .NET roots and
+    /// credential stores live outside AppData), but a pure-cache tree outside AppData
+    /// must still not be refused.
     /// </summary>
     [Fact]
-    public void TryGetProtectedDescendant_OutsideAppData_IsNotScanned()
+    public void TryGetProtectedDescendant_OutsideAppDataPureCache_IsAllowed()
     {
         string sandbox = Path.Combine(
             Path.GetTempPath(), "DeltempoTests_" + Guid.NewGuid().ToString("N"), "Program Files", "Contoso");
@@ -231,6 +232,63 @@ public class AppDataProtectionPolicyTests
         {
             SafeDeleteSandbox(sandbox);
         }
+    }
+
+    [Fact]
+    public void TryGetProtectedDescendant_RootContainingSshStore_IsRefused()
+    {
+        // `.ssh` lives at the profile root, outside AppData: the guard must see it
+        // anywhere in the tree (the AppData-state markers were `\ssh\` — the dot in a
+        // real `.ssh` directory defeated the match).
+        string sandbox = CreateSandbox("Profile");
+        try
+        {
+            string ssh = Path.Combine(sandbox, ".ssh");
+            Directory.CreateDirectory(ssh);
+            File.WriteAllText(Path.Combine(ssh, "id_ed25519"), "PRIVATE KEY");
+
+            bool blocked = ProtectionPolicy.TryGetProtectedDescendant(sandbox, out string matched);
+
+            Assert.True(blocked, "A tree containing a .ssh credential store must not be recursively deleted.");
+            Assert.Contains(".ssh", matched, StringComparison.OrdinalIgnoreCase);
+        }
+        finally
+        {
+            SafeDeleteSandbox(sandbox);
+        }
+    }
+
+    [Fact]
+    public void TryGetProtectedDescendant_PackageCacheItself_IsRefused()
+    {
+        // MSI source cache: deleting it breaks repair/uninstall machine-wide. It lives
+        // in %ProgramData%, outside AppData, and is individually denylisted per-file —
+        // the recursive guard must refuse its root too, and any ancestor containing it.
+        string progData = Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData);
+        string packageCache = Path.Combine(progData, "Package Cache");
+        if (!Directory.Exists(packageCache))
+        {
+            Assert.Skip("No Package Cache on this machine.");
+        }
+
+        Assert.True(ProtectionPolicy.TryGetProtectedDescendant(packageCache, out _),
+            "The MSI Package Cache root itself must be refused.");
+        Assert.True(ProtectionPolicy.TryGetProtectedDescendant(progData, out _),
+            "An ancestor containing the Package Cache must be refused.");
+    }
+
+    [Fact]
+    public void TryGetProtectedDescendant_DotNetInstallRoot_IsRefused()
+    {
+        string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        string dotnetRoot = Path.Combine(localAppData, "Microsoft", "dotnet");
+        if (!Directory.Exists(dotnetRoot))
+        {
+            Assert.Skip("No per-user .NET install root on this machine.");
+        }
+
+        Assert.True(ProtectionPolicy.TryGetProtectedDescendant(dotnetRoot, out _),
+            "The per-user .NET install root must be refused for recursive delete.");
     }
 
     [Theory]

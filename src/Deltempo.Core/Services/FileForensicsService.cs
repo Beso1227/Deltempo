@@ -42,40 +42,81 @@ public class FileForensicProfile
     public string BuildAnonymizedSummary()
     {
         var sb = new StringBuilder();
-        sb.AppendLine($"File: {FileName}");
+        sb.AppendLine($"File: {SanitizeEvidenceValue(FileName)}");
         sb.AppendLine($"Size: {FormattedSize} ({SizeBytes} bytes)");
-        sb.AppendLine($"Extension: {Extension}");
+        sb.AppendLine($"Extension: {SanitizeEvidenceValue(Extension)}");
         sb.AppendLine($"Last Modified: {LastModified:yyyy-MM-dd HH:mm:ss} UTC");
 
         if (!string.IsNullOrWhiteSpace(DetectedMagicType))
-            sb.AppendLine($"True File Format (Magic Bytes): {DetectedMagicType}");
+            sb.AppendLine($"True File Format (Magic Bytes): {SanitizeEvidenceValue(DetectedMagicType)}");
 
         if (!string.IsNullOrWhiteSpace(DetectedEcosystem))
         {
-            sb.Append($"Software Ecosystem: {DetectedEcosystem}");
+            sb.Append($"Software Ecosystem: {SanitizeEvidenceValue(DetectedEcosystem)}");
             if (!string.IsNullOrWhiteSpace(EcosystemItemName))
-                sb.Append($" ({EcosystemItemName})");
+                sb.Append($" ({SanitizeEvidenceValue(EcosystemItemName)})");
             sb.AppendLine();
         }
 
         if (!string.IsNullOrWhiteSpace(ProductName))
-            sb.AppendLine($"Product: {ProductName}");
+            sb.AppendLine($"Product: {SanitizeEvidenceValue(ProductName)}");
 
         if (!string.IsNullOrWhiteSpace(CompanyName))
-            sb.AppendLine($"Company / Vendor: {CompanyName}");
+            sb.AppendLine($"Company / Vendor: {SanitizeEvidenceValue(CompanyName)}");
 
         if (!string.IsNullOrWhiteSpace(FileDescription))
-            sb.AppendLine($"Description: {FileDescription}");
+            sb.AppendLine($"Description: {SanitizeEvidenceValue(FileDescription)}");
 
         if (!string.IsNullOrWhiteSpace(DigitalSigner))
-            sb.AppendLine($"Authenticode Signer: {DigitalSigner}");
+            sb.AppendLine($"Authenticode Signer: {SanitizeEvidenceValue(DigitalSigner)}");
 
         // Generalized directory relative context (e.g., AppData\Local\Programs\... or Steam\steamapps\common\...)
         string generalizedFolder = GeneralizeFolderPath(DirectoryPath);
         if (!string.IsNullOrWhiteSpace(generalizedFolder))
-            sb.AppendLine($"Location Context: {generalizedFolder}");
+            sb.AppendLine($"Location Context: {SanitizeEvidenceValue(generalizedFolder)}");
 
         return sb.ToString();
+    }
+
+    /// <summary>
+    /// Collapses an attacker-controlled metadata value (PE version strings and file
+    /// names are authored by whoever shipped the file) to a single bounded line, so
+    /// embedded newlines/instructions cannot break out of its evidence line in an AI
+    /// prompt. Control characters become spaces; runs of whitespace collapse.
+    /// </summary>
+    internal static string SanitizeEvidenceValue(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return string.Empty;
+        }
+
+        const int maxLength = 240;
+        var sb = new StringBuilder(Math.Min(value.Length, maxLength + 1));
+        bool lastWasSpace = true; // trims leading whitespace too
+        foreach (char c in value)
+        {
+            if (sb.Length >= maxLength)
+            {
+                break;
+            }
+
+            if (char.IsControl(c) || char.IsWhiteSpace(c))
+            {
+                if (!lastWasSpace)
+                {
+                    sb.Append(' ');
+                    lastWasSpace = true;
+                }
+            }
+            else
+            {
+                sb.Append(c);
+                lastWasSpace = false;
+            }
+        }
+
+        return sb.ToString().TrimEnd();
     }
 
     private static string GeneralizeFolderPath(string path)

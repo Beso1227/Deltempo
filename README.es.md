@@ -43,7 +43,7 @@
   <p>
     <a href="https://github.com/Beso1227/Deltempo/releases/latest"><picture><source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/github/v/release/Beso1227/Deltempo?style=flat&label=RELEASE&color=00F2B0&labelColor=16212B"><img alt="Última versión" src="https://img.shields.io/github/v/release/Beso1227/Deltempo?style=flat&label=RELEASE&color=00F2B0" height="28" /></picture></a>
     <a href="https://github.com/Beso1227/Deltempo/actions/workflows/ci.yml"><picture><source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/github/actions/workflow/status/Beso1227/Deltempo/ci.yml?style=flat&label=CI&logo=github&labelColor=16212B"><img alt="Estado de compilación CI" src="https://img.shields.io/github/actions/workflow/status/Beso1227/Deltempo/ci.yml?style=flat&label=CI&logo=github" height="28" /></picture></a>
-    <a href="docs/TESTING.md"><picture><source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/badge/tests-1872_passed-00F2B0?style=flat&label=QUALITY&labelColor=16212B"><img alt="Pruebas: 1872 aprobadas, 0 fallidas" src="https://img.shields.io/badge/tests-1872_passed-00F2B0?style=flat&label=QUALITY" height="28" /></picture></a>
+    <a href="docs/TESTING.md"><picture><source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/badge/tests-1989_passed-00F2B0?style=flat&label=QUALITY&labelColor=16212B"><img alt="Pruebas: 1989 aprobadas, 0 fallidas" src="https://img.shields.io/badge/tests-1989_passed-00F2B0?style=flat&label=QUALITY" height="28" /></picture></a>
     <a href="LICENSE"><picture><source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/github/license/Beso1227/Deltempo?style=flat&label=LICENSE&color=00F2B0&logo=github&labelColor=16212B"><img alt="Licencia: MIT" src="https://img.shields.io/github/license/Beso1227/Deltempo?style=flat&label=LICENSE&color=00F2B0&logo=github" height="28" /></picture></a>
   </p>
 
@@ -105,7 +105,7 @@ La mayoría de los limpiadores te pide confiar en una caja negra. Deltempo se co
 
 - **Medido, nunca inventado.** Los totales de escaneo provienen de un recorrido real. Las incógnitas se nombran. “Liberado” significa verificado tras la ejecución — no copiado de una estimación previa.
 - **Seguridad antes de borrar.** Los archivos se clasifican por niveles de riesgo, se planifican primero, se limitan a raíces autorizadas, se protegen cuando se modificaron recientemente y se revalidan justo antes de eliminarlos.
-- **Sin instalación requerida.** Deltempo es una GUI portátil de un solo archivo más una CLI de consola compañera. Sin cuenta, sin anuncios, sin ofertas integradas, sin servicio en segundo plano y sin telemetría. Incluye 1872 pruebas automatizadas (100 % aprobadas, 0 fallidas, 0 omitidas) más fuzzing adversarial del sistema de archivos.
+- **Sin instalación requerida.** Deltempo es una GUI portátil de un solo archivo más una CLI de consola compañera. Sin cuenta, sin anuncios, sin ofertas integradas, sin servicio en segundo plano y sin telemetría. Incluye 1989 pruebas automatizadas (100 % aprobadas, 0 fallidas, 0 omitidas) más fuzzing adversarial del sistema de archivos.
 - **Humanos y agentes usan los mismos hechos.** La GUI, la CLI JSON, el comando `ask`, el informe de salud y el servidor MCP exponen el mismo estado medido y las mismas decisiones de seguridad.
 - **Las rutas de reparación quedan visibles.** Cuando un archivo o ubicación no debe tocarse, Deltempo explica el rechazo en lugar de ocultarlo en silencio o adivinar.
 
@@ -493,7 +493,7 @@ dotnet build deltempo.sln -c Release
 # proyecto de pruebas, de modo que una comprobación por proyecto solo cubre una parte de la solución sin avisar.
 dotnet format deltempo.sln --verify-no-changes --no-restore
 
-# Ejecuta la suite de pruebas automatizadas (1872 pruebas unitarias y de integración aprobadas)
+# Ejecuta la suite de pruebas automatizadas (1989 pruebas unitarias y de integración aprobadas)
 # xunit.v3 se ejecuta sobre Microsoft.Testing.Platform, que el `dotnet test` del SDK
 # de .NET 10 no puede ejecutar ("Testing with VSTest target is no longer
 # supported"). Compila una vez y luego invoca directamente el ejecutable de pruebas.

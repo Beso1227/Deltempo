@@ -3,7 +3,7 @@ using WinTempCleaner.Models;
 
 namespace WinTempCleaner.Services.Providers;
 
-public class MockSystemProvider : ISystemProvider
+public class MockSystemProvider
 {
     public long MockTotalBytes { get; set; } = 500L * 1024 * 1024 * 1024; // 500 GB
     public long MockFreeBytes { get; set; } = 45L * 1024 * 1024 * 1024;   // 45 GB (9% - Low Space Trigger)

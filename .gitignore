@@ -99,6 +99,11 @@ appsettings.Development.json
 *.env
 !*.env.example
 !*.env.template
+# Local signing material backup (release PFX + password + base64 copy): the
+# release signing certificate lives here, never in git. The *.pfx/*.pem/*.key
+# rules above do not cover the password .txt or the .b64 copy, so the whole
+# folder is ignored as a unit.
+.secrets/
 
 # ==============================================================================
 # IDE, Editor & User Preferences

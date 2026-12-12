@@ -13,15 +13,8 @@ public record ProcessExecutionResult(int ExitCode, string StandardOutput, string
 }
 
 /// <summary>
-/// Abstraction for invoking external processes (e.g. dism, cleanmgr, sfc).
-/// </summary>
-public interface IProcessRunner
-{
-    Task<ProcessExecutionResult> RunAsync(string fileName, string arguments, CancellationToken ct = default);
-}
-
-/// <summary>
-/// Production process runner using System.Diagnostics.Process.
+/// Process runner using System.Diagnostics.Process. (The IProcessRunner interface
+/// that once sat here was removed: callers use SystemProcessRunner.Instance directly.)
 /// </summary>
 /// <remarks>
 /// The correct way to run a child process from .NET is to start both stream reads
@@ -39,7 +32,7 @@ public interface IProcessRunner
 /// is already blocking never returns either. This type drains both streams
 /// concurrently and enforces the timeout for real.
 /// </remarks>
-public class SystemProcessRunner : IProcessRunner
+public class SystemProcessRunner
 {
     public static readonly SystemProcessRunner Instance = new();
 

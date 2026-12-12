@@ -191,6 +191,90 @@ public partial class MainWindow
         }
     }
 
+    /// <summary>Reflects Undo Vault occupancy next to the restore/open buttons.</summary>
+    private void RefreshUndoVaultSettingsStatus()
+    {
+        if (SettingsVaultStatusText == null) return;
+        try
+        {
+            var runs = UndoVaultService.LoadRuns();
+            long totalBytes = runs.Sum(r => r.Entries.Sum(e => e.SizeBytes));
+            SettingsVaultStatusText.Text = runs.Count == 0
+                ? "No protected runs yet. Runs appear after a protected recycle (Disk Map: Protect copies first). Restores never overwrite existing files."
+                : $"{runs.Count} protected run(s), {TargetFolderInfo.FormatBytes(totalBytes)} kept. Restores never overwrite existing files.";
+            if (SettingsRestoreVaultBtn != null)
+            {
+                SettingsRestoreVaultBtn.IsEnabled = runs.Count > 0;
+            }
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Trace.WriteLine($"[Deltempo] Vault status refresh suppressed: {ex.Message}");
+        }
+    }
+
+    private async void SettingsRestoreLatestVault_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var runs = UndoVaultService.LoadRuns();
+            if (runs.Count == 0)
+            {
+                if (SettingsVaultStatusText != null)
+                {
+                    SettingsVaultStatusText.Text = "No protected runs to restore yet.";
+                }
+
+                return;
+            }
+
+            UndoVaultRun latest = runs[0];
+            var result = await UndoVaultService.RestoreRunAsync(latest);
+            string status = $"Restored {result.RestoredCount} file(s) from run {latest.RunId}; skipped {result.SkippedExistingCount} (already exists), failed {result.FailedCount}.";
+            if (SettingsVaultStatusText != null)
+            {
+                SettingsVaultStatusText.Text = status;
+            }
+
+            AddLog($"Undo Vault restore ({latest.RunId}): {status}", LogLevel.Info);
+            RefreshUndoVaultSettingsStatus();
+            if (result.RestoredCount > 0 && SettingsVaultStatusText != null)
+            {
+                SettingsVaultStatusText.Text = status;
+            }
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Trace.WriteLine($"[Deltempo] Vault restore suppressed: {ex.Message}");
+            if (SettingsVaultStatusText != null)
+            {
+                SettingsVaultStatusText.Text = $"Restore failed: {ex.Message}";
+            }
+        }
+    }
+
+    private void SettingsOpenVault_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            string dir = UndoVaultService.GetDefaultVaultDirectory();
+            System.IO.Directory.CreateDirectory(dir);
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe", $"\"{dir}\"") { UseShellExecute = true });
+            if (SettingsVaultStatusText != null)
+            {
+                SettingsVaultStatusText.Text = $"Opened: {dir}";
+            }
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Trace.WriteLine($"[Deltempo] Open vault suppressed: {ex.Message}");
+            if (SettingsVaultStatusText != null)
+            {
+                SettingsVaultStatusText.Text = $"Could not open folder: {ex.Message}";
+            }
+        }
+    }
+
     /// <summary>Reflects provisioning state next to the copy button.</summary>
     private void RefreshMcpSettingsStatus()
     {

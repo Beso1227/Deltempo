@@ -4,24 +4,11 @@ using System.IO;
 namespace WinTempCleaner.Core.Abstractions;
 
 /// <summary>
-/// Abstraction over file system operations enabling sandboxed isolation and deterministic testing.
+/// Direct physical file system access. (The IFileSystem interface that once sat here
+/// was removed: production code never consumed it as a type, so the seam only made
+/// tests look dependency-injected while bypassing the very wiring under test.)
 /// </summary>
-public interface IFileSystem
-{
-    bool FileExists(string path);
-    bool DirectoryExists(string path);
-    long GetFileSize(string path);
-    DateTime GetLastWriteTimeUtc(string path);
-    void DeleteFile(string path);
-    void DeleteDirectory(string path, bool recursive);
-    IEnumerable<string> EnumerateFiles(string path, string searchPattern = "*", SearchOption searchOption = SearchOption.TopDirectoryOnly);
-    IEnumerable<string> EnumerateDirectories(string path, string searchPattern = "*", SearchOption searchOption = SearchOption.TopDirectoryOnly);
-}
-
-/// <summary>
-/// Direct physical file system implementation.
-/// </summary>
-public class PhysicalFileSystem : IFileSystem
+public class PhysicalFileSystem
 {
     public static readonly PhysicalFileSystem Instance = new();
 

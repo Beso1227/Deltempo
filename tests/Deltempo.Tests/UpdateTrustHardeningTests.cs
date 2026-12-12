@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Security.Cryptography;
 using WinTempCleaner.Core.Update;
+using WinTempCleaner.Services;
 using Xunit;
 
 namespace Deltempo.Tests;
@@ -54,6 +55,45 @@ public class UpdateTrustHardeningTests : IDisposable
         File.WriteAllBytes(tampered, bytes);
 
         Assert.False(PatchIntegrityVerifier.TryVerifyAuthenticode(tampered, out _));
+    }
+
+    [Fact]
+    public void TryVerifyAuthenticode_SignedBinary_ReportsSignerThumbprint()
+    {
+        string signed = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.System),
+            "kernel32.dll");
+
+        bool ok = PatchIntegrityVerifier.TryVerifyAuthenticode(signed, out string publisher, out string thumbprint);
+
+        Assert.True(ok);
+        Assert.Contains("Microsoft", publisher, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(40, thumbprint.Replace(" ", string.Empty).Length);
+        Assert.True(thumbprint.All(c => Uri.IsHexDigit(c) || c == ' '), thumbprint);
+    }
+
+    [Theory]
+    [InlineData("ABCDEF0123456789ABCDEF0123456789ABCDEF01", "abcdef0123456789abcdef0123456789abcdef01", true)]
+    [InlineData("ABCDEF0123456789ABCDEF0123456789ABCDEF01", "ABCDEF0123456789ABCDEF0123456789ABCDEF02", false)]
+    [InlineData("AB:CD:EF", "abcdef", true)]
+    [InlineData("AB CD EF", "abcdef", true)]
+    [InlineData("", "abcdef0123456789abcdef0123456789abcdef01", false)]
+    [InlineData("abcdef0123456789abcdef0123456789abcdef01", "", true)]
+    [InlineData("abcdef0123456789abcdef0123456789abcdef01", null, true)]
+    [InlineData(null, "abcdef0123456789abcdef0123456789abcdef01", false)]
+    public void PublisherThumbprintMatches_Matrix(string? actual, string? pinned, bool expected)
+    {
+        Assert.Equal(expected, UpdateService.PublisherThumbprintMatches(actual, pinned));
+    }
+
+    [Fact]
+    public void PinnedPublisherThumbprint_IsConfigured()
+    {
+        // Guards against the pin being accidentally cleared: release signing is
+        // configured (SIGNING_CERTIFICATE_PFX secret), so the pin must stay set.
+        // Rotation procedure lives on the constant in UpdateService.
+        Assert.Equal(40, UpdateService.PinnedPublisherThumbprint.Length);
+        Assert.True(UpdateService.PinnedPublisherThumbprint.All(Uri.IsHexDigit));
     }
 
     [Fact]

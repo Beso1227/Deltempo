@@ -556,6 +556,7 @@ public partial class MainWindow : Window
             SettingsSoundCheckBox.IsChecked = SettingsService.Current.SoundEnabled;
             SettingsDiagnosticLoggingCheckBox.IsChecked = SettingsService.Current.DiagnosticLoggingEnabled;
             RefreshMcpSettingsStatus();
+            RefreshUndoVaultSettingsStatus();
 
             // The runtime switch the cues actually read. It used to be written only by the
             // header toggle, at its default true otherwise, so a muted app came back loud and
