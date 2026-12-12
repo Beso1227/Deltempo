@@ -3,8 +3,28 @@
 # These take minutes, so they live here instead of pre-commit. CI runs the
 # same commands; catching failures here keeps a red build off the remote.
 # Bypass only when you know why: git push --no-verify
+#
+# On failure the failing gate is recorded in
+# .git/deltempo-hook-last-failure.txt (untracked, cleared on success) so
+# the cause is recoverable after the fact - e.g. tell the coding agent
+# "push failed" and it reads that file to diagnose and fix.
 
 set -e
+
+GITDIR=$(git rev-parse --git-dir 2>/dev/null || echo .git)
+FAILFILE="$GITDIR/deltempo-hook-last-failure.txt"
+
+fail() {
+  {
+    echo "hook: $(basename "$0")"
+    echo "gate: $1"
+    echo "when: $(date '+%Y-%m-%d %H:%M:%S')"
+    echo "repo: $(pwd)"
+  } > "$FAILFILE" 2>/dev/null || true
+  echo "$(basename "$0"): FAILED gate '$1' - details in .git/deltempo-hook-last-failure.txt" >&2
+  echo "$(basename "$0"): tell the agent '$(basename "$0") failed' and it will read that file and fix the cause." >&2
+  exit 1
+}
 
 if ! command -v dotnet >/dev/null 2>&1; then
   echo "pre-push: dotnet not found - checks SKIPPED. CI will enforce them." >&2
@@ -17,8 +37,7 @@ fi
 #    The net11.0-windows segment must match the Tests csproj TargetFramework.
 echo "pre-push: building + running test suite..."
 if ! dotnet build tests/Deltempo.Tests/Deltempo.Tests.csproj -c Release --nologo -v q >/dev/null; then
-  echo "pre-push: test project build failed." >&2
-  exit 1
+  fail "build tests project (dotnet build tests/Deltempo.Tests)"
 fi
 log=$(mktemp)
 tests/Deltempo.Tests/bin/Release/net11.0-windows/Deltempo.Tests.exe --filter "Category!=Benchmark&Category!=FuzzDeep" >"$log" 2>&1 || true
@@ -27,13 +46,13 @@ if grep -Eq "failed: [1-9]" "$log"; then
   grep -E "^  (total|failed|succeeded|skipped):" "$log" >&2 || true
   grep -E "^failed " "$log" >&2 || true
   rm -f "$log"
-  exit 1
+  fail "test suite (Category!=Benchmark&Category!=FuzzDeep)"
 fi
 if ! grep -q "Test run summary: Passed" "$log"; then
   echo "pre-push: test run did not report Passed (excerpt):" >&2
   tail -20 "$log" >&2 || true
   rm -f "$log"
-  exit 1
+  fail "test suite did not report Passed"
 fi
 grep -E "^  (total|failed|succeeded|skipped):" "$log" || true
 rm -f "$log"
@@ -42,14 +61,14 @@ echo "pre-push: test suite passed."
 # 2. Analyzer blocking set (same replication as the CI advisory step in
 #    .github/workflows/ci.yml): defect-indicating rules must stay at zero
 #    under AnalysisMode=All / latest-all. This build takes minutes.
+#    -p: (not /p:) - Git for Windows' MSYS2 sh munges leading-slash args.
 echo "pre-push: running analyzer blocking-rule replication (several minutes)..."
 alog=$(mktemp)
-# -p: (not /p:) - Git for Windows' MSYS2 sh munges leading-slash arguments.
 if ! dotnet build deltempo.sln -c Release --no-restore -p:AnalysisMode=All -p:AnalysisLevel=latest-all -p:GenerateDocumentationFile=true -p:TreatWarningsAsErrors=false >"$alog" 2>&1; then
   echo "pre-push: analyzer build failed to complete." >&2
   tail -20 "$alog" >&2 || true
   rm -f "$alog"
-  exit 1
+  fail "analyzer replication build (AnalysisMode=All)"
 fi
 blocking=""
 for rule in CA5350 CA5351 CA2201 CA1062 CA2016 CA1816; do
@@ -62,8 +81,9 @@ if [ -n "$blocking" ]; then
   echo "Fix the call sites (see the advisory step in .github/workflows/ci.yml); do not add suppressions." >&2
   grep -E ": warning (CA5350|CA5351|CA2201|CA1062|CA2016|CA1816):" "$alog" | head -20 >&2 || true
   rm -f "$alog"
-  exit 1
+  fail "analyzer blocking set:$blocking"
 fi
 rm -f "$alog"
+rm -f "$FAILFILE"
 echo "pre-push: analyzer blocking set clean. Pushing."
 exit 0

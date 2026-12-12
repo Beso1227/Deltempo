@@ -1,11 +1,31 @@
 #!/bin/sh
 # Lightweight pre-commit checks for Deltempo.
 # Bypass only when you know why: git commit --no-verify
+#
+# On failure the failing gate is recorded in
+# .git/deltempo-hook-last-failure.txt (untracked, cleared on success) so
+# the cause is recoverable after the fact - e.g. tell the coding agent
+# "commit failed" and it reads that file to diagnose and fix.
 
 set -e
 
+GITDIR=$(git rev-parse --git-dir 2>/dev/null || echo .git)
+FAILFILE="$GITDIR/deltempo-hook-last-failure.txt"
+
+fail() {
+  {
+    echo "hook: $(basename "$0")"
+    echo "gate: $1"
+    echo "when: $(date '+%Y-%m-%d %H:%M:%S')"
+    echo "repo: $(pwd)"
+  } > "$FAILFILE" 2>/dev/null || true
+  echo "$(basename "$0"): FAILED gate '$1' - details in .git/deltempo-hook-last-failure.txt" >&2
+  echo "$(basename "$0"): tell the agent '$(basename "$0") failed' and it will read that file and fix the cause." >&2
+  exit 1
+}
+
 # 1. Whitespace errors and leftover conflict markers in staged changes.
-git diff --cached --check
+git diff --cached --check || fail "whitespace/conflict markers in staged changes (git diff --cached --check)"
 
 staged=$(git diff --cached --name-only --diff-filter=ACMR)
 
@@ -18,7 +38,7 @@ staged=$(git diff --cached --name-only --diff-filter=ACMR)
 if [ -n "$staged" ]; then
   if git diff --cached --unified=0 -- . ':(exclude)tests/Deltempo.Tests/LiveDiagnosticsTests.cs' | grep -E '^[+].*(-----BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY-----|AKIA[0-9A-Z]{16}|gh[pousr]_[A-Za-z0-9]{20,}|(api[_-]?key|password|secret|token)[[:space:]]*[:=][[:space:]]*[A-Za-z0-9+/=_-]{12,})' >/dev/null 2>&1; then
     echo "pre-commit: possible secret in staged changes; review before committing" >&2
-    exit 1
+    fail "secret-pattern scan of staged lines"
   fi
 fi
 
@@ -26,7 +46,7 @@ fi
 if printf '%s\n' "$staged" | grep -qE '\.cs$' && command -v dotnet >/dev/null 2>&1; then
   if ! dotnet format deltempo.sln --verify-no-changes --no-restore; then
     echo "pre-commit: dotnet format found drift. Fix with: dotnet format deltempo.sln" >&2
-    exit 1
+    fail "dotnet format --verify-no-changes"
   fi
 fi
 
@@ -37,7 +57,7 @@ fi
 if command -v node >/dev/null 2>&1; then
   if ! node scripts/check_gitignore_hygiene.js; then
     echo "pre-commit: gitignore hygiene check failed. Fix .gitignore or remove the files listed above." >&2
-    exit 1
+    fail "gitignore hygiene (scripts/check_gitignore_hygiene.js)"
   fi
 else
   echo "pre-commit: node not found - gitignore hygiene check SKIPPED. Run: node scripts/check_gitignore_hygiene.js" >&2
@@ -49,7 +69,7 @@ fi
 if printf '%s\n' "$staged" | grep -qE '\.(cs|csproj|props|sln)$' && command -v dotnet >/dev/null 2>&1; then
   if ! dotnet build deltempo.sln -c Release --nologo -v q; then
     echo "pre-commit: build failed. Fix the compile errors above, then commit again." >&2
-    exit 1
+    fail "dotnet build deltempo.sln -c Release"
   fi
 fi
 
@@ -62,7 +82,7 @@ if printf '%s\n' "$staged" | grep -qE '\.(csproj|props)$' && command -v dotnet >
     echo "pre-commit: vulnerable NuGet packages detected:" >&2
     printf '%s\n' "$audit" | grep -A3 "has the following vulnerable packages" >&2
     echo "Update or pin safe versions in Directory.Packages.props." >&2
-    exit 1
+    fail "NuGet vulnerability audit (dotnet list package --vulnerable --include-transitive)"
   elif ! printf '%s' "$audit" | grep -q "has no vulnerable packages"; then
     echo "pre-commit: NuGet audit could not complete (offline?) - SKIPPED locally; CI will enforce it." >&2
   fi
@@ -87,9 +107,10 @@ if printf '%s\n' "$staged" | grep -qE '^(src|tests)/' && command -v dotnet >/dev
       echo "pre-commit: DevSkim found Critical/Important/Moderate issues (see .github/workflows/devskim.yml)." >&2
       echo "Reproduce: dotnet devskim analyze -I src -E -s Critical,Important,Moderate" >&2
       echo "Fixture false positives: add a same-line '// DevSkim: ignore DSxxxxxx' suppression." >&2
-      exit 1
+      fail "DevSkim analyze src/ + tests/ (Critical,Important,Moderate)"
     fi
   fi
 fi
 
+rm -f "$FAILFILE"
 exit 0

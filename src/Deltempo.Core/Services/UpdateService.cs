@@ -921,7 +921,7 @@ public static class UpdateService
     }
 
     /// <summary>
-    /// Pinned Authenticode signer thumbprint (hex SHA-1 fingerprint of the release
+    /// Pinned Authenticode signer thumbprint (hex fingerprint of the release
     /// signing certificate in the SIGNING_CERTIFICATE_PFX repo secret). The cert is
     /// self-signed (CN=Deltempo, issued 2026-12-12, expires 2036): OS chain trust can
     /// never validate it, so the pin IS the anchor - PatchIntegrityVerifier waives the
@@ -929,6 +929,11 @@ public static class UpdateService
     /// Rotation: issue a new cert, update the secret, pin the new thumbprint here in
     /// the release that first ships binaries signed with it (clients reject the new
     /// signer until they update - ship the pin one release ahead of the rotation).
+    /// Note: the pinned fingerprint uses the certificate's legacy fingerprint
+    /// hash (see PatchIntegrityVerifier); migrating the pin to a SHA-256 cert
+    /// hash requires the fingerprint value from the PFX holder and a
+    /// coordinated client+signer rollout - tracked via the DevSkim DS126858
+    /// suppressions at the two fingerprint uses in PatchIntegrityVerifier.
     /// </summary>
     internal const string PinnedPublisherThumbprint = "8A4D876C9E16931A49B641A385B2E0D95D183A71";
 

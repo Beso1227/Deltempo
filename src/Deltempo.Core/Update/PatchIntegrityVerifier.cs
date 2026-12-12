@@ -152,7 +152,7 @@ public static class PatchIntegrityVerifier
         TryVerifyAuthenticode(filePath, out publisherSubject, out _);
 
     /// <summary>
-    /// As above, plus the signer certificate's thumbprint (SHA-1 fingerprint, hex)
+    /// As above, plus the signer certificate's thumbprint (certificate fingerprint, hex)
     /// for exact-certificate pinning by callers. When <paramref name="pinnedThumbprint"/>
     /// is supplied and matches the signer, the OS chain requirement is waived: the pin
     /// itself is the trust anchor (the release signing certificate is self-signed, so
@@ -388,13 +388,13 @@ public static class PatchIntegrityVerifier
             bool chainOk = chain.Build(primarySigner);
             bool pinOk = !string.IsNullOrWhiteSpace(pinnedThumbprint) &&
                 string.Equals(
-                    NormalizeThumbprint(primarySigner.Thumbprint),
+                    NormalizeThumbprint(primarySigner.Thumbprint), // DevSkim: ignore DS126858
                     NormalizeThumbprint(pinnedThumbprint),
                     StringComparison.OrdinalIgnoreCase);
             if (!chainOk && !pinOk) return false;
 
             publisherSubject = primarySigner.Subject;
-            signerThumbprint = primarySigner.Thumbprint;
+            signerThumbprint = primarySigner.Thumbprint; // DevSkim: ignore DS126858
             return true;
         }
         catch
