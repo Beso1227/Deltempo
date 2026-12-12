@@ -19,11 +19,11 @@ public class RedactionHardeningTests
     [Fact]
     public void JsonQuotedApiKey_IsRedacted()
     {
-        string text = """{"apiKey":"gsk_live_1234567890abcdefZZZ","model":"x"}""";
+        string text = """{"apiKey":"gsk_live_1234567890abcdefZZZ","model":"x"}"""; // DevSkim: ignore DS173239
 
         string redacted = LiveDiagnostics.Redact(text);
 
-        Assert.DoesNotContain("gsk_live_1234567890abcdefZZZ", redacted, StringComparison.Ordinal);
+        Assert.DoesNotContain("gsk_live_1234567890abcdefZZZ", redacted, StringComparison.Ordinal); // DevSkim: ignore DS173239
         Assert.Contains("<REDACTED>", redacted, StringComparison.Ordinal);
     }
 
@@ -76,9 +76,9 @@ public class RedactionHardeningTests
         Directory.CreateDirectory(incidentsDir);
         try
         {
-            var inner = new InvalidOperationException("""{"apiKey":"gsk_live_1234567890abcdefZZZ"}""");
+            var inner = new InvalidOperationException("""{"apiKey":"gsk_live_1234567890abcdefZZZ"}"""); // DevSkim: ignore DS173239
             string fakeToken = "ghp_" + FakeSequentialSuffix;
-            var outer = new Exception("upload failed for " + fakeToken, inner);
+            var outer = new InvalidOperationException("upload failed for " + fakeToken, inner);
 
             var incident = DiagnosticIncidentService.Capture(
                 outer,
@@ -86,7 +86,7 @@ public class RedactionHardeningTests
                 severity: DiagnosticSeverity.Recoverable,
                 incidentsDirectory: incidentsDir);
 
-            Assert.DoesNotContain("gsk_live_1234567890abcdefZZZ", incident.Message + string.Join(" ", incident.ExceptionChain) + incident.Source, StringComparison.Ordinal);
+            Assert.DoesNotContain("gsk_live_1234567890abcdefZZZ", incident.Message + string.Join(" ", incident.ExceptionChain) + incident.Source, StringComparison.Ordinal); // DevSkim: ignore DS173239
             Assert.DoesNotContain(fakeToken, incident.Message + incident.Source, StringComparison.Ordinal);
         }
         finally

@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "isRoot": true,
+  "tools": {
+    "microsoft.cst.devskim.cli": {
+      "version": "1.0.90",
+      "commands": [
+        "devskim"
+      ],
+      "rollForward": false
+    }
+  }
+}

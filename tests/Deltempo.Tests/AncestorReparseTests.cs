@@ -49,6 +49,7 @@ public class AncestorReparseTests : IDisposable
 
     public void Dispose()
     {
+        GC.SuppressFinalize(this);
         try { Directory.Delete(_junction); } catch { }
         try { Directory.Delete(_sandbox, recursive: true); } catch { }
     }

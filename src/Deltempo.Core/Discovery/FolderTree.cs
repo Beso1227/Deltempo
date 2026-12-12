@@ -48,6 +48,7 @@ public static class FolderTreeBuilder
 {
     public static DiskFolderNode BuildTree(string rootPath, IReadOnlyList<FolderScanEntry> entries)
     {
+        ArgumentNullException.ThrowIfNull(entries);
         string fullRoot = Path.GetFullPath(rootPath);
         var root = new DiskFolderNode
         {
@@ -132,6 +133,7 @@ public static class FolderTreeBuilder
     /// </summary>
     public static void FoldChildren(DiskFolderNode node, int maxChildren)
     {
+        ArgumentNullException.ThrowIfNull(node);
         if (node.IsFile)
         {
             return;

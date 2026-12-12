@@ -27,6 +27,7 @@ public class OffloadReverifyTests : IDisposable
 
     public void Dispose()
     {
+        GC.SuppressFinalize(this);
         try { Directory.Delete(_srcDir, recursive: true); } catch { }
         try { Directory.Delete(_destDir, recursive: true); } catch { }
     }

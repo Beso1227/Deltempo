@@ -71,7 +71,7 @@ public class TransportAndMcpHardeningTests
     public void OllamaBaseUri_LoopbackAndLanOrigins_AreAccepted()
     {
         Assert.Equal("http://localhost:11434/", AiProviderClient.ResolveOllamaBaseUri("http://localhost:11434").AbsoluteUri);
-        Assert.Equal("http://192.168.1.10:11434/", AiProviderClient.ResolveOllamaBaseUri("http://192.168.1.10:11434").AbsoluteUri);
+        Assert.Equal("http://192.168.1.10:11434/", AiProviderClient.ResolveOllamaBaseUri("http://192.168.1.10:11434").AbsoluteUri); // DevSkim: ignore DS137138
         Assert.Equal("http://localhost:11434/", AiProviderClient.ResolveOllamaBaseUri(null).AbsoluteUri);
     }
 
@@ -98,7 +98,7 @@ public class TransportAndMcpHardeningTests
     [Fact]
     public void Validator_OllamaNonLoopback_IsWarningNotError()
     {
-        var issues = AiSettingsValidator.Validate("Ollama", apiKey: null, ollamaEndpoint: "http://192.168.1.10:11434");
+        var issues = AiSettingsValidator.Validate("Ollama", apiKey: null, ollamaEndpoint: "http://192.168.1.10:11434"); // DevSkim: ignore DS137138
 
         Assert.Contains(issues, i => i.Field == AiSettingsValidator.FieldEndpoint && !i.IsError);
         Assert.DoesNotContain(issues, i => i.Field == AiSettingsValidator.FieldEndpoint && i.IsError);

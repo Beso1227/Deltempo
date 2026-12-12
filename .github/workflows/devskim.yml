@@ -36,7 +36,12 @@ jobs:
           # manifest's hash array. Digests are integrity data, not secrets.
           # The published bucket copy under bucket/ carries the same public
           # digests and joins the exclusion for the same reason.
-          ignore-globs: "**/.git/**,**/bin/**,**/obj/**,**/scripts/vendor/**,**/docs/vendor/**,**/packaging/**,**/bucket/**"
+          # tests/Deltempo.Tests/Fixtures/test-update-signing-key.pem is a
+          # documented test-only ECDSA key pair (THREAT_MODEL section 2.5);
+          # DevSkim >= 1.0.100 flags it as DS173238. Excluding that exact
+          # fixture path keeps a future action bump from reddening the gate
+          # on known test data; any other key material still scans normally.
+          ignore-globs: "**/.git/**,**/bin/**,**/obj/**,**/scripts/vendor/**,**/docs/vendor/**,**/packaging/**,**/bucket/**,**/Fixtures/test-update-signing-key.pem"
           # -E makes devskim's exit code the NUMBER OF ISSUES the severity filter
           # admits, and the action's entrypoint passes that exit code straight
           # through to the step. Without it the scan always exits 0 and the check

@@ -73,14 +73,14 @@ public class UpdateTrustHardeningTests : IDisposable
     }
 
     [Theory]
-    [InlineData("ABCDEF0123456789ABCDEF0123456789ABCDEF01", "abcdef0123456789abcdef0123456789abcdef01", true)]
+    [InlineData("ABCDEF0123456789ABCDEF0123456789ABCDEF01", "abcdef0123456789abcdef0123456789abcdef01", true)] // DevSkim: ignore DS173237
     [InlineData("ABCDEF0123456789ABCDEF0123456789ABCDEF01", "ABCDEF0123456789ABCDEF0123456789ABCDEF02", false)]
     [InlineData("AB:CD:EF", "abcdef", true)]
     [InlineData("AB CD EF", "abcdef", true)]
-    [InlineData("", "abcdef0123456789abcdef0123456789abcdef01", false)]
-    [InlineData("abcdef0123456789abcdef0123456789abcdef01", "", true)]
-    [InlineData("abcdef0123456789abcdef0123456789abcdef01", null, true)]
-    [InlineData(null, "abcdef0123456789abcdef0123456789abcdef01", false)]
+    [InlineData("", "abcdef0123456789abcdef0123456789abcdef01", false)] // DevSkim: ignore DS173237
+    [InlineData("abcdef0123456789abcdef0123456789abcdef01", "", true)] // DevSkim: ignore DS173237
+    [InlineData("abcdef0123456789abcdef0123456789abcdef01", null, true)] // DevSkim: ignore DS173237
+    [InlineData(null, "abcdef0123456789abcdef0123456789abcdef01", false)] // DevSkim: ignore DS173237
     public void PublisherThumbprintMatches_Matrix(string? actual, string? pinned, bool expected)
     {
         Assert.Equal(expected, UpdateService.PublisherThumbprintMatches(actual, pinned));

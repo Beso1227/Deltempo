@@ -83,6 +83,7 @@ public static class MisplacedCredentialService
 
     public static bool IsInProperHome(string relativePath)
     {
+        ArgumentNullException.ThrowIfNull(relativePath);
         return SplitSegments(relativePath).Any(s => ProperHomeSegments.Contains(s));
     }
 

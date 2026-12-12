@@ -136,6 +136,13 @@ $guiExe = Join-Path $PayloadDir 'Deltempo.exe'
 if (-not (Test-Path $guiExe)) { throw "Deltempo.exe not found in payload directory: $PayloadDir" }
 Copy-Item $guiExe (Join-Path $stageDir 'Deltempo.exe') -Force
 
+# If the GUI ever publishes DirectWriteForwarder.dll loose next to the exe
+# (see ClassifyDirectWriteForwarderAsNative in WinTempCleaner.csproj), the
+# MSIX payload needs the same companion file or ApplicationInit fails to
+# load it inside the package. Bundled-native publishes leave it absent here.
+$dwf = Join-Path $PayloadDir 'DirectWriteForwarder.dll'
+if (Test-Path $dwf) { Copy-Item $dwf (Join-Path $stageDir 'DirectWriteForwarder.dll') -Force }
+
 # ------------------------------------------------- Generate tile/logo assets
 # The repo ships only app.ico, so the MSIX-required PNG assets are rasterised from
 # it at pack time instead of committing seven pre-scaled binaries.

@@ -181,7 +181,7 @@ public class UpdateSecurityValidatorRedirectTests
     [Fact]
     public void RedirectOverHttp_IsRejected()
     {
-        var uri = new Uri("http://objects.githubusercontent.com/github-production-release-asset-2e65be/token");
+        var uri = new Uri("http://objects.githubusercontent.com/github-production-release-asset-2e65be/token"); // DevSkim: ignore DS137138
 
         Assert.False(UpdateSecurityValidator.IsValidRedirectTarget(uri, out _));
     }

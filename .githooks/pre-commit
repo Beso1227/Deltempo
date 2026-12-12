@@ -43,4 +43,53 @@ else
   echo "pre-commit: node not found - gitignore hygiene check SKIPPED. Run: node scripts/check_gitignore_hygiene.js" >&2
 fi
 
+# 5. Build breakage: compile the solution when code/build files are staged.
+#    Incremental, so an unchanged tree costs seconds; a broken build is
+#    caught here instead of reddening CI after the push.
+if printf '%s\n' "$staged" | grep -qE '\.(cs|csproj|props|sln)$' && command -v dotnet >/dev/null 2>&1; then
+  if ! dotnet build deltempo.sln -c Release --nologo -v q; then
+    echo "pre-commit: build failed. Fix the compile errors above, then commit again." >&2
+    exit 1
+  fi
+fi
+
+# 6. NuGet vulnerability audit (same gate as CI): block known-vulnerable
+#    packages. If the audit cannot run (offline), warn and let CI decide -
+#    an unavailable network must not brick committing.
+if printf '%s\n' "$staged" | grep -qE '\.(csproj|props)$' && command -v dotnet >/dev/null 2>&1; then
+  audit=$(dotnet list package --vulnerable --include-transitive 2>&1 || true)
+  if printf '%s' "$audit" | grep -q "has the following vulnerable packages"; then
+    echo "pre-commit: vulnerable NuGet packages detected:" >&2
+    printf '%s\n' "$audit" | grep -A3 "has the following vulnerable packages" >&2
+    echo "Update or pin safe versions in Directory.Packages.props." >&2
+    exit 1
+  elif ! printf '%s' "$audit" | grep -q "has no vulnerable packages"; then
+    echo "pre-commit: NuGet audit could not complete (offline?) - SKIPPED locally; CI will enforce it." >&2
+  fi
+fi
+
+# 7. DevSkim security scan of src/ + tests/ (same severities as the DevSkim
+#    workflow; tool version pinned in dotnet-tools.json to the action's
+#    1.0.90 so local results match CI). Test-fixture false positives are
+#    handled with same-line '// DevSkim: ignore DSxxxxxx' suppressions.
+if printf '%s\n' "$staged" | grep -qE '^(src|tests)/' && command -v dotnet >/dev/null 2>&1; then
+  dotnet tool restore >/dev/null 2>&1 || true
+  if ! dotnet devskim version >/dev/null 2>&1; then
+    echo "pre-commit: DevSkim unavailable (run: dotnet tool restore) - scan SKIPPED; CI will enforce it." >&2
+  else
+    ds_failed=0
+    for d in src tests; do
+      if [ -d "$d" ]; then
+        dotnet devskim analyze -I "$d" -E -s Critical,Important,Moderate >/dev/null 2>&1 || ds_failed=1
+      fi
+    done
+    if [ "$ds_failed" -ne 0 ]; then
+      echo "pre-commit: DevSkim found Critical/Important/Moderate issues (see .github/workflows/devskim.yml)." >&2
+      echo "Reproduce: dotnet devskim analyze -I src -E -s Critical,Important,Moderate" >&2
+      echo "Fixture false positives: add a same-line '// DevSkim: ignore DSxxxxxx' suppression." >&2
+      exit 1
+    fi
+  fi
+fi
+
 exit 0

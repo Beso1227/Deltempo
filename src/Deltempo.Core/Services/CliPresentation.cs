@@ -163,7 +163,7 @@ public static class CliPresentation
         ArgumentNullException.ThrowIfNull(output);
         string tagline = $"Windows Cleaner and Memory Optimizer (v{version})";
 
-        await output.WriteAsync(AnsiHideCursor).ConfigureAwait(false);
+        await output.WriteAsync(AnsiHideCursor, cancellationToken).ConfigureAwait(false);
         try
         {
             await RenderBannerFramesAsync(
@@ -173,9 +173,10 @@ public static class CliPresentation
         }
         finally
         {
-            await output.WriteAsync($"\r{AnsiShowCursor}").ConfigureAwait(false);
-            await output.WriteAsync(AnsiReset).ConfigureAwait(false);
-            await output.WriteLineAsync().ConfigureAwait(false);
+            // Cursor restore must run even when cancelled: explicit None.
+            await output.WriteAsync($"\r{AnsiShowCursor}", CancellationToken.None).ConfigureAwait(false);
+            await output.WriteAsync(AnsiReset, CancellationToken.None).ConfigureAwait(false);
+            await output.WriteLineAsync(CancellationToken.None).ConfigureAwait(false);
         }
     }
 
@@ -241,7 +242,7 @@ public static class CliPresentation
         CancellationToken cancellationToken,
         string[] lines)
     {
-        await output.WriteAsync(AnsiHideCursor).ConfigureAwait(false);
+        await output.WriteAsync(AnsiHideCursor, cancellationToken).ConfigureAwait(false);
         try
         {
             await RenderBannerFramesAsync(output, tagline, cancellationToken, lines).ConfigureAwait(false);
@@ -250,10 +251,11 @@ public static class CliPresentation
         {
             try
             {
-                await output.WriteAsync($"\r{AnsiShowCursor}").ConfigureAwait(false);
-                await output.WriteAsync(AnsiReset).ConfigureAwait(false);
-                await output.WriteLineAsync().ConfigureAwait(false);
-                await output.FlushAsync().ConfigureAwait(false);
+                // Cursor restore must run even when cancelled: explicit None.
+                await output.WriteAsync($"\r{AnsiShowCursor}", CancellationToken.None).ConfigureAwait(false);
+                await output.WriteAsync(AnsiReset, CancellationToken.None).ConfigureAwait(false);
+                await output.WriteLineAsync(CancellationToken.None).ConfigureAwait(false);
+                await output.FlushAsync(CancellationToken.None).ConfigureAwait(false);
             }
             catch { }
         }
@@ -485,6 +487,7 @@ public static class CliPresentation
         int barWidth = 24,
         int detailWidth = 48)
     {
+        ArgumentNullException.ThrowIfNull(detail);
         int filled = (int)Math.Clamp(Math.Round(percent / 100.0 * barWidth), 0, barWidth);
         string bar = new string('█', filled) + new string('░', Math.Max(0, barWidth - filled));
         char spinner = animate

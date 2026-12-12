@@ -23,6 +23,7 @@ public class DiagnosticGrowthTests : IDisposable
 
     public void Dispose()
     {
+        GC.SuppressFinalize(this);
         try { Directory.Delete(_dir, recursive: true); } catch { }
     }
 
@@ -52,8 +53,8 @@ public class DiagnosticGrowthTests : IDisposable
     [Fact]
     public void Capture_CapsOversizedFieldsToBundleBudget()
     {
-        var chain = new Exception(new string('y', 50_000), new Exception(new string('z', 50_000)));
-        var ex = new Exception(new string('m', 100_000), chain);
+        var chain = new InvalidOperationException(new string('y', 50_000), new InvalidOperationException(new string('z', 50_000)));
+        var ex = new InvalidOperationException(new string('m', 100_000), chain);
         var tailLines = Enumerable.Range(0, 100).Select(_ => new string('l', 10_000)).ToList();
         string incidentsDir = Path.Combine(_dir, "incidents");
 

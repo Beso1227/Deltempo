@@ -28,6 +28,7 @@ public class AgentPlanTamperTests : IDisposable
 
     public void Dispose()
     {
+        GC.SuppressFinalize(this);
         try { Directory.Delete(_sandboxDir, recursive: true); } catch { }
         try { Directory.Delete(_plansDir, recursive: true); } catch { }
     }

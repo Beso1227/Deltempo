@@ -78,8 +78,8 @@ public static class McpServerService
             string? response = await HandleLineAsync(line, diagnostics, cancellationToken).ConfigureAwait(false);
             if (response != null)
             {
-                await output.WriteLineAsync(response).ConfigureAwait(false);
-                await output.FlushAsync().ConfigureAwait(false);
+                await output.WriteLineAsync(response, cancellationToken).ConfigureAwait(false);
+                await output.FlushAsync(cancellationToken).ConfigureAwait(false);
             }
         }
 
@@ -165,7 +165,7 @@ public static class McpServerService
         }
         catch (JsonException ex)
         {
-            await diagnostics.WriteLineAsync($"[deltempo-mcp] unparseable line: {ex.Message}").ConfigureAwait(false);
+            await diagnostics.WriteLineAsync($"[deltempo-mcp] unparseable line: {ex.Message}", cancellationToken).ConfigureAwait(false);
             return Error(null, -32700, "Parse error");
         }
 
@@ -178,7 +178,7 @@ public static class McpServerService
             // terminate the whole server loop. Answer Invalid Request and keep serving.
             if (root.ValueKind != JsonValueKind.Object)
             {
-                await diagnostics.WriteLineAsync("[deltempo-mcp] non-object request line").ConfigureAwait(false);
+                await diagnostics.WriteLineAsync("[deltempo-mcp] non-object request line", cancellationToken).ConfigureAwait(false);
                 return Error(null, -32600, "Invalid Request");
             }
 
@@ -221,7 +221,7 @@ public static class McpServerService
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or InvalidOperationException)
             {
-                await diagnostics.WriteLineAsync($"[deltempo-mcp] {method} failed: {ex.Message}").ConfigureAwait(false);
+                await diagnostics.WriteLineAsync($"[deltempo-mcp] {method} failed: {ex.Message}", cancellationToken).ConfigureAwait(false);
                 return id == null ? null : Error(id, -32603, ex.Message);
             }
         }

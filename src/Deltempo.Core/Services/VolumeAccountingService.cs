@@ -294,6 +294,7 @@ public static class VolumeAccountingService
     /// <summary>Renders the statement as a plain-text receipt.</summary>
     public static string FormatReceipt(VolumeAccountingStatement statement)
     {
+        ArgumentNullException.ThrowIfNull(statement);
         var lines = new List<string>
         {
             $"{statement.RootPath} — {FormatBytes(statement.TotalBytes)} total, {FormatBytes(statement.FreeBytes)} free, {FormatBytes(statement.UsedBytes)} used",

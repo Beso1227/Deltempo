@@ -1,0 +1,69 @@
+#!/bin/sh
+# Pre-push checks for Deltempo: full test suite + analyzer blocking set.
+# These take minutes, so they live here instead of pre-commit. CI runs the
+# same commands; catching failures here keeps a red build off the remote.
+# Bypass only when you know why: git push --no-verify
+
+set -e
+
+if ! command -v dotnet >/dev/null 2>&1; then
+  echo "pre-push: dotnet not found - checks SKIPPED. CI will enforce them." >&2
+  exit 0
+fi
+
+# 1. Full standard test suite (same filter as CI). Verdict is the summary
+#    line, not the exit code: MTP can exit non-zero from lingering
+#    foreground threads after a fully green run (see docs/TESTING.md).
+#    The net11.0-windows segment must match the Tests csproj TargetFramework.
+echo "pre-push: building + running test suite..."
+if ! dotnet build tests/Deltempo.Tests/Deltempo.Tests.csproj -c Release --nologo -v q >/dev/null; then
+  echo "pre-push: test project build failed." >&2
+  exit 1
+fi
+log=$(mktemp)
+tests/Deltempo.Tests/bin/Release/net11.0-windows/Deltempo.Tests.exe --filter "Category!=Benchmark&Category!=FuzzDeep" >"$log" 2>&1 || true
+if grep -Eq "failed: [1-9]" "$log"; then
+  echo "pre-push: test failures detected:" >&2
+  grep -E "^  (total|failed|succeeded|skipped):" "$log" >&2 || true
+  grep -E "^failed " "$log" >&2 || true
+  rm -f "$log"
+  exit 1
+fi
+if ! grep -q "Test run summary: Passed" "$log"; then
+  echo "pre-push: test run did not report Passed (excerpt):" >&2
+  tail -20 "$log" >&2 || true
+  rm -f "$log"
+  exit 1
+fi
+grep -E "^  (total|failed|succeeded|skipped):" "$log" || true
+rm -f "$log"
+echo "pre-push: test suite passed."
+
+# 2. Analyzer blocking set (same replication as the CI advisory step in
+#    .github/workflows/ci.yml): defect-indicating rules must stay at zero
+#    under AnalysisMode=All / latest-all. This build takes minutes.
+echo "pre-push: running analyzer blocking-rule replication (several minutes)..."
+alog=$(mktemp)
+# -p: (not /p:) - Git for Windows' MSYS2 sh munges leading-slash arguments.
+if ! dotnet build deltempo.sln -c Release --no-restore -p:AnalysisMode=All -p:AnalysisLevel=latest-all -p:GenerateDocumentationFile=true -p:TreatWarningsAsErrors=false >"$alog" 2>&1; then
+  echo "pre-push: analyzer build failed to complete." >&2
+  tail -20 "$alog" >&2 || true
+  rm -f "$alog"
+  exit 1
+fi
+blocking=""
+for rule in CA5350 CA5351 CA2201 CA1062 CA2016 CA1816; do
+  if grep -q ": warning $rule:" "$alog"; then
+    blocking="$blocking $rule"
+  fi
+done
+if [ -n "$blocking" ]; then
+  echo "pre-push: blocking analyzer diagnostics present:$blocking" >&2
+  echo "Fix the call sites (see the advisory step in .github/workflows/ci.yml); do not add suppressions." >&2
+  grep -E ": warning (CA5350|CA5351|CA2201|CA1062|CA2016|CA1816):" "$alog" | head -20 >&2 || true
+  rm -f "$alog"
+  exit 1
+fi
+rm -f "$alog"
+echo "pre-push: analyzer blocking set clean. Pushing."
+exit 0

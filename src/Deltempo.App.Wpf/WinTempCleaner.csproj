@@ -61,4 +61,12 @@
     <ProjectReference Include="..\Deltempo.Core\Deltempo.Core.csproj" />
   </ItemGroup>
 
+  <!-- DirectWriteForwarder.dll bundle classification: see the patch step in
+       scripts/build_release_exe.ps1 (Patch-DirectWriteForwarderEntry). On
+       .NET 11 the bundler records it as a managed assembly and WPF dies with
+       BadImageFormatException at startup; the build script flips its bundle
+       entry type to NativeBinary after publish. Remove both together when a
+       future SDK fixes the classification (the patch asserts exactly one
+       entry and fails the build loudly if the format changes). -->
+
 </Project>

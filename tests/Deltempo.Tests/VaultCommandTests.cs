@@ -27,6 +27,7 @@ public class VaultCommandTests : IDisposable
 
     public void Dispose()
     {
+        GC.SuppressFinalize(this);
         try { Directory.Delete(_srcDir, recursive: true); } catch { }
         try { Directory.Delete(_vaultDir, recursive: true); } catch { }
     }

@@ -47,6 +47,16 @@ is organised and run).
 
 4. **Submit a Pull Request**: Provide a clear explanation of your changes and motivation.
 
+## Local git hooks — catch CI failures before they happen
+
+One-time setup per clone:
+
+```powershell
+pwsh -ExecutionPolicy Bypass -File scripts/install_hooks.ps1
+```
+
+This points git at the tracked hooks in `.githooks/` (commits and pushes from VS Code run them too) and restores the pinned DevSkim tool (same version the DevSkim workflow runs). Pre-commit checks staged changes for whitespace/conflict markers, secret-shaped strings, formatting drift, gitignore hygiene, Release build breakage, known-vulnerable NuGet packages, and DevSkim findings in `src`/`tests`. Pre-push additionally runs the full standard test suite and the analyzer blocking-rule replication (several minutes). A failing gate blocks the operation and prints the fix command — fix the code rather than bypassing; `--no-verify` is for genuine emergencies only, and if you use it, say so in the PR description. CI still runs the full CodeQL/Checkmarx/Codacy scans and the deep-fuzz campaign that are too heavy for local hooks.
+
 ## Review Process — Please Read
 
 **`main` currently has no required pull-request review, and CODEOWNERS is not enforced.**

@@ -36,6 +36,43 @@ Write-Host ">>> Building and Publishing Standalone Deltempo (GUI and CLI: win-x6
 Get-Process "deltempo_cli", "Deltempo" -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
 Start-Sleep -Milliseconds 300
 
+function Patch-DirectWriteForwarderEntry([string]$ExePath) {
+    # .NET 11 moved DirectWriteForwarder.dll from native/ to lib/ in the
+    # WindowsDesktop runtime pack, so the single-file bundler records it as
+    # a managed assembly (bundle entry type 1). The file is mixed-mode
+    # (CLR header present, no exports), so the host's managed load from the
+    # bundle dies with BadImageFormatException in WPF ApplicationInit and
+    # the GUI never opens - while the identical bytes load fine loose
+    # (multi-file publish, framework-dependent build). Flip the entry type
+    # to NativeBinary (2), the value every real native lib carries
+    # (wpfgfx_cor3.dll etc.), so the host extracts and LoadLibrary's it.
+    # Entry layout in the bundle header: [type:1][pathLength:1][path bytes]
+    # - the deps.json text occurrence is discriminated by the same check.
+    # Asserts exactly one patched entry: if a future SDK fixes the
+    # classification (or changes the format), this fails the build instead
+    # of silently shipping a broken or double-patched binary.
+    $latin1 = [System.Text.Encoding]::GetEncoding(28591)
+    $bytes = [System.IO.File]::ReadAllBytes($ExePath)
+    $text = $latin1.GetString($bytes)
+    $needle = "DirectWriteForwarder.dll"
+    $patched = 0
+    $idx = 0
+    while ($true) {
+        $hit = $text.IndexOf($needle, $idx, [StringComparison]::Ordinal)
+        if ($hit -lt 0) { break }
+        if ($hit -ge 2 -and $bytes[$hit - 1] -eq 24 -and $bytes[$hit - 2] -eq 1) {
+            $bytes[$hit - 2] = 2
+            $patched++
+        }
+        $idx = $hit + 1
+    }
+    if ($patched -ne 1) {
+        throw "DirectWriteForwarder bundle patch expected exactly 1 entry in $ExePath, found $patched - bundle format may have changed; investigate before shipping."
+    }
+    [System.IO.File]::WriteAllBytes($ExePath, $bytes)
+    Write-Host ">>> Patched DirectWriteForwarder bundle entry to NativeBinary in $ExePath" -ForegroundColor DarkYellow
+}
+
 function Safe-CopyExecutable($src, $dst) {
     if (Test-Path $dst) {
         $oldFile = "$dst.old"
@@ -90,6 +127,9 @@ function Publish-App([string]$Project, [string]$Rid, [string]$StageDir, [string]
         "-p:SourceRevisionId=$sha" `
         -o $StageDir
     if ($LASTEXITCODE -ne 0) { throw "Publish failed for $ExeName ($Rid)." }
+    # GUI single-file bundles need the DirectWriteForwarder entry-type patch
+    # (see Patch-DirectWriteForwarderEntry); CLI bundles don't load WPF.
+    if ($ExeName -eq "Deltempo.exe") { Patch-DirectWriteForwarderEntry "$StageDir\$ExeName" }
     Safe-CopyExecutable "$StageDir\$ExeName" "$distDir\$FinalName"
 }
 
