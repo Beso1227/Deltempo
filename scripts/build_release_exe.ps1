@@ -7,9 +7,14 @@
 #   .\scripts\build_release_exe.ps1
 #   .\scripts\build_release_exe.ps1 -SignCertPath .\cert.pfx -SignCertPassword pw
 #
-# win-x64 is what lands at the repo root and in dist\. win-arm64 is written to
-# publish_arm64 / publish_cli_arm64 as Deltempo-arm64.exe and
-# deltempo_cli-arm64.exe.
+# FIXED DESTINATION: dist\ is the only place final artifacts ever land -
+# Deltempo.exe, deltempo_cli.exe, Deltempo-arm64.exe, deltempo_cli-arm64.exe,
+# the MSIX packages, checksums.sha256 and integrity.json. Publish staging
+# happens in dist\.stage-* subfolders and is removed when the build finishes.
+# Legacy duplicate locations (repo-root exes, publish\, publish_cli\,
+# publish_arm64\, publish_cli_arm64\) are deleted at the start of every run
+# so there is always exactly one copy of what was built. The release
+# workflow (.github/workflows/release.yml) already consumes dist\ only.
 # ==============================================================================
 
 [CmdletBinding()]
@@ -43,119 +48,110 @@ function Safe-CopyExecutable($src, $dst) {
     Remove-Item -Path "$dst.old" -Force -ErrorAction SilentlyContinue
 }
 
+# ---------------------------------------------------------------------------
+# Single fixed destination: dist\. Everything final lands there, and only
+# there. Remove legacy duplicate copies and any previous run's finals /
+# staging leftovers so dist\ always mirrors exactly what this build made.
+# ---------------------------------------------------------------------------
+$distDir = "$projectRoot\dist"
+New-Item -ItemType Directory -Force -Path $distDir | Out-Null
+
+foreach ($legacyDir in @("publish", "publish_cli", "publish_arm64", "publish_cli_arm64")) {
+    $legacyPath = Join-Path $projectRoot $legacyDir
+    if (Test-Path $legacyPath) {
+        Write-Host ">>> Removing legacy duplicate build folder: $legacyDir" -ForegroundColor DarkYellow
+        Remove-Item -Path $legacyPath -Recurse -Force
+    }
+}
+foreach ($legacyExe in @("Deltempo.exe", "deltempo_cli.exe")) {
+    $legacyPath = Join-Path $projectRoot $legacyExe
+    if (Test-Path $legacyPath) {
+        Write-Host ">>> Removing legacy duplicate copy: $legacyExe (repo root)" -ForegroundColor DarkYellow
+        Remove-Item -Path $legacyPath -Force
+    }
+}
+foreach ($stale in @("Deltempo.exe", "deltempo_cli.exe", "Deltempo-arm64.exe", "deltempo_cli-arm64.exe", "checksums.sha256", "integrity.json")) {
+    Remove-Item -Path (Join-Path $distDir $stale) -Force -ErrorAction SilentlyContinue
+}
+Get-ChildItem -Path $distDir -Filter "Deltempo-*.msix" -File -ErrorAction SilentlyContinue | Remove-Item -Force
+Get-ChildItem -Path $distDir -Directory -Filter ".stage-*" -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force
+Get-ChildItem -Path $distDir -Directory -Filter "msix_stage_*" -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force
+
+function Publish-App([string]$Project, [string]$Rid, [string]$StageDir, [string]$ExeName, [string]$FinalName) {
+    if (Test-Path $StageDir) { Remove-Item -Path $StageDir -Recurse -Force }
+    Write-Host ">>> Publishing [$Rid] $ExeName -> dist\$FinalName (staging: $StageDir)..." -ForegroundColor Cyan
+    dotnet publish $Project `
+        -c Release `
+        -r $Rid `
+        --self-contained true `
+        /p:PublishSingleFile=true `
+        /p:IncludeNativeLibrariesForSelfExtract=true `
+        /p:EnableCompressionInSingleFile=true `
+        "-p:SourceRevisionId=$sha" `
+        -o $StageDir
+    if ($LASTEXITCODE -ne 0) { throw "Publish failed for $ExeName ($Rid)." }
+    Safe-CopyExecutable "$StageDir\$ExeName" "$distDir\$FinalName"
+}
+
 $sha = (git rev-parse HEAD).Trim()
 
-# win-x64 is the primary/supported target and is what lands at the repo root and in
-# dist/. win-arm64 is built alongside it so Windows-on-ARM devices get a native
-# binary instead of running the x64 one under emulation. Both are single-file and
-# self-contained; neither requires the .NET runtime on the target machine.
-$architectures = @(
-    @{ Rid = 'win-x64';  Suffix = 'x64' }
-    @{ Rid = 'win-arm64'; Suffix = 'arm64' }
-)
+# win-x64 is the primary/supported target; win-arm64 is built alongside it so
+# Windows-on-ARM devices get a native binary instead of running the x64 one
+# under emulation. Both are single-file and self-contained; neither requires
+# the .NET runtime on the target machine.
+$guiStageX64   = "$distDir\.stage-gui-x64"
+$guiStageArm64 = "$distDir\.stage-gui-arm64"
+$cliStageX64   = "$distDir\.stage-cli-x64"
+$cliStageArm64 = "$distDir\.stage-cli-arm64"
 
-foreach ($arch in $architectures) {
-    $outDir = if ($arch.Suffix -eq 'x64') { "$projectRoot\publish" } else { "$projectRoot\publish_$($arch.Suffix)" }
+# GUI binaries
+Publish-App "src/Deltempo.App.Wpf/WinTempCleaner.csproj" "win-x64"   $guiStageX64   "Deltempo.exe"     "Deltempo.exe"
+Publish-App "src/Deltempo.App.Wpf/WinTempCleaner.csproj" "win-arm64" $guiStageArm64 "Deltempo.exe"     "Deltempo-arm64.exe"
 
-    # 1. Publish self-contained single-file GUI binary
-    Write-Host ">>> Publishing GUI Standalone [$($arch.Rid)] (Deltempo.exe) with SourceRevisionId $sha..." -ForegroundColor Cyan
-    dotnet publish src/Deltempo.App.Wpf/WinTempCleaner.csproj `
-        -c Release `
-        -r $arch.Rid `
-        --self-contained true `
-        /p:PublishSingleFile=true `
-        /p:IncludeNativeLibrariesForSelfExtract=true `
-        /p:EnableCompressionInSingleFile=true `
-        "-p:SourceRevisionId=$sha" `
-        -o $outDir
-    if ($LASTEXITCODE -ne 0) { throw "GUI publish failed for $($arch.Rid)." }
+# CLI binaries
+Publish-App "src/Deltempo.Cli/Deltempo.Cli.csproj"       "win-x64"   $cliStageX64   "deltempo_cli.exe" "deltempo_cli.exe"
+Publish-App "src/Deltempo.Cli/Deltempo.Cli.csproj"       "win-arm64" $cliStageArm64 "deltempo_cli.exe" "deltempo_cli-arm64.exe"
 
-    if ($arch.Suffix -eq 'x64') {
-        Safe-CopyExecutable "$outDir\Deltempo.exe" "$projectRoot\Deltempo.exe"
-    }
-    else {
-        # Keep the non-primary architecture in a clearly named file so it can never be
-        # mistaken for the x64 build when uploading release assets.
-        Copy-Item "$outDir\Deltempo.exe" "$outDir\Deltempo-$($arch.Suffix).exe" -Force
-    }
-}
-
-foreach ($arch in $architectures) {
-    $cliOutDir = if ($arch.Suffix -eq 'x64') { "$projectRoot\publish_cli" } else { "$projectRoot\publish_cli_$($arch.Suffix)" }
-
-    # 2. Publish self-contained single-file CLI binary
-    Write-Host ">>> Publishing CLI Standalone [$($arch.Rid)] (deltempo_cli.exe)..." -ForegroundColor Cyan
-    dotnet publish src/Deltempo.Cli/Deltempo.Cli.csproj `
-        -c Release `
-        -r $arch.Rid `
-        --self-contained true `
-        /p:PublishSingleFile=true `
-        /p:IncludeNativeLibrariesForSelfExtract=true `
-        /p:EnableCompressionInSingleFile=true `
-        "-p:SourceRevisionId=$sha" `
-        -o $cliOutDir
-    if ($LASTEXITCODE -ne 0) { throw "CLI publish failed for $($arch.Rid)." }
-
-    if ($arch.Suffix -eq 'x64') {
-        Safe-CopyExecutable "$cliOutDir\deltempo_cli.exe" "$projectRoot\deltempo_cli.exe"
-        Safe-CopyExecutable "$cliOutDir\deltempo_cli.exe" "$projectRoot\publish\deltempo_cli.exe"
-    }
-    else {
-        Copy-Item "$cliOutDir\deltempo_cli.exe" "$cliOutDir\deltempo_cli-$($arch.Suffix).exe" -Force
-    }
-}
-
-# Verify generated executables
-$guiItem = Get-Item "$projectRoot\Deltempo.exe"
-$cliItem = Get-Item "$projectRoot\deltempo_cli.exe"
+# Verify generated executables (in the fixed destination only)
+$guiItem = Get-Item "$distDir\Deltempo.exe"
+$cliItem = Get-Item "$distDir\deltempo_cli.exe"
 
 Write-Host "SUCCESS: Standalone executables updated successfully!" -ForegroundColor Green
 Write-Host ("   GUI Standalone: {0} ({1:N2} MB)" -f $guiItem.FullName, ($guiItem.Length / 1MB))
 Write-Host ("   CLI Standalone: {0} ({1:N2} MB)" -f $cliItem.FullName, ($cliItem.Length / 1MB))
 
-# Compute SHA-256 for release verification
+# Compute SHA-256 for release verification and generate integrity manifests
+# for the fixed destination.
 $sha256 = (Get-FileHash $guiItem.FullName -Algorithm SHA256).Hash.ToLower()
 Write-Host "   SHA-256 (Deltempo.exe): $sha256"
-"$sha256  Deltempo.exe" | Out-File -FilePath "$projectRoot\publish\checksums.sha256" -Encoding utf8 -Force
-
 if (Test-Path "$projectRoot\scripts\generate_checksums.ps1") {
-    & "$projectRoot\scripts\generate_checksums.ps1" -TargetDir "$projectRoot\publish"
+    & "$projectRoot\scripts\generate_checksums.ps1" -TargetDir $distDir
 }
 
-# 4. Synchronize dist folder
-if (Test-Path "$projectRoot\dist") {
-    Write-Host ">>> Synchronizing dist directory..." -ForegroundColor Cyan
-    Safe-CopyExecutable "$projectRoot\publish\Deltempo.exe" "$projectRoot\dist\Deltempo.exe"
-    Safe-CopyExecutable "$projectRoot\publish_cli\deltempo_cli.exe" "$projectRoot\dist\deltempo_cli.exe"
-    if (Test-Path "$projectRoot\publish_arm64\Deltempo-arm64.exe") {
-        Copy-Item "$projectRoot\publish_arm64\Deltempo-arm64.exe" "$projectRoot\dist\Deltempo-arm64.exe" -Force
-    }
-    if (Test-Path "$projectRoot\publish_cli_arm64\deltempo_cli-arm64.exe") {
-        Copy-Item "$projectRoot\publish_cli_arm64\deltempo_cli-arm64.exe" "$projectRoot\dist\deltempo_cli-arm64.exe" -Force
-    }
-    if (Test-Path "$projectRoot\scripts\generate_checksums.ps1") {
-        & "$projectRoot\scripts\generate_checksums.ps1" -TargetDir "$projectRoot\dist"
-    }
-}
-
-# 5. Package the MSIX alongside the portable exe.
-# The portable single-file remains the primary artefact; the MSIX is the optional
-# installable channel (Start-menu entry, auto-update via the store feed).
+# Package the MSIX alongside the portable exes, staging payloads from the
+# per-arch GUI staging folders (removed below once packaging is done).
+# The portable single-file remains the primary artefact; the MSIX is the
+# optional installable channel (Start-menu entry, auto-update via store feed).
 if (Test-Path "$projectRoot\scripts\build_msix.ps1") {
     Write-Host ">>> Packaging MSIX (x64 + arm64)..." -ForegroundColor Cyan
 
-    # Only pass signing material when it is actually supplied; otherwise build_msix.ps1
-    # deliberately leaves the package unsigned rather than failing.
-    $msixParams = @{ OutputDir = "$projectRoot\dist" }
+    # Only pass signing material when it is actually supplied; otherwise
+    # build_msix.ps1 deliberately leaves the package unsigned rather than failing.
+    $msixParams = @{ OutputDir = $distDir }
     if ($SignCertPath) { $msixParams.SignCertPath = $SignCertPath }
     if ($SignCertPassword) { $msixParams.SignCertPassword = $SignCertPassword }
 
-    foreach ($arch in $architectures) {
-        $payload = if ($arch.Suffix -eq 'x64') { "$projectRoot\publish" } else { "$projectRoot\publish_$($arch.Suffix)" }
-        & "$projectRoot\scripts\build_msix.ps1" -PayloadDir $payload -Architecture $arch.Suffix @msixParams
-        if ($LASTEXITCODE -ne 0) { throw "MSIX packaging failed for $($arch.Suffix)." }
-    }
+    & "$projectRoot\scripts\build_msix.ps1" -PayloadDir $guiStageX64 -Architecture x64 @msixParams
+    if ($LASTEXITCODE -ne 0) { throw "MSIX packaging failed for x64." }
+    & "$projectRoot\scripts\build_msix.ps1" -PayloadDir $guiStageArm64 -Architecture arm64 @msixParams
+    if ($LASTEXITCODE -ne 0) { throw "MSIX packaging failed for arm64." }
 }
 
+# Staging has served its purpose: dist\ keeps final artifacts only.
+foreach ($stageDir in @($guiStageX64, $guiStageArm64, $cliStageX64, $cliStageArm64)) {
+    Remove-Item -Path $stageDir -Recurse -Force -ErrorAction SilentlyContinue
+}
+Get-ChildItem -Path $distDir -Directory -Filter "msix_stage_*" -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force
+
 Write-Host ""
-Write-Host "SUCCESS: All standalone binaries are freshly built and synchronized!" -ForegroundColor Green
+Write-Host "SUCCESS: All standalone binaries are freshly built in dist\ and synchronized!" -ForegroundColor Green
