@@ -42,7 +42,7 @@ jobs:
       - name: Setup .NET SDK
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
-          dotnet-version: '10.0.x'
+          dotnet-version: '11.0.x'
           cache: true
           cache-dependency-path: '**/Directory.Packages.props'
 
@@ -62,7 +62,7 @@ jobs:
       - name: Run the deep fuzz campaign
         shell: pwsh
         run: |
-          $testExe = "tests/Deltempo.Tests/bin/Release/net10.0-windows/Deltempo.Tests.exe"
+          $testExe = "tests/Deltempo.Tests/bin/Release/net11.0-windows/Deltempo.Tests.exe"
           if (-not (Test-Path $testExe)) {
             Write-Error "::error::MTP test executable not found at $testExe."
             exit 1

@@ -10,7 +10,7 @@ rem application is built once and invoked directly, matching
 rem .github/workflows/ci.yml. dotnet-coverage treats the first argument after
 rem `collect` as the child command, so it is given one simple command.
 setlocal
-set "TEST_EXE=tests\Deltempo.Tests\bin\Release\net10.0-windows\Deltempo.Tests.exe"
+set "TEST_EXE=tests\Deltempo.Tests\bin\Release\net11.0-windows\Deltempo.Tests.exe"
 
 dotnet build tests\Deltempo.Tests\Deltempo.Tests.csproj -c Release --nologo -v q || exit /b 1
 if not exist "%TEST_EXE%" (

@@ -6,19 +6,19 @@ Pinned build governance — single source of truth, do not override per-project:
 
 | Guardrail | Value | Source |
 | --- | --- | --- |
-| .NET SDK | `10.0.401` (`rollForward: latestFeature`, `allowPrerelease: false`) | `global.json` |
+| .NET SDK | `11.0.101` (`rollForward: latestFeature`, `allowPrerelease: false`) | `global.json` |
 | Central Package Management | `ManagePackageVersionsCentrally=true` | `Directory.Packages.props` |
 | Nullable / Warnings-as-errors / Deterministic | `true` / `true` / `true` | `Directory.Build.props` |
 | Version | `4.1.0` | `Directory.Build.props` |
 
 ### Recorded baseline (before Phase 1 hot-path work)
 
-Captured on SDK `10.0.401`, Windows, `-c Release`:
+Captured on .NET 10 (pre-upgrade baseline), Windows, `-c Release`:
 
 ```powershell
 dotnet build deltempo.sln -c Release          # 0 Warning(s), 0 Error(s)
 # MTP: the .NET 10 SDK cannot drive xunit.v3 via `dotnet test`; invoke the test exe.
-./tests/Deltempo.Tests/bin/Release/net10.0-windows/Deltempo.Tests.exe --filter "Category!=Benchmark&Category!=FuzzDeep"
+./tests/Deltempo.Tests/bin/Release/net11.0-windows/Deltempo.Tests.exe --filter "Category!=Benchmark&Category!=FuzzDeep"
 ```
 
 | Metric | Baseline |
@@ -36,7 +36,7 @@ direction is a regression. Benchmarks are excluded from CI (`Category!=Benchmark
 run explicitly:
 
 ```powershell
-./tests/Deltempo.Tests/bin/Release/net10.0-windows/Deltempo.Tests.exe --filter "Category=Benchmark"
+./tests/Deltempo.Tests/bin/Release/net11.0-windows/Deltempo.Tests.exe --filter "Category=Benchmark"
 ```
 
 Vulnerability and currency audits both run read-only in CI (`dotnet list package --vulnerable`,

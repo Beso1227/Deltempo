@@ -15,7 +15,7 @@ namespace Deltempo.Tests;
 ///
 /// <para>
 /// The test command matters because xunit.v3 runs on Microsoft.Testing.Platform:
-/// on the .NET 10 SDK <c>dotnet test</c> is rejected outright ("Testing with VSTest
+/// on the .NET 11 SDK <c>dotnet test</c> is rejected outright ("Testing with VSTest
 /// target is no longer supported"). The release workflow shipped with the broken
 /// invocation, so every tag push failed at "Run Tests" while CI - which invokes the
 /// test executable directly - stayed green.
@@ -74,10 +74,10 @@ public class DocumentationConsistencyTests
         }
 
         Assert.True(offenders.Count == 0,
-            "`dotnet test` cannot drive xunit.v3 on the .NET 10 SDK. These files still tell the " +
+            "`dotnet test` cannot drive xunit.v3 on the .NET 11 SDK. These files still tell the " +
             "reader to run it: " + string.Join(", ", offenders) +
             ". Use: dotnet build tests/Deltempo.Tests/Deltempo.Tests.csproj -c Release, then run " +
-            "tests/Deltempo.Tests/bin/Release/net10.0-windows/Deltempo.Tests.exe (see docs/TESTING.md).");
+            "tests/Deltempo.Tests/bin/Release/net11.0-windows/Deltempo.Tests.exe (see docs/TESTING.md).");
     }
 
     [Theory]
@@ -90,8 +90,8 @@ public class DocumentationConsistencyTests
         var text = File.ReadAllText(Path.Combine(RepoRoot(), workflow));
 
         Assert.False(Regex.IsMatch(text, @"run:\s*dotnet\s+test"),
-            $"{workflow} runs `dotnet test`, which cannot drive xunit.v3 on the .NET 10 SDK. " +
-            "Invoke tests/Deltempo.Tests/bin/Release/net10.0-windows/Deltempo.Tests.exe instead.");
+            $"{workflow} runs `dotnet test`, which cannot drive xunit.v3 on the .NET 11 SDK. " +
+            "Invoke tests/Deltempo.Tests/bin/Release/net11.0-windows/Deltempo.Tests.exe instead.");
         Assert.True(text.Contains("Deltempo.Tests.exe"),
             $"{workflow} must invoke the MTP test executable directly.");
     }

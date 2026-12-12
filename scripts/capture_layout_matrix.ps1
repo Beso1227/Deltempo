@@ -14,7 +14,7 @@
 #>
 [CmdletBinding()]
 param(
-    [string]$Exe  = (Join-Path $PSScriptRoot "..\bin\Release\net10.0-windows\Deltempo.exe"),
+    [string]$Exe  = (Join-Path $PSScriptRoot "..\bin\Release\net11.0-windows\Deltempo.exe"),
     [string]$Out  = (Join-Path $PSScriptRoot "..\artifacts\ui"),
     [object[]]$Sizes = @()
 )

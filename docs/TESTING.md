@@ -36,14 +36,14 @@ Because Deltempo is a Windows maintenance and deletion utility operating near se
 
 Run all functional, security, and architectural tests (excluding timing benchmarks).
 
-Because the test project targets net10.0-windows on Microsoft.Testing.Platform, the
+Because the test project targets net11.0-windows on Microsoft.Testing.Platform, the
 .NET 10 SDK's `dotnet test` cannot drive it — the VSTest bridge is rejected outright
 ("Testing with VSTest target is no longer supported"). Build once, then invoke the
 test executable directly, exactly as `.github/workflows/ci.yml` does:
 
 ```powershell
 dotnet build tests/Deltempo.Tests/Deltempo.Tests.csproj -c Release --no-restore
-./tests/Deltempo.Tests/bin/Release/net10.0-windows/Deltempo.Tests.exe --filter "Category!=Benchmark&Category!=FuzzDeep"
+./tests/Deltempo.Tests/bin/Release/net11.0-windows/Deltempo.Tests.exe --filter "Category!=Benchmark&Category!=FuzzDeep"
 ```
 
 The style gate must be run the same way CI runs it, against the solution:
@@ -66,7 +66,7 @@ run reports clean while CI fails. This has happened.
 Run throughput and memory engine benchmarks explicitly:
 
 ```powershell
-./tests/Deltempo.Tests/bin/Release/net10.0-windows/Deltempo.Tests.exe --filter "Category=Benchmark"
+./tests/Deltempo.Tests/bin/Release/net11.0-windows/Deltempo.Tests.exe --filter "Category=Benchmark"
 ```
 
 ### 3.3 Path Canonicalizer Fuzz Campaigns
@@ -84,16 +84,16 @@ must never disagree about what is being deleted), never return null, and never t
 blank input into a live path. A failure prints the exact input, and the fixed seed
 (`0x5EED_2024`) makes it reproducible.
 
-Because the test project targets net10.0-windows on Microsoft.Testing.Platform,
+Because the test project targets net11.0-windows on Microsoft.Testing.Platform,
 campaigns run via the built test executable (matching `.github/workflows/ci.yml`),
 not `dotnet test`:
 
 ```powershell
 dotnet build tests/Deltempo.Tests/Deltempo.Tests.csproj -c Release --no-restore
 # Standard campaign (100k cases, Category=Fuzz - also runs in CI via Category!=Benchmark&Category!=FuzzDeep)
-./tests/Deltempo.Tests/bin/Release/net10.0-windows/Deltempo.Tests.exe --filter "Category=Fuzz"
+./tests/Deltempo.Tests/bin/Release/net11.0-windows/Deltempo.Tests.exe --filter "Category=Fuzz"
 # Deep campaign (1M cases, Category=FuzzDeep - local runs, excluded from CI)
-./tests/Deltempo.Tests/bin/Release/net10.0-windows/Deltempo.Tests.exe --filter "Category=FuzzDeep"
+./tests/Deltempo.Tests/bin/Release/net11.0-windows/Deltempo.Tests.exe --filter "Category=FuzzDeep"
 ```
 
 ### 3.4 Running with Code Coverage
@@ -104,7 +104,7 @@ external tool install is involved:
 
 ```powershell
 dotnet build tests/Deltempo.Tests/Deltempo.Tests.csproj -c Release --no-restore
-./tests/Deltempo.Tests/bin/Release/net10.0-windows/Deltempo.Tests.exe `
+./tests/Deltempo.Tests/bin/Release/net11.0-windows/Deltempo.Tests.exe `
   --filter "Category!=Benchmark&Category!=FuzzDeep" `
   --coverage `
   --coverage-output-format cobertura `

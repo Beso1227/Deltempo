@@ -76,7 +76,7 @@ Dependencies are flat and one-directional: both front ends and the tests referen
 dotnet build deltempo.sln -c Release
 dotnet format deltempo.sln --verify-no-changes --no-restore
 dotnet build tests\Deltempo.Tests\Deltempo.Tests.csproj -c Release
-tests\Deltempo.Tests\bin\Release\net10.0-windows\Deltempo.Tests.exe --filter "Category!=Benchmark&Category!=FuzzDeep"
+tests\Deltempo.Tests\bin\Release\net11.0-windows\Deltempo.Tests.exe --filter "Category!=Benchmark&Category!=FuzzDeep"
 pwsh -ExecutionPolicy Bypass -File scripts\build_release_exe.ps1   # publish\Deltempo.exe + deltempo_cli.exe
 ```
 

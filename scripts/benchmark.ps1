@@ -18,7 +18,7 @@ Write-Host ""
 # xunit.v3 runs on Microsoft.Testing.Platform. On the .NET 10 SDK `dotnet test`
 # cannot drive it ("Testing with VSTest target is no longer supported"), so the
 # test executable is invoked directly, exactly as .github/workflows/ci.yml does.
-$testExe = "tests\Deltempo.Tests\bin\Release\net10.0-windows\Deltempo.Tests.exe"
+$testExe = "tests\Deltempo.Tests\bin\Release\net11.0-windows\Deltempo.Tests.exe"
 if (-not (Test-Path $testExe)) {
     Write-Error "Test executable not found at $testExe - build failed?"
     exit 1

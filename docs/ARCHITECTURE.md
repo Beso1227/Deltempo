@@ -15,7 +15,7 @@ commands that gate a change, see [`PROJECT_MAP.md`](../PROJECT_MAP.md).
   CLI              src/Deltempo.Cli          deltempo_cli.exe: JSON output, exit codes
                                 |
                                 v
-  Deltempo.Core    src/Deltempo.Core         net10.0-windows (assembly WinTempCleaner)
+  Deltempo.Core    src/Deltempo.Core         net11.0-windows (assembly WinTempCleaner)
     Safety         PathSecurity, ProtectionPolicy, FileSafetyEngine
     Cleaning       CleanupPlanner, CleanupExecutor, CleanupTransaction
     Scanning       native and USN scanners, volume scan coordinator, top files
@@ -34,7 +34,7 @@ commands that gate a change, see [`PROJECT_MAP.md`](../PROJECT_MAP.md).
 
 ### 2.1 Core Engine (`src/Deltempo.Core/`)
 
-* **No Shell Dependency**: No cleaning, scanning, safety or update type references a window, a view or a XAML control, so the same code runs headless under the CLI and under automation. Core is not UI-free at the project level: it targets `net10.0-windows` with `UseWPF=true` because it hosts the shared MVVM types in `src/Deltempo.Core/ViewModels/` (`ViewModelBase` derives from CommunityToolkit.Mvvm and uses `System.Windows.Input.ICommand`) together with the two WPF view models. Deterministic rules never consult UI state, and no safety decision is reachable from a view model.
+* **No Shell Dependency**: No cleaning, scanning, safety or update type references a window, a view or a XAML control, so the same code runs headless under the CLI and under automation. Core is not UI-free at the project level: it targets `net11.0-windows` with `UseWPF=true` because it hosts the shared MVVM types in `src/Deltempo.Core/ViewModels/` (`ViewModelBase` derives from CommunityToolkit.Mvvm and uses `System.Windows.Input.ICommand`) together with the two WPF view models. Deterministic rules never consult UI state, and no safety decision is reachable from a view model.
 * **Deterministic Execution**: All safety evaluations are algorithmic and rule-based. AI intelligence reports, heuristics, or external telemetry can flag files for review but can **never** override deterministic safety rules or whitelist policies.
 * **Fail-Closed Principle**: Unrecognized file formats, inaccessible paths, or ambiguous attributes default unconditionally to `SafetyRiskTier.Unknown` and are preserved.
 

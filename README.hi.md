@@ -498,7 +498,7 @@ dotnet format deltempo.sln --verify-no-changes --no-restore
 # चला नहीं सकता ("Testing with VSTest target is no longer supported")। एक बार बिल्ड करें,
 # फिर टेस्ट एक्ज़ीक्यूटेबल को सीधे कॉल करें।
 dotnet build tests/Deltempo.Tests/Deltempo.Tests.csproj -c Release
-./tests/Deltempo.Tests/bin/Release/net10.0-windows/Deltempo.Tests.exe --filter "Category!=Benchmark"
+./tests/Deltempo.Tests/bin/Release/net11.0-windows/Deltempo.Tests.exe --filter "Category!=Benchmark"
 
 # स्टैंडअलोन सिंगल-फ़ाइल रिलीज़ बाइनरी (GUI और CLI) पैकेज करें
 pwsh -ExecutionPolicy Bypass -File scripts/build_release_exe.ps1

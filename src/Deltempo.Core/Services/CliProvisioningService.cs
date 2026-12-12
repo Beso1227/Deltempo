@@ -150,8 +150,8 @@ public static class CliProvisioningService
         {
             foreach (string relative in new[]
             {
-                Path.Combine("Cli", "bin", "Debug", "net10.0-windows", "win-x64"),
-                Path.Combine("Cli", "bin", "Release", "net10.0-windows", "win-x64")
+                Path.Combine("Cli", "bin", "Debug", "net11.0-windows", "win-x64"),
+                Path.Combine("Cli", "bin", "Release", "net11.0-windows", "win-x64")
             })
             {
                 yield return Path.Combine(repoRoot, relative);

@@ -53,7 +53,7 @@ git clone https://github.com/Beso1227/Deltempo.git
 cd Deltempo
 dotnet build deltempo.sln -c Release
 dotnet build tests/Deltempo.Tests/Deltempo.Tests.csproj -c Release
-./Tests/Deltempo.Tests/bin/Release/net10.0-windows/Deltempo.Tests.exe --filter "Category!=Benchmark&Category!=FuzzDeep"
+./Tests/Deltempo.Tests/bin/Release/net11.0-windows/Deltempo.Tests.exe --filter "Category!=Benchmark&Category!=FuzzDeep"
 ```
 ## Where Deltempo Fits
 

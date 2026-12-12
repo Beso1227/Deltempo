@@ -498,7 +498,7 @@ dotnet format deltempo.sln --verify-no-changes --no-restore
 # .NET 10 ne peut pas prendre en charge ("Testing with VSTest target is no longer
 # supported"). Construire une fois, puis invoquer directement l'exécutable de tests.
 dotnet build tests/Deltempo.Tests/Deltempo.Tests.csproj -c Release
-./tests/Deltempo.Tests/bin/Release/net10.0-windows/Deltempo.Tests.exe --filter "Category!=Benchmark"
+./tests/Deltempo.Tests/bin/Release/net11.0-windows/Deltempo.Tests.exe --filter "Category!=Benchmark"
 
 # Packager les binaires de release autonomes en fichier unique (GUI et CLI)
 pwsh -ExecutionPolicy Bypass -File scripts/build_release_exe.ps1

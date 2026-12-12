@@ -498,7 +498,7 @@ dotnet format deltempo.sln --verify-no-changes --no-restore
 # حزمة .NET 10 SDK تشغيله ("Testing with VSTest target is no longer supported"). ابنِ
 # المشروع مرة واحدة، ثم استدعِ الملف التنفيذي للاختبارات مباشرةً.
 dotnet build tests/Deltempo.Tests/Deltempo.Tests.csproj -c Release
-./tests/Deltempo.Tests/bin/Release/net10.0-windows/Deltempo.Tests.exe --filter "Category!=Benchmark"
+./tests/Deltempo.Tests/bin/Release/net11.0-windows/Deltempo.Tests.exe --filter "Category!=Benchmark"
 
 # تغليف ثنائيات الإصدار المستقلة أحادية الملف (GUI وCLI)
 pwsh -ExecutionPolicy Bypass -File scripts/build_release_exe.ps1

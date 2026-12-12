@@ -51,7 +51,7 @@ Every official release artifact is verified through automated pipelines:
 
    ```powershell
    dotnet build tests/Deltempo.Tests/Deltempo.Tests.csproj -c Release
-   ./tests/Deltempo.Tests/bin/Release/net10.0-windows/Deltempo.Tests.exe --filter "Category!=Benchmark&Category!=FuzzDeep"
+   ./tests/Deltempo.Tests/bin/Release/net11.0-windows/Deltempo.Tests.exe --filter "Category!=Benchmark&Category!=FuzzDeep"
    ```
 
 2. Verify zero high or critical NuGet vulnerabilities:

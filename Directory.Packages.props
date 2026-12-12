@@ -19,16 +19,16 @@
          provider (root\Microsoft\Windows\Storage). System.Management is the supported
          managed client for it; PowerShell child processes per telemetry refresh would
          cost a second of UI latency and a process per call. -->
-    <PackageVersion Include="System.Management" Version="11.0.0" />
+    <PackageVersion Include="System.Management" Version="11.0.1" />
     <PackageVersion Include="coverlet.collector" Version="10.1.1" />
-    <PackageVersion Include="Microsoft.CodeAnalysis.NetAnalyzers" Version="11.0.100" />
-    <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
+    <PackageVersion Include="Microsoft.CodeAnalysis.NetAnalyzers" Version="11.0.101" />
+    <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
     <!-- MTP-native coverage extension. Replaces the VSTest-only coverlet.collector path,
          which dotnet test cannot reach on .NET 10. -->
     <PackageVersion Include="Microsoft.Testing.Extensions.CodeCoverage" Version="18.12.0" />
     <PackageVersion Include="xunit.v3" Version="4.0.4" />
     <!-- BuildTools still ships makeappx.exe / signtool.exe for the WPF MSIX. -->
-    <PackageVersion Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.28000.2957" />
+    <PackageVersion Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.28000.3231" />
   </ItemGroup>
 
 </Project>

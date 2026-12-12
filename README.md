@@ -516,7 +516,7 @@ dotnet format deltempo.sln --verify-no-changes --no-restore
 # cannot drive ("Testing with VSTest target is no longer supported"). Build once,
 # then invoke the test executable directly.
 dotnet build tests/Deltempo.Tests/Deltempo.Tests.csproj -c Release
-./tests/Deltempo.Tests/bin/Release/net10.0-windows/Deltempo.Tests.exe --filter "Category!=Benchmark&Category!=FuzzDeep"
+./tests/Deltempo.Tests/bin/Release/net11.0-windows/Deltempo.Tests.exe --filter "Category!=Benchmark&Category!=FuzzDeep"
 
 # Package the standalone single-file release binaries (GUI & CLI)
 pwsh -ExecutionPolicy Bypass -File scripts/build_release_exe.ps1
