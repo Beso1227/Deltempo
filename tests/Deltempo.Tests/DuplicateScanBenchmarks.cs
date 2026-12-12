@@ -59,7 +59,7 @@ public class DuplicateScanBenchmarks
             }
 
             var stopwatch = Stopwatch.StartNew();
-            var result = await DuplicateFileService.FindDuplicatesAsync([sandbox], minFileSizeBytes: 1);
+            var result = await DuplicateFileService.FindDuplicatesAsync([sandbox], minFileSizeBytes: 1, ct: TestContext.Current.CancellationToken);
             stopwatch.Stop();
 
             double seconds = Math.Max(stopwatch.Elapsed.TotalSeconds, 0.000001);

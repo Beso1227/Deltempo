@@ -47,7 +47,7 @@ public class AgentPlanTamperTests : IDisposable
         string recentFile = WriteFile("recent.tmp", DateTime.UtcNow); // inside the 24h shield
 
         var created = AgentPlanService.CreatePlan(
-            "test-scope", "Test Scope", new[] { _sandboxDir }, "test", plansDirectory: _plansDir);
+            "test-scope", "Test Scope", new[] { _sandboxDir }, "test", plansDirectory: _plansDir, cancellationToken: TestContext.Current.CancellationToken);
 
         // Forge the stored record: promote the shielded file to a permanent delete
         // with its current real metadata (the old plaintext-record attack).
@@ -66,7 +66,7 @@ public class AgentPlanTamperTests : IDisposable
         File.WriteAllText(recordPath, JsonSerializer.Serialize(forged));
 
         var result = await AgentPlanService.ExecutePlanAsync(
-            created.Record.PlanId, created.ConfirmationCode, "test", _plansDir);
+            created.Record.PlanId, created.ConfirmationCode, "test", _plansDir, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(recentFile), "A tampered record must not get a shielded file deleted.");
         Assert.False(File.Exists(oldFile), "The legitimately confirmed file should still execute.");
@@ -79,17 +79,17 @@ public class AgentPlanTamperTests : IDisposable
     {
         string file = WriteFile("junk.tmp", DateTime.UtcNow.AddDays(-3));
         var created = AgentPlanService.CreatePlan(
-            "test-scope", "Test Scope", new[] { _sandboxDir }, "test", plansDirectory: _plansDir);
+            "test-scope", "Test Scope", new[] { _sandboxDir }, "test", plansDirectory: _plansDir, cancellationToken: TestContext.Current.CancellationToken);
 
         for (int i = 0; i < 5; i++)
         {
             var wrong = await AgentPlanService.ExecutePlanAsync(
-                created.Record.PlanId, "WRONGCOD", "test", _plansDir);
+                created.Record.PlanId, "WRONGCOD", "test", _plansDir, cancellationToken: TestContext.Current.CancellationToken);
             Assert.Equal("BAD-CONFIRMATION", wrong.ErrorCode);
         }
 
         var locked = await AgentPlanService.ExecutePlanAsync(
-            created.Record.PlanId, created.ConfirmationCode, "test", _plansDir);
+            created.Record.PlanId, created.ConfirmationCode, "test", _plansDir, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.False(locked.Success);
         Assert.Equal("PLAN-LOCKED", locked.ErrorCode);
@@ -102,7 +102,7 @@ public class AgentPlanTamperTests : IDisposable
         string file = WriteFile("junk.tmp", DateTime.UtcNow.AddDays(-3));
         _ = file;
         var created = AgentPlanService.CreatePlan(
-            "test-scope", "Test Scope", new[] { _sandboxDir }, "test", plansDirectory: _plansDir);
+            "test-scope", "Test Scope", new[] { _sandboxDir }, "test", plansDirectory: _plansDir, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.False(string.IsNullOrWhiteSpace(created.Record.ConfirmationSaltHex));
         Assert.Equal(32, created.Record.ConfirmationSaltHex.Length);

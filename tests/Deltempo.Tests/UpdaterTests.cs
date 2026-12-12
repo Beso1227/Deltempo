@@ -615,7 +615,7 @@ public class UpdateTransactionCoordinatorTests
             journal.TransitionTo(TransactionState.Staged);
 
             var coordinator = new UpdateTransactionCoordinator(journal);
-            bool result = await coordinator.ExecuteAsync();
+            bool result = await coordinator.ExecuteAsync(ct: TestContext.Current.CancellationToken);
             Assert.False(result);
         }
         finally
@@ -660,7 +660,7 @@ public class UpdateTransactionCoordinatorTests
                 processExitTimeout: TimeSpan.FromMilliseconds(50),
                 pollInterval: TimeSpan.FromMilliseconds(10));
             // Should fail because caller PID (current process) won't exit within timeout
-            bool result = await coordinator.ExecuteAsync();
+            bool result = await coordinator.ExecuteAsync(ct: TestContext.Current.CancellationToken);
             Assert.False(result);
             Assert.Equal(TransactionState.Failed, journal.State);
         }
@@ -710,7 +710,7 @@ public class UpdateTransactionCoordinatorTests
             // `result == false || result == true`, which holds for every boolean and
             // could never fail. Now the outcome is pinned to the state it produced -
             // success must mean committed AND installed, failure must not mean committed.
-            bool result = await coordinator.ExecuteAsync();
+            bool result = await coordinator.ExecuteAsync(ct: TestContext.Current.CancellationToken);
 
             if (result)
             {
@@ -774,7 +774,7 @@ public class UpdateTransactionCoordinatorTests
                 journal,
                 healthCheckTimeout: TimeSpan.FromMilliseconds(50),
                 pollInterval: TimeSpan.FromMilliseconds(10));
-            _ = await coordinator.ExecuteAsync();
+            _ = await coordinator.ExecuteAsync(ct: TestContext.Current.CancellationToken);
 
             // The name of this test promises two things: the current executable is
             // renamed aside, and the staged copy is staged in its place. The old
@@ -883,7 +883,7 @@ public class AdversarialCleanupTests
             // appear in the planned actions.
             var plan = CleanupPlanner.CreatePlan(
                 "test", "Test", new[] { subDir }, "test",
-                apply24HourShield: false);
+                apply24HourShield: false, ct: TestContext.Current.CancellationToken);
 
             Assert.NotNull(plan);
             string junctionFull = Path.GetFullPath(junctionPath).TrimEnd('\\');
@@ -933,7 +933,7 @@ public class AdversarialCleanupTests
             // When the symlink exists, the exclusion must actually be asserted.
             var plan = CleanupPlanner.CreatePlan(
                 "test", "Test", new[] { tempDir }, "test",
-                apply24HourShield: false);
+                apply24HourShield: false, ct: TestContext.Current.CancellationToken);
 
             Assert.NotNull(plan);
             string symlinkFull = Path.GetFullPath(symlinkFile);
@@ -959,7 +959,7 @@ public class AdversarialCleanupTests
 
             var plan = CleanupPlanner.CreatePlan(
                 "test", "Test", new[] { tempDir }, "test",
-                apply24HourShield: false);
+                apply24HourShield: false, ct: TestContext.Current.CancellationToken);
 
             Assert.NotNull(plan);
             var action = Assert.Single(plan.Actions);

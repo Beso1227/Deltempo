@@ -39,7 +39,7 @@ the historical record and is not rewritten.
 
 | Metric | .NET 11 measurement |
 | --- | --- |
-| Build warnings / errors | **0 errors**; 196 warnings, all `xUnit1051` (deliberately demoted in the Tests csproj — see its governance comment) |
+| Build warnings / errors | **0 / 0** — the 196 former `xUnit1051` warnings were fixed at their call sites (`TestContext.Current.CancellationToken` threaded) and the Tests-csproj demotion removed the same day; see its governance comment |
 | Test suite (`Category!=Benchmark&Category!=FuzzDeep`) | **1989 total — 1986 passed, 0 failed, 3 skipped** (~21 s; two consecutive runs, identical counts). Pre-upgrade .NET 10 run on the same tree: identical counts — the upgrade changed no test outcomes |
 | Benchmarks (`Category=Benchmark`) | **5/5 passed** (~16 s): memory telemetry 0.4 s, duplicate scan 0.7 s, parallel clean 1.7 s, SHA-256/BLAKE3 comparison 2.3 s, scan+clean throughput 15.4 s (durations from `--output Detailed`; per-test `ITestOutputHelper` throughput lines are not rendered by the MTP terminal reporter) |
 | Coverage | Cobertura generated — `Microsoft.NET.Test.Sdk` 18.13.0 + `Microsoft.Testing.Extensions.CodeCoverage` 18.12.0 verified as a working pair |

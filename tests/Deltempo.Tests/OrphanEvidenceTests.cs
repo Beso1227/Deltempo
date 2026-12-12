@@ -321,7 +321,7 @@ public class OrphanEvidenceTests : IDisposable
     {
         // Machine-independent invariant across all scan roots: every proposal cleared the evidence
         // gates (not user data, not a working root, not live-referenced).
-        var orphans = OrphanedAppService.ScanVerifiedOrphanedFolders();
+        var orphans = OrphanedAppService.ScanVerifiedOrphanedFolders(ct: TestContext.Current.CancellationToken);
 
         foreach (var orphan in orphans)
         {

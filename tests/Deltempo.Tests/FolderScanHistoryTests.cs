@@ -56,7 +56,7 @@ public class FolderScanHistoryTests : IDisposable
         WriteFile(Path.Combine("sub", "b.bin"), 250);
         WriteFile(Path.Combine("sub", "deep", "c.bin"), 50);
 
-        var snapshot = await FolderScanHistoryService.ScanFolderAsync(_sandboxDir);
+        var snapshot = await FolderScanHistoryService.ScanFolderAsync(_sandboxDir, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(3, snapshot.FileCount);
         Assert.Equal(400, snapshot.TotalBytes);
@@ -70,7 +70,7 @@ public class FolderScanHistoryTests : IDisposable
     {
         string missing = Path.Combine(_sandboxDir, "does-not-exist");
         await Assert.ThrowsAsync<DirectoryNotFoundException>(
-            () => FolderScanHistoryService.ScanFolderAsync(missing));
+            () => FolderScanHistoryService.ScanFolderAsync(missing, cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -87,7 +87,7 @@ public class FolderScanHistoryTests : IDisposable
             Assert.Skip("Symbolic link creation is not permitted in this test environment.");
         }
 
-        var snapshot = await FolderScanHistoryService.ScanFolderAsync(_sandboxDir);
+        var snapshot = await FolderScanHistoryService.ScanFolderAsync(_sandboxDir, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(1, snapshot.FileCount);
         Assert.True(snapshot.RefusedCount >= 1, "The junction must be counted as refused, never walked.");
@@ -97,7 +97,7 @@ public class FolderScanHistoryTests : IDisposable
     public async Task SaveAndLoad_RoundTripsOnlySnapshotsForTheSameRoot()
     {
         WriteFile("a.txt", 10);
-        var snapshot = await FolderScanHistoryService.ScanFolderAsync(_sandboxDir);
+        var snapshot = await FolderScanHistoryService.ScanFolderAsync(_sandboxDir, cancellationToken: TestContext.Current.CancellationToken);
         FolderScanHistoryService.SaveSnapshot(snapshot, _historyDir);
 
         var otherRoot = new FolderScanSnapshot
@@ -120,7 +120,7 @@ public class FolderScanHistoryTests : IDisposable
     public async Task LoadSnapshots_SkipsCorruptFiles()
     {
         WriteFile("a.txt", 10);
-        var snapshot = await FolderScanHistoryService.ScanFolderAsync(_sandboxDir);
+        var snapshot = await FolderScanHistoryService.ScanFolderAsync(_sandboxDir, cancellationToken: TestContext.Current.CancellationToken);
         FolderScanHistoryService.SaveSnapshot(snapshot, _historyDir);
         File.WriteAllText(Path.Combine(_historyDir, "corrupt.json"), "{not json");
 

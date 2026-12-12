@@ -62,8 +62,8 @@ public class ScanTailLatencyTests
 
         try
         {
-            var first = await DismComponentStoreAnalyzer.AnalyzeAsync();
-            var second = await DismComponentStoreAnalyzer.AnalyzeAsync();
+            var first = await DismComponentStoreAnalyzer.AnalyzeAsync(ct: TestContext.Current.CancellationToken);
+            var second = await DismComponentStoreAnalyzer.AnalyzeAsync(ct: TestContext.Current.CancellationToken);
 
             Assert.Same(first, second);
             Assert.Equal(1, calls);

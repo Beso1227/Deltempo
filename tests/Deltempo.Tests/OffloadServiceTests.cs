@@ -61,7 +61,7 @@ public class OffloadServiceTests : IDisposable
 
         var result = await OffloadService.OffloadFilesAsync(
             new[] { a, b }, _destDir,
-            recycleAction: p => { recycled.Add(p); return File.Exists(p) && DeleteAsRecycle(p); });
+            recycleAction: p => { recycled.Add(p); return File.Exists(p) && DeleteAsRecycle(p); }, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(2, result.SucceededCount);
         Assert.Equal(350, result.TotalOffloadedBytes);
@@ -92,7 +92,7 @@ public class OffloadServiceTests : IDisposable
 
         var result = await OffloadService.OffloadFilesAsync(
             new[] { a, b }, _destDir,
-            recycleAction: _ => { recycleCalls++; return true; });
+            recycleAction: _ => { recycleCalls++; return true; }, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(0, result.SucceededCount);
         Assert.Equal(0, recycleCalls);
@@ -112,7 +112,7 @@ public class OffloadServiceTests : IDisposable
         var result = await OffloadService.OffloadFilesAsync(
             new[] { a }, _destDir,
             recycleAction: _ => throw new InvalidOperationException("Recycle must never run after a failed verify."),
-            copyOverride: (src, dst) => File.WriteAllBytes(dst, new byte[100]));
+            copyOverride: (src, dst) => File.WriteAllBytes(dst, new byte[100]), cancellationToken: TestContext.Current.CancellationToken);
 
         var item = Assert.Single(result.Items);
         Assert.Equal(OffloadItemStatus.VerifyFailed, item.Status);
@@ -127,7 +127,7 @@ public class OffloadServiceTests : IDisposable
 
         var result = await OffloadService.OffloadFilesAsync(
             new[] { a }, _destDir,
-            recycleAction: _ => false);
+            recycleAction: _ => false, cancellationToken: TestContext.Current.CancellationToken);
 
         var item = Assert.Single(result.Items);
         Assert.Equal(OffloadItemStatus.RecycleFailedOriginalKept, item.Status);
@@ -145,7 +145,7 @@ public class OffloadServiceTests : IDisposable
 
         var result = await OffloadService.OffloadFilesAsync(
             new[] { a, protectedFile }, _destDir,
-            recycleAction: _ => throw new InvalidOperationException("Recycle must never run for a refused batch."));
+            recycleAction: _ => throw new InvalidOperationException("Recycle must never run for a refused batch."), cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Contains(result.Items, i => i.Status == OffloadItemStatus.ProtectedRefused);
         Assert.True(File.Exists(a));
@@ -160,7 +160,7 @@ public class OffloadServiceTests : IDisposable
 
         var result = await OffloadService.OffloadFilesAsync(
             new[] { missing }, _destDir,
-            recycleAction: _ => true);
+            recycleAction: _ => true, cancellationToken: TestContext.Current.CancellationToken);
 
         var item = Assert.Single(result.Items);
         Assert.Equal(OffloadItemStatus.CopyFailed, item.Status);

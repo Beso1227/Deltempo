@@ -479,7 +479,7 @@ Signer Name:        Microsoft Windows Hardware Compatibility Publisher
     [Fact]
     public async Task MemoryOptimizer_OptimizeAreaAsync_WorkingSet_ExecutesSafely()
     {
-        var result = await MemoryOptimizerService.OptimizeAreaAsync(MemoryTargetType.WorkingSet);
+        var result = await MemoryOptimizerService.OptimizeAreaAsync(MemoryTargetType.WorkingSet, ct: TestContext.Current.CancellationToken);
         Assert.NotNull(result);
         Assert.Equal(MemoryTargetType.WorkingSet, result.Target);
         Assert.True(result.Success == (result.Status is MemoryOperationStatus.Success or MemoryOperationStatus.PartialSuccess));
@@ -488,7 +488,7 @@ Signer Name:        Microsoft Windows Hardware Compatibility Publisher
     [Fact]
     public async Task MemoryOptimizer_OptimizeRamAsync_WinMemoryCleanerEngine_ReturnsValidResult()
     {
-        var result = await MemoryOptimizerService.OptimizeRamAsync();
+        var result = await MemoryOptimizerService.OptimizeRamAsync(ct: TestContext.Current.CancellationToken);
         Assert.NotNull(result);
         Assert.True(result.ExecutionTimeMs >= 0);
         Assert.True(result.MeasuredAvailableDelta >= 0);
@@ -619,7 +619,7 @@ Signer Name:        Microsoft Windows Hardware Compatibility Publisher
     [Fact]
     public void OrphanedAppService_GetComprehensiveActiveAppKeywords_ContainsCoreVendors()
     {
-        var keywords = OrphanedAppService.GetComprehensiveActiveAppKeywords();
+        var keywords = OrphanedAppService.GetComprehensiveActiveAppKeywords(ct: TestContext.Current.CancellationToken);
         Assert.NotNull(keywords);
         Assert.Contains("Microsoft", keywords);
         Assert.Contains("Windows", keywords);
@@ -698,7 +698,7 @@ Signer Name:        Microsoft Windows Hardware Compatibility Publisher
             // Act
             var scanResult = await LargeFileHunterService.ScanLargeFilesAsync(
                 minSizeBytes: 50L * 1024 * 1024,
-                targetScope: _testSandboxDir);
+                targetScope: _testSandboxDir, ct: TestContext.Current.CancellationToken);
 
             // Assert
             Assert.Contains(scanResult.Files, f => f.FileName == "big_test_asset.pak");
@@ -719,7 +719,7 @@ Signer Name:        Microsoft Windows Hardware Compatibility Publisher
     [Fact]
     public void OrphanedAppService_ScanVerifiedOrphanedFolders_NeverFlagsProtectedSystemFolders()
     {
-        var orphans = OrphanedAppService.ScanVerifiedOrphanedFolders();
+        var orphans = OrphanedAppService.ScanVerifiedOrphanedFolders(ct: TestContext.Current.CancellationToken);
         Assert.NotNull(orphans);
 
         // Crucial security invariant: Windows, Microsoft, Common Files, etc. MUST never appear in orphans
@@ -732,7 +732,7 @@ Signer Name:        Microsoft Windows Hardware Compatibility Publisher
     [Fact]
     public void OrphanedAppService_AllDiscoveredOrphans_AreUncheckedByDefault()
     {
-        var orphans = OrphanedAppService.ScanVerifiedOrphanedFolders();
+        var orphans = OrphanedAppService.ScanVerifiedOrphanedFolders(ct: TestContext.Current.CancellationToken);
         foreach (var orphan in orphans)
         {
             Assert.False(orphan.IsSelected, $"Orphaned folder '{orphan.Name}' must be unselected by default for safety.");
@@ -743,7 +743,7 @@ Signer Name:        Microsoft Windows Hardware Compatibility Publisher
     [Fact]
     public void OrphanedAppService_NeverFlagsCorePlatformVendors()
     {
-        var orphans = OrphanedAppService.ScanVerifiedOrphanedFolders();
+        var orphans = OrphanedAppService.ScanVerifiedOrphanedFolders(ct: TestContext.Current.CancellationToken);
         string[] protectedVendors = ["Intel", "NVIDIA", "AMD", "Realtek", "Git", "Docker", "Python", "JetBrains"];
 
         foreach (var orphan in orphans)

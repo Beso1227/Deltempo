@@ -82,7 +82,7 @@ public class SteamLibraryTests : IDisposable
     [Fact]
     public async Task Scan_DiscoversLibrariesGamesAndMeasuredSplits()
     {
-        var result = await SteamLibraryService.ScanSteamAsync(_steamRoot);
+        var result = await SteamLibraryService.ScanSteamAsync(_steamRoot, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(2, result.LibraryPaths.Count);
         Assert.Equal(2, result.Games.Count);
@@ -104,7 +104,7 @@ public class SteamLibraryTests : IDisposable
     [Fact]
     public async Task Scan_MissingSecondLibraryIsSkippedSilently()
     {
-        var result = await SteamLibraryService.ScanSteamAsync(_steamRoot);
+        var result = await SteamLibraryService.ScanSteamAsync(_steamRoot, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(result.LibraryPaths, p => p.Contains("no-such-drive"));
         Assert.Equal(2, result.Games.Count);
@@ -115,7 +115,7 @@ public class SteamLibraryTests : IDisposable
     {
         string missing = Path.Combine(_sandboxDir, "no-steam-here");
 
-        var result = await SteamLibraryService.ScanSteamAsync(missing);
+        var result = await SteamLibraryService.ScanSteamAsync(missing, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Empty(result.Games);
         Assert.NotEmpty(result.Notes);
@@ -124,7 +124,7 @@ public class SteamLibraryTests : IDisposable
     [Fact]
     public async Task Scan_WithoutMeasuringStillReportsManifestData()
     {
-        var result = await SteamLibraryService.ScanSteamAsync(_steamRoot, measure: false);
+        var result = await SteamLibraryService.ScanSteamAsync(_steamRoot, measure: false, cancellationToken: TestContext.Current.CancellationToken);
 
         var dota = result.Games.Single(g => g.AppId == "570");
         Assert.Equal(12345, dota.ReportedSizeBytes);
@@ -141,7 +141,7 @@ public class SteamLibraryTests : IDisposable
         File.WriteAllText(Path.Combine(apps, "libraryfolders.vdf"), "\"libraryfolders\" {{{ unbalanced");
         WriteManifest(apps, "730", "Counter-Strike 2", "Counter-Strike Global Offensive", "9000");
 
-        var result = await SteamLibraryService.ScanSteamAsync(root);
+        var result = await SteamLibraryService.ScanSteamAsync(root, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Single(result.Games);
         Assert.Contains(result.Notes, n => n.Contains("could not be parsed", StringComparison.OrdinalIgnoreCase));
@@ -156,7 +156,7 @@ public class SteamLibraryTests : IDisposable
         WriteManifest(apps, "570", "Dota 2", "dota 2 beta", "12345");
         File.WriteAllText(Path.Combine(apps, "appmanifest_730.acf"), "\"AppState\" {{{ broken");
 
-        var result = await SteamLibraryService.ScanSteamAsync(root);
+        var result = await SteamLibraryService.ScanSteamAsync(root, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Single(result.Games);
         Assert.Equal("570", result.Games[0].AppId);

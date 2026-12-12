@@ -48,7 +48,7 @@ public class UndoVaultTests : IDisposable
         string file = Path.Combine(_srcDir, "keep.bin");
         File.WriteAllBytes(file, new byte[] { 1, 2, 3, 4, 5 });
 
-        var result = await UndoVaultService.ProtectFilesAsync(new[] { file }, _vaultDir, configuredMaxBytes: 1_000_000);
+        var result = await UndoVaultService.ProtectFilesAsync(new[] { file }, _vaultDir, configuredMaxBytes: 1_000_000, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.True(result.Success, result.Detail);
         Assert.NotNull(result.Run);
@@ -68,11 +68,11 @@ public class UndoVaultTests : IDisposable
         var stamp = new DateTime(2025, 3, 4, 5, 6, 7, DateTimeKind.Utc);
         File.SetLastWriteTimeUtc(file, stamp);
 
-        var protect = await UndoVaultService.ProtectFilesAsync(new[] { file }, _vaultDir, configuredMaxBytes: 1_000_000);
+        var protect = await UndoVaultService.ProtectFilesAsync(new[] { file }, _vaultDir, configuredMaxBytes: 1_000_000, cancellationToken: TestContext.Current.CancellationToken);
         Assert.True(protect.Success, protect.Detail);
         File.Delete(file);
 
-        var restore = await UndoVaultService.RestoreRunAsync(protect.Run!, _vaultDir);
+        var restore = await UndoVaultService.RestoreRunAsync(protect.Run!, _vaultDir, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(1, restore.RestoredCount);
         Assert.True(File.Exists(file));
@@ -87,13 +87,13 @@ public class UndoVaultTests : IDisposable
     {
         string file = Path.Combine(_srcDir, "data.bin");
         File.WriteAllBytes(file, new byte[] { 1, 1, 1 });
-        var protect = await UndoVaultService.ProtectFilesAsync(new[] { file }, _vaultDir, configuredMaxBytes: 1_000_000);
+        var protect = await UndoVaultService.ProtectFilesAsync(new[] { file }, _vaultDir, configuredMaxBytes: 1_000_000, cancellationToken: TestContext.Current.CancellationToken);
         Assert.True(protect.Success, protect.Detail);
 
         // Something new now lives at the original path.
         File.WriteAllBytes(file, new byte[] { 2, 2, 2, 2 });
 
-        var restore = await UndoVaultService.RestoreRunAsync(protect.Run!, _vaultDir);
+        var restore = await UndoVaultService.RestoreRunAsync(protect.Run!, _vaultDir, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(1, restore.SkippedExistingCount);
         Assert.Equal(new byte[] { 2, 2, 2, 2 }, File.ReadAllBytes(file));
@@ -104,14 +104,14 @@ public class UndoVaultTests : IDisposable
     {
         string file = Path.Combine(_srcDir, "data.bin");
         File.WriteAllBytes(file, new byte[] { 5, 5, 5, 5 });
-        var protect = await UndoVaultService.ProtectFilesAsync(new[] { file }, _vaultDir, configuredMaxBytes: 1_000_000);
+        var protect = await UndoVaultService.ProtectFilesAsync(new[] { file }, _vaultDir, configuredMaxBytes: 1_000_000, cancellationToken: TestContext.Current.CancellationToken);
         Assert.True(protect.Success, protect.Detail);
 
         string vaultCopy = Path.Combine(_vaultDir, protect.Run!.RunId, protect.Run.Entries[0].VaultFileName);
         File.WriteAllBytes(vaultCopy, new byte[] { 9, 9, 9, 9 });
         File.Delete(file);
 
-        var restore = await UndoVaultService.RestoreRunAsync(protect.Run, _vaultDir);
+        var restore = await UndoVaultService.RestoreRunAsync(protect.Run, _vaultDir, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(1, restore.FailedCount);
         Assert.False(File.Exists(file));
@@ -123,7 +123,7 @@ public class UndoVaultTests : IDisposable
         string file = Path.Combine(_srcDir, "big.bin");
         File.WriteAllBytes(file, new byte[100]);
 
-        var result = await UndoVaultService.ProtectFilesAsync(new[] { file }, _vaultDir, configuredMaxBytes: 10);
+        var result = await UndoVaultService.ProtectFilesAsync(new[] { file }, _vaultDir, configuredMaxBytes: 10, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.False(result.Success);
         Assert.Contains("undeleted", result.Detail, StringComparison.OrdinalIgnoreCase);
@@ -136,7 +136,7 @@ public class UndoVaultTests : IDisposable
     {
         string file = Path.Combine(_srcDir, "data.bin");
         File.WriteAllBytes(file, new byte[42]);
-        var protect = await UndoVaultService.ProtectFilesAsync(new[] { file }, _vaultDir, configuredMaxBytes: 1_000_000);
+        var protect = await UndoVaultService.ProtectFilesAsync(new[] { file }, _vaultDir, configuredMaxBytes: 1_000_000, cancellationToken: TestContext.Current.CancellationToken);
         Assert.True(protect.Success, protect.Detail);
 
         // Age the manifest beyond the retention window.
@@ -159,7 +159,7 @@ public class UndoVaultTests : IDisposable
         // refuse if the expired run still counted. Protect must prune first.
         string oldFile = Path.Combine(_srcDir, "old.bin");
         File.WriteAllBytes(oldFile, new byte[500]);
-        var first = await UndoVaultService.ProtectFilesAsync(new[] { oldFile }, _vaultDir, configuredMaxBytes: 1000);
+        var first = await UndoVaultService.ProtectFilesAsync(new[] { oldFile }, _vaultDir, configuredMaxBytes: 1000, cancellationToken: TestContext.Current.CancellationToken);
         Assert.True(first.Success, first.Detail);
 
         string manifestPath = Path.Combine(_vaultDir, first.Run!.RunId, "manifest.json");
@@ -169,7 +169,7 @@ public class UndoVaultTests : IDisposable
 
         string newFile = Path.Combine(_srcDir, "new.bin");
         File.WriteAllBytes(newFile, new byte[700]);
-        var second = await UndoVaultService.ProtectFilesAsync(new[] { newFile }, _vaultDir, configuredMaxBytes: 1000);
+        var second = await UndoVaultService.ProtectFilesAsync(new[] { newFile }, _vaultDir, configuredMaxBytes: 1000, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.True(second.Success, second.Detail);
         var runs = UndoVaultService.LoadRuns(_vaultDir);
@@ -182,7 +182,7 @@ public class UndoVaultTests : IDisposable
     {
         string file = Path.Combine(_srcDir, "data.bin");
         File.WriteAllBytes(file, new byte[] { 7, 7, 7 });
-        var protect = await UndoVaultService.ProtectFilesAsync(new[] { file }, _vaultDir, configuredMaxBytes: 1_000_000);
+        var protect = await UndoVaultService.ProtectFilesAsync(new[] { file }, _vaultDir, configuredMaxBytes: 1_000_000, cancellationToken: TestContext.Current.CancellationToken);
         Assert.True(protect.Success, protect.Detail);
         File.Delete(file);
 
@@ -190,7 +190,7 @@ public class UndoVaultTests : IDisposable
         string originalVaultName = protect.Run!.Entries[0].VaultFileName;
         var traversal = protect.Run;
         traversal.Entries[0].VaultFileName = "..\\..\\outside.bin";
-        var r1 = await UndoVaultService.RestoreRunAsync(traversal, _vaultDir);
+        var r1 = await UndoVaultService.RestoreRunAsync(traversal, _vaultDir, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(1, r1.FailedCount);
         Assert.False(File.Exists(file));
 
@@ -200,7 +200,7 @@ public class UndoVaultTests : IDisposable
         protectedTarget.Entries[0].VaultFileName = originalVaultName;
         protectedTarget.Entries[0].OriginalPath = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "deltempo-vault-probe-" + Guid.NewGuid().ToString("N") + ".txt");
-        var r2 = await UndoVaultService.RestoreRunAsync(protectedTarget, _vaultDir);
+        var r2 = await UndoVaultService.RestoreRunAsync(protectedTarget, _vaultDir, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(1, r2.FailedCount);
         Assert.False(File.Exists(file));
         Assert.False(File.Exists(protectedTarget.Entries[0].OriginalPath));

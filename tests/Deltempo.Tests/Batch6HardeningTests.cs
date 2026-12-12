@@ -52,7 +52,7 @@ public class Batch6HardeningTests : IDisposable
             IsSelected = true
         };
 
-        var res = await RootLeftoverPurgeService.PurgeLeftoversAsync(new[] { item });
+        var res = await RootLeftoverPurgeService.PurgeLeftoversAsync(new[] { item }, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(0, res.ItemsPurgedCount);
         Assert.True(res.ErrorsCount >= 1, "Expected the shield refusal to be reported as an error.");
@@ -201,7 +201,7 @@ public class Batch6HardeningTests : IDisposable
 
         var result = await DeepCleanEngine.ExecuteDeepCleanAsync(
             dryRun: true,
-            targets: new[] { target });
+            targets: new[] { target }, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.DryRun);
         Assert.Contains(result.SummaryHighlights, h => h.Contains("Not projected", StringComparison.Ordinal));

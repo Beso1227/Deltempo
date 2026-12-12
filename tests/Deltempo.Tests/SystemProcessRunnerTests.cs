@@ -24,7 +24,7 @@ public class SystemProcessRunnerTests
     public async Task RunAsync_CapturesStdoutAndExitCode()
     {
         ProcessExecutionResult result = await SystemProcessRunner.Instance.RunAsync(
-            "cmd.exe", "/c echo hello-deltempo", Generous);
+            "cmd.exe", "/c echo hello-deltempo", Generous, ct: TestContext.Current.CancellationToken);
 
         Assert.False(result.TimedOut);
         Assert.Equal(0, result.ExitCode);
@@ -35,7 +35,7 @@ public class SystemProcessRunnerTests
     public async Task RunAsync_SurfacesNonZeroExitCode()
     {
         ProcessExecutionResult result = await SystemProcessRunner.Instance.RunAsync(
-            "cmd.exe", "/c exit 3", Generous);
+            "cmd.exe", "/c exit 3", Generous, ct: TestContext.Current.CancellationToken);
 
         Assert.False(result.TimedOut);
         Assert.Equal(3, result.ExitCode);
@@ -51,7 +51,7 @@ public class SystemProcessRunnerTests
         ProcessExecutionResult result = await SystemProcessRunner.Instance.RunAsync(
             "cmd.exe",
             "/c for /L %i in (1,1,5000) do @echo .......................................................................................................................",
-            Generous);
+            Generous, ct: TestContext.Current.CancellationToken);
 
         Assert.False(result.TimedOut);
         Assert.True(
@@ -68,7 +68,7 @@ public class SystemProcessRunnerTests
         // "the caller waits far longer than it asked to".
         var sw = Stopwatch.StartNew();
         ProcessExecutionResult result = await SystemProcessRunner.Instance.RunAsync(
-            "cmd.exe", SlowChild, TimeSpan.FromSeconds(2));
+            "cmd.exe", SlowChild, TimeSpan.FromSeconds(2), ct: TestContext.Current.CancellationToken);
         sw.Stop();
 
         Assert.True(result.TimedOut, "a 2s budget against a ~29s child must report a timeout");
@@ -80,7 +80,7 @@ public class SystemProcessRunnerTests
     public async Task RunAsync_ChildThatExitsCleanlyIsNotReportedAsTimedOut()
     {
         ProcessExecutionResult result = await SystemProcessRunner.Instance.RunAsync(
-            "cmd.exe", QuickChild, Generous);
+            "cmd.exe", QuickChild, Generous, ct: TestContext.Current.CancellationToken);
 
         Assert.False(result.TimedOut);
         Assert.False(result.WasTerminated);
@@ -90,7 +90,7 @@ public class SystemProcessRunnerTests
     public async Task RunAsync_MissingExecutableIsReportedNotThrown()
     {
         ProcessExecutionResult result = await SystemProcessRunner.Instance.RunAsync(
-            "deltempo-definitely-not-a-real-binary.exe", string.Empty, Generous);
+            "deltempo-definitely-not-a-real-binary.exe", string.Empty, Generous, ct: TestContext.Current.CancellationToken);
 
         Assert.False(result.TimedOut);
         Assert.NotEqual(0, result.ExitCode);
@@ -110,7 +110,7 @@ public class SystemProcessRunnerTests
     public void Run_BlockingOverloadReturnsInsteadOfHanging()
     {
         ProcessExecutionResult result = SystemProcessRunner.Instance.Run(
-            "cmd.exe", "/c echo blocking-overload", TimeSpan.FromSeconds(20));
+            "cmd.exe", "/c echo blocking-overload", TimeSpan.FromSeconds(20), ct: TestContext.Current.CancellationToken);
 
         Assert.False(result.TimedOut);
         Assert.Contains("blocking-overload", result.StandardOutput, StringComparison.OrdinalIgnoreCase);

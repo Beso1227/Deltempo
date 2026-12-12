@@ -580,7 +580,7 @@ public class UpdatePipelineSecurityTests
                 await UpdateService.DownloadAndApplyUpdateAsync(
                     "https://github.com/Beso1227/Deltempo/releases/download/v2.0.0/Deltempo.exe",
                     progress,
-                    manifestUrl: "https://github.com/Beso1227/Deltempo/releases/download/v2.0.0/manifest.json");
+                    manifestUrl: "https://github.com/Beso1227/Deltempo/releases/download/v2.0.0/manifest.json", ct: TestContext.Current.CancellationToken);
             });
         }
         finally
@@ -599,7 +599,7 @@ public class UpdatePipelineSecurityTests
         {
             await UpdateService.DownloadAndApplyUpdateAsync(
                 "http://github.com/Beso1227/Deltempo/releases/download/v2.0.0/Deltempo.exe", // DevSkim: ignore DS137138
-                progress);
+                progress, ct: TestContext.Current.CancellationToken);
         });
 
         // Disallowed host.
@@ -607,7 +607,7 @@ public class UpdatePipelineSecurityTests
         {
             await UpdateService.DownloadAndApplyUpdateAsync(
                 "https://evil-site.com/malware.exe",
-                progress);
+                progress, ct: TestContext.Current.CancellationToken);
         });
     }
 
@@ -694,7 +694,7 @@ public class UpdatePipelineSecurityTests
                 "https://github.com/Beso1227/Deltempo/releases/download/v2.0.0/Deltempo.exe",
                 progress,
                 expectedSha256: null,
-                releaseChecksumUrl: "https://github.com/Beso1227/Deltempo/releases/download/v2.0.0/checksums.sha256");
+                releaseChecksumUrl: "https://github.com/Beso1227/Deltempo/releases/download/v2.0.0/checksums.sha256", ct: TestContext.Current.CancellationToken);
         });
 
         Assert.Contains("fail closed", ex.Message, StringComparison.OrdinalIgnoreCase);

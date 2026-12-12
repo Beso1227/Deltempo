@@ -57,7 +57,7 @@ public class AgentPlanTests : IDisposable
         WriteOldFile("junk.tmp");
 
         var created = AgentPlanService.CreatePlan(
-            "test-scope", "Test Scope", new[] { _sandboxDir }, "test", plansDirectory: _plansDir);
+            "test-scope", "Test Scope", new[] { _sandboxDir }, "test", plansDirectory: _plansDir, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(8, created.ConfirmationCode.Length);
         Assert.StartsWith("PLAN-", created.Record.PlanId, StringComparison.Ordinal);
@@ -73,10 +73,10 @@ public class AgentPlanTests : IDisposable
     {
         string file = WriteOldFile("keep.tmp");
         var created = AgentPlanService.CreatePlan(
-            "test-scope", "Test Scope", new[] { _sandboxDir }, "test", plansDirectory: _plansDir);
+            "test-scope", "Test Scope", new[] { _sandboxDir }, "test", plansDirectory: _plansDir, cancellationToken: TestContext.Current.CancellationToken);
 
         var result = await AgentPlanService.ExecutePlanAsync(
-            created.Record.PlanId, "WRONGCOD", "test", _plansDir);
+            created.Record.PlanId, "WRONGCOD", "test", _plansDir, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.False(result.Success);
         Assert.Equal("BAD-CONFIRMATION", result.ErrorCode);
@@ -88,15 +88,15 @@ public class AgentPlanTests : IDisposable
     {
         string file = WriteOldFile("junk.tmp");
         var created = AgentPlanService.CreatePlan(
-            "test-scope", "Test Scope", new[] { _sandboxDir }, "test", plansDirectory: _plansDir);
+            "test-scope", "Test Scope", new[] { _sandboxDir }, "test", plansDirectory: _plansDir, cancellationToken: TestContext.Current.CancellationToken);
 
         var first = await AgentPlanService.ExecutePlanAsync(
-            created.Record.PlanId, created.ConfirmationCode, "test", _plansDir);
+            created.Record.PlanId, created.ConfirmationCode, "test", _plansDir, cancellationToken: TestContext.Current.CancellationToken);
         Assert.True(first.Success, first.Error ?? first.ErrorCode);
         Assert.False(File.Exists(file));
 
         var replay = await AgentPlanService.ExecutePlanAsync(
-            created.Record.PlanId, created.ConfirmationCode, "test", _plansDir);
+            created.Record.PlanId, created.ConfirmationCode, "test", _plansDir, cancellationToken: TestContext.Current.CancellationToken);
         Assert.False(replay.Success);
         Assert.Equal("PLAN-CONSUMED", replay.ErrorCode);
     }
@@ -107,11 +107,11 @@ public class AgentPlanTests : IDisposable
         WriteOldFile("junk.tmp");
         var created = AgentPlanService.CreatePlan(
             "test-scope", "Test Scope", new[] { _sandboxDir }, "test",
-            lifetime: TimeSpan.FromMilliseconds(1), plansDirectory: _plansDir);
-        await Task.Delay(50);
+            lifetime: TimeSpan.FromMilliseconds(1), plansDirectory: _plansDir, cancellationToken: TestContext.Current.CancellationToken);
+        await Task.Delay(50, cancellationToken: TestContext.Current.CancellationToken);
 
         var result = await AgentPlanService.ExecutePlanAsync(
-            created.Record.PlanId, created.ConfirmationCode, "test", _plansDir);
+            created.Record.PlanId, created.ConfirmationCode, "test", _plansDir, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.False(result.Success);
         Assert.Equal("PLAN-EXPIRED", result.ErrorCode);
@@ -121,7 +121,7 @@ public class AgentPlanTests : IDisposable
     public async Task ExecutePlan_UnknownPlanRefuses()
     {
         var result = await AgentPlanService.ExecutePlanAsync(
-            "PLAN-DOESNOTEXIST", "ABCDEFGH", "test", _plansDir);
+            "PLAN-DOESNOTEXIST", "ABCDEFGH", "test", _plansDir, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.False(result.Success);
         Assert.Equal("PLAN-NOT-FOUND", result.ErrorCode);

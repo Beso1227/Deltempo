@@ -41,7 +41,7 @@ public class HealthReportTests : IDisposable
     [Fact]
     public async Task BuildAsync_QuickReportHasSchemaAndMeasuredSections()
     {
-        var report = await HealthReportService.BuildAsync(new HealthReportService.Options { RootPath = _sandboxDir });
+        var report = await HealthReportService.BuildAsync(new HealthReportService.Options { RootPath = _sandboxDir }, cancellationToken: TestContext.Current.CancellationToken);
         string json = JsonSerializer.Serialize(report);
         using var doc = JsonDocument.Parse(json);
         var root = doc.RootElement;
@@ -94,7 +94,7 @@ public class HealthReportTests : IDisposable
     [Fact]
     public async Task BuildAsync_RootPathIsRedactedInReport()
     {
-        var report = await HealthReportService.BuildAsync(new HealthReportService.Options { RootPath = _sandboxDir });
+        var report = await HealthReportService.BuildAsync(new HealthReportService.Options { RootPath = _sandboxDir }, cancellationToken: TestContext.Current.CancellationToken);
         string json = JsonSerializer.Serialize(report);
 
         string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);

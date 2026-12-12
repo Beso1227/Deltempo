@@ -40,7 +40,7 @@ public class DuplicateFileServiceTests : IDisposable
         File.WriteAllText(Path.Combine(_testDir, "file2.txt"), "Unique Content Beta");
         File.WriteAllText(Path.Combine(_testDir, "file3.txt"), "Unique Content Gamma");
 
-        var result = await DuplicateFileService.FindDuplicatesAsync([_testDir], minFileSizeBytes: 1);
+        var result = await DuplicateFileService.FindDuplicatesAsync([_testDir], minFileSizeBytes: 1, ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(result.Groups);
         Assert.Equal(0, result.TotalDuplicateFilesCount);
@@ -59,7 +59,7 @@ public class DuplicateFileServiceTests : IDisposable
         File.WriteAllBytes(path2, content);
         File.WriteAllBytes(path3, content);
 
-        var result = await DuplicateFileService.FindDuplicatesAsync([_testDir], minFileSizeBytes: 1);
+        var result = await DuplicateFileService.FindDuplicatesAsync([_testDir], minFileSizeBytes: 1, ct: TestContext.Current.CancellationToken);
 
         Assert.Single(result.Groups);
         var group = result.Groups[0];
@@ -80,7 +80,7 @@ public class DuplicateFileServiceTests : IDisposable
         File.WriteAllBytes(Path.Combine(_testDir, "diff1.dat"), data1);
         File.WriteAllBytes(Path.Combine(_testDir, "diff2.dat"), data2);
 
-        var result = await DuplicateFileService.FindDuplicatesAsync([_testDir], minFileSizeBytes: 1);
+        var result = await DuplicateFileService.FindDuplicatesAsync([_testDir], minFileSizeBytes: 1, ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(result.Groups);
     }
@@ -103,7 +103,7 @@ public class DuplicateFileServiceTests : IDisposable
         File.WriteAllBytes(Path.Combine(_testDir, "stage3_a.dat"), fileA);
         File.WriteAllBytes(Path.Combine(_testDir, "stage3_b.dat"), fileB);
 
-        var result = await DuplicateFileService.FindDuplicatesAsync([_testDir], minFileSizeBytes: 1);
+        var result = await DuplicateFileService.FindDuplicatesAsync([_testDir], minFileSizeBytes: 1, ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(result.Groups);
     }
@@ -197,7 +197,7 @@ public class DuplicateFileServiceTests : IDisposable
         File.WriteAllBytes(Path.Combine(_testDir, "empty1.bin"), Array.Empty<byte>());
         File.WriteAllBytes(Path.Combine(_testDir, "empty2.bin"), Array.Empty<byte>());
 
-        var result = await DuplicateFileService.FindDuplicatesAsync([_testDir], minFileSizeBytes: 0);
+        var result = await DuplicateFileService.FindDuplicatesAsync([_testDir], minFileSizeBytes: 0, ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(result.Groups);
     }
@@ -215,7 +215,7 @@ public class DuplicateFileServiceTests : IDisposable
         // (empty hash -> candidate skipped), never throw out of the scan.
         using (new FileStream(locked, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
         {
-            var result = await DuplicateFileService.FindDuplicatesAsync([_testDir], minFileSizeBytes: 1);
+            var result = await DuplicateFileService.FindDuplicatesAsync([_testDir], minFileSizeBytes: 1, ct: TestContext.Current.CancellationToken);
             Assert.Empty(result.Groups);
         }
     }

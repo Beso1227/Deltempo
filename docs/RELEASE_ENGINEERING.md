@@ -57,7 +57,7 @@ Before any release artifact is built or distributed:
 
 2. **Quality Gates Enforced:**
    - `<Nullable>enable</Nullable>`
-   - `<TreatWarningsAsErrors>true</TreatWarningsAsErrors>` — every warning is an error except `xUnit1051`, which is deliberately demoted in the test project (see the comment in `tests/Deltempo.Tests/Deltempo.Tests.csproj`).
+   - `<TreatWarningsAsErrors>true</TreatWarningsAsErrors>` — every warning is an error, with no demotions (`xUnit1051` included: the suite has been clean since 2026-12-12 — see the comment in `tests/Deltempo.Tests/Deltempo.Tests.csproj`).
 3. **Automated Test Suite:**
 
    ```powershell

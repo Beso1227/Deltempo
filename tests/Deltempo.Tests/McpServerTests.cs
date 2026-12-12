@@ -141,7 +141,7 @@ public class McpServerTests : IDisposable
     public async Task UnparseableLine_ReturnsParseErrorWithoutThrowing()
     {
         using var diagnostics = new StringWriter();
-        string? response = await McpServerService.HandleLineAsync("{not json", diagnostics, default);
+        string? response = await McpServerService.HandleLineAsync("{not json", diagnostics, TestContext.Current.CancellationToken);
 
         Assert.NotNull(response);
         using var doc = JsonDocument.Parse(response!);
@@ -162,7 +162,7 @@ public class McpServerTests : IDisposable
         using var output = new StringWriter();
         using var diagnostics = new StringWriter();
 
-        int exit = await McpServerService.RunAsync(reader, output, diagnostics);
+        int exit = await McpServerService.RunAsync(reader, output, diagnostics, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(0, exit);
         string[] lines = output.ToString().Split('\n', StringSplitOptions.RemoveEmptyEntries);

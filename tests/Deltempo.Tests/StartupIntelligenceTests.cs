@@ -88,7 +88,7 @@ public class StartupIntelligenceTests
                 Command = @"C:\Program Files\Random\launcher.exe --start"
             };
 
-            var report = await StartupIntelligenceService.AnalyzeStartupItemAsync(item, forceOnline: true);
+            var report = await StartupIntelligenceService.AnalyzeStartupItemAsync(item, forceOnline: true, ct: TestContext.Current.CancellationToken);
 
             Assert.NotNull(report);
             Assert.False(string.IsNullOrWhiteSpace(report.Description));

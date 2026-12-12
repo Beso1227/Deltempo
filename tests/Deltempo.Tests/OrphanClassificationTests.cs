@@ -170,7 +170,7 @@ public class OrphanClassificationTests
     [Fact]
     public void GetComprehensiveActiveAppKeywords_HarvestIsHealthyOnAnyRealWindowsHost()
     {
-        var keywords = OrphanedAppService.GetComprehensiveActiveAppKeywords();
+        var keywords = OrphanedAppService.GetComprehensiveActiveAppKeywords(ct: TestContext.Current.CancellationToken);
 
         Assert.True(
             keywords.Count >= 32,
@@ -217,7 +217,7 @@ public class OrphanClassificationTests
     {
         // End-to-end against the live keyword builder: an installed app whose DisplayName
         // carries a version must still mark its versionless folder name as active.
-        var keywords = OrphanedAppService.GetComprehensiveActiveAppKeywords();
+        var keywords = OrphanedAppService.GetComprehensiveActiveAppKeywords(ct: TestContext.Current.CancellationToken);
         Assert.NotEmpty(keywords);
 
         // Pick any real versioned identity present on this machine and prove the versionless
@@ -274,7 +274,7 @@ public class OrphanClassificationTests
     {
         // Machine-independent invariant: whatever this machine reports, no proposal may
         // name a never-proposed namespace and none may be a reparse point.
-        var orphans = OrphanedAppService.ScanVerifiedOrphanedFolders();
+        var orphans = OrphanedAppService.ScanVerifiedOrphanedFolders(ct: TestContext.Current.CancellationToken);
 
         foreach (var orphan in orphans)
         {
@@ -297,7 +297,7 @@ public class OrphanClassificationTests
     {
         // npm globals, winget links, and PATH executables must contribute identities —
         // registry absence is not evidence of uninstall for package-managed tools.
-        var keywords = OrphanedAppService.GetComprehensiveActiveAppKeywords();
+        var keywords = OrphanedAppService.GetComprehensiveActiveAppKeywords(ct: TestContext.Current.CancellationToken);
 
         string npmBin = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "npm");

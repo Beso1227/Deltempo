@@ -289,9 +289,9 @@ public class CleanupAdversarialRegressionTests : IDisposable
         {
             var plan = CleanupPlanner.CreatePlan(
                 "ro_scope", "ReadOnly Scope", new[] { _sandbox }, "Temp",
-                apply24HourShield: false);
+                apply24HourShield: false, ct: TestContext.Current.CancellationToken);
 
-            var result = await CleanupExecutor.ExecutePlanAsync(plan, _sandbox);
+            var result = await CleanupExecutor.ExecutePlanAsync(plan, _sandbox, ct: TestContext.Current.CancellationToken);
 
             // The executor strips read-only and retries, so this may succeed or fail
             // depending on privileges. What matters: the file was planned, so it must be
@@ -334,9 +334,9 @@ public class CleanupAdversarialRegressionTests : IDisposable
         {
             var plan = CleanupPlanner.CreatePlan(
                 "lock_scope", "Lock Scope", new[] { _sandbox }, "Temp",
-                apply24HourShield: false);
+                apply24HourShield: false, ct: TestContext.Current.CancellationToken);
 
-            var result = await CleanupExecutor.ExecutePlanAsync(plan, _sandbox);
+            var result = await CleanupExecutor.ExecutePlanAsync(plan, _sandbox, ct: TestContext.Current.CancellationToken);
 
             Assert.Equal(0, result.DeletedCount);
             Assert.Equal(1, result.FailedCount);
@@ -383,7 +383,7 @@ public class CleanupAdversarialRegressionTests : IDisposable
 
         var plan = CleanupPlanner.CreatePlan(
             "cancel_scope", "Cancel Scope", new[] { _sandbox }, "Temp",
-            apply24HourShield: false);
+            apply24HourShield: false, ct: TestContext.Current.CancellationToken);
 
         // Deterministic: the token is cancelled BEFORE the executor starts. There
         // is no race here, and nothing may be deleted.
@@ -445,13 +445,13 @@ public class CleanupAdversarialRegressionTests : IDisposable
 
         var plan1 = CleanupPlanner.CreatePlan(
             "conc1", "Concurrent 1", new[] { _sandbox }, "Temp",
-            apply24HourShield: false);
+            apply24HourShield: false, ct: TestContext.Current.CancellationToken);
         var plan2 = CleanupPlanner.CreatePlan(
             "conc2", "Concurrent 2", new[] { _sandbox }, "Temp",
-            apply24HourShield: false);
+            apply24HourShield: false, ct: TestContext.Current.CancellationToken);
 
-        var result1 = CleanupExecutor.ExecutePlanAsync(plan1, _sandbox);
-        var result2 = CleanupExecutor.ExecutePlanAsync(plan2, _sandbox);
+        var result1 = CleanupExecutor.ExecutePlanAsync(plan1, _sandbox, ct: TestContext.Current.CancellationToken);
+        var result2 = CleanupExecutor.ExecutePlanAsync(plan2, _sandbox, ct: TestContext.Current.CancellationToken);
 
         await Task.WhenAll(result1, result2);
 
@@ -508,11 +508,11 @@ public class CleanupAdversarialRegressionTests : IDisposable
         {
             var plan = CleanupPlanner.CreatePlan(
                 "partial_scope", "Partial Scope", new[] { _sandbox }, "Temp",
-                apply24HourShield: false);
+                apply24HourShield: false, ct: TestContext.Current.CancellationToken);
 
             long okFileSize = new FileInfo(okFile).Length;
 
-            var result = await CleanupExecutor.ExecutePlanAsync(plan, _sandbox);
+            var result = await CleanupExecutor.ExecutePlanAsync(plan, _sandbox, ct: TestContext.Current.CancellationToken);
 
             Assert.Equal(1, result.DeletedCount);
             Assert.Equal(1, result.FailedCount);
@@ -544,9 +544,9 @@ public class CleanupAdversarialRegressionTests : IDisposable
 
         var plan = CleanupPlanner.CreatePlan(
             "recycle_scope", "Recycle Scope", new[] { _sandbox }, "Temp",
-            apply24HourShield: false, sendToRecycleBin: true);
+            apply24HourShield: false, sendToRecycleBin: true, ct: TestContext.Current.CancellationToken);
 
-        var result = await CleanupExecutor.ExecutePlanAsync(plan, _sandbox);
+        var result = await CleanupExecutor.ExecutePlanAsync(plan, _sandbox, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(1, result.RecycledCount);
         Assert.Equal(size, result.RecycledBytes);

@@ -224,7 +224,7 @@ public class JunctionSafetyTests : IDisposable
         WriteFile(Path.Combine(leftover, "cache.bin"), 2048);
         CreateJunction(Path.Combine(leftover, "skills"), target);
 
-        var res = await RootLeftoverPurgeService.PurgeLeftoversAsync(new[] { DirItem(leftover) });
+        var res = await RootLeftoverPurgeService.PurgeLeftoversAsync(new[] { DirItem(leftover) }, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(0, res.ItemsPurgedCount);
         Assert.True(res.ErrorsCount >= 1, "Expected the nested-junction refusal to be reported as an error.");
@@ -253,7 +253,7 @@ public class JunctionSafetyTests : IDisposable
         WriteFile(Path.Combine(deep, "x.txt"), 512);
         CreateJunction(Path.Combine(deep, "skills"), target);
 
-        var res = await RootLeftoverPurgeService.PurgeLeftoversAsync(new[] { DirItem(leftover) });
+        var res = await RootLeftoverPurgeService.PurgeLeftoversAsync(new[] { DirItem(leftover) }, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(0, res.ItemsPurgedCount);
         Assert.True(res.ErrorsCount >= 1);
@@ -270,7 +270,7 @@ public class JunctionSafetyTests : IDisposable
         var link = P("linkedFolder");
         CreateJunction(link, target);
 
-        var res = await RootLeftoverPurgeService.PurgeLeftoversAsync(new[] { DirItem(link) });
+        var res = await RootLeftoverPurgeService.PurgeLeftoversAsync(new[] { DirItem(link) }, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(0, res.ItemsPurgedCount);
         Assert.True(res.ErrorsCount >= 1);
@@ -287,8 +287,8 @@ public class JunctionSafetyTests : IDisposable
         Directory.CreateDirectory(leftover);
         CreateJunction(Path.Combine(leftover, "loop"), leftover);
 
-        var purge = RootLeftoverPurgeService.PurgeLeftoversAsync(new[] { DirItem(leftover) });
-        var winner = await Task.WhenAny(purge, Task.Delay(TimeSpan.FromSeconds(30)));
+        var purge = RootLeftoverPurgeService.PurgeLeftoversAsync(new[] { DirItem(leftover) }, ct: TestContext.Current.CancellationToken);
+        var winner = await Task.WhenAny(purge, Task.Delay(TimeSpan.FromSeconds(30), cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.True(ReferenceEquals(winner, purge),
             "Purge did not complete within 30s — junction cycle caused a hang.");
@@ -310,7 +310,7 @@ public class JunctionSafetyTests : IDisposable
         Directory.CreateDirectory(leftover);
         CreateJunction(Path.Combine(leftover, "skills"), target);
 
-        var res = await RootLeftoverPurgeService.PurgeLeftoversAsync(new[] { DirItem(leftover) });
+        var res = await RootLeftoverPurgeService.PurgeLeftoversAsync(new[] { DirItem(leftover) }, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(0, res.ItemsPurgedCount);
         Assert.True(File.Exists(Path.Combine(target, "skill.md")));
@@ -332,13 +332,13 @@ public class JunctionSafetyTests : IDisposable
         long ownBytes = WriteFile(Path.Combine(leftover, "own-cache.bin"), 4096);
         CreateJunction(Path.Combine(leftover, "skills"), target);
 
-        long measured = RootLeftoverScannerService.CalculateDirectorySizeSafe(leftover);
+        long measured = RootLeftoverScannerService.CalculateDirectorySizeSafe(leftover, ct: TestContext.Current.CancellationToken);
 
         // Only the folder's own bytes: the linked store contributes nothing.
         Assert.Equal(ownBytes, measured);
         Assert.True(measured < storeBytes,
             $"Measured {measured} bytes; the {storeBytes}-byte linked store must not be counted.");
-        Assert.Equal(storeBytes, RootLeftoverScannerService.CalculateDirectorySizeSafe(target));
+        Assert.Equal(storeBytes, RootLeftoverScannerService.CalculateDirectorySizeSafe(target, ct: TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -357,10 +357,10 @@ public class JunctionSafetyTests : IDisposable
 
         // Every agent folder measures as empty (its only content is a link).
         for (int i = 0; i < 5; i++)
-            Assert.Equal(0, RootLeftoverScannerService.CalculateDirectorySizeSafe(P($"agent{i}")));
+            Assert.Equal(0, RootLeftoverScannerService.CalculateDirectorySizeSafe(P($"agent{i}"), ct: TestContext.Current.CancellationToken));
 
         // The real store still reports its true size exactly once.
-        Assert.Equal(storeBytes, RootLeftoverScannerService.CalculateDirectorySizeSafe(target));
+        Assert.Equal(storeBytes, RootLeftoverScannerService.CalculateDirectorySizeSafe(target, ct: TestContext.Current.CancellationToken));
     }
 
     // ------------------------------------------------------------------
@@ -374,7 +374,7 @@ public class JunctionSafetyTests : IDisposable
         long a = WriteFile(Path.Combine(leftover, "a.bin"), 4096);
         long b = WriteFile(Path.Combine(leftover, "sub", "b.bin"), 2048);
 
-        var res = await RootLeftoverPurgeService.PurgeLeftoversAsync(new[] { DirItem(leftover) });
+        var res = await RootLeftoverPurgeService.PurgeLeftoversAsync(new[] { DirItem(leftover) }, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(1, res.ItemsPurgedCount);
         Assert.Equal(0, res.ErrorsCount);

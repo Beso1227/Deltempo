@@ -160,7 +160,7 @@ public class CliRunnerTests : IDisposable
 
         var scanResult = await LargeFileHunterService.ScanLargeFilesAsync(
             minSizeBytes: 50L * 1024 * 1024,
-            targetScope: _testSandboxDir);
+            targetScope: _testSandboxDir, ct: TestContext.Current.CancellationToken);
 
         Assert.NotEmpty(scanResult.Files);
         Assert.Contains(scanResult.Files, f => f.FileName == "big_archive.zip");

@@ -37,7 +37,7 @@ public class SystemRepairCancelTests
                 }
 
                 cts.Cancel();
-            });
+            }, cancellationToken: TestContext.Current.CancellationToken);
 
             var result = await SystemRepairService.ExecuteProcessWithTelemetryAsync(
                 "powershell.exe",

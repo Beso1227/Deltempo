@@ -78,7 +78,7 @@ public class MftEnumerationTests : IDisposable
         File.WriteAllBytes(Path.Combine(_sandboxDir, "a.bin"), new byte[111]);
         File.WriteAllBytes(Path.Combine(sub, "b.bin"), new byte[222]);
 
-        var classic = await FolderScanHistoryService.ScanFolderAsync(_sandboxDir);
+        var classic = await FolderScanHistoryService.ScanFolderAsync(_sandboxDir, cancellationToken: TestContext.Current.CancellationToken);
         bool ok = MftEnumerationService.TryScanFolder(_sandboxDir, out var turbo, out string reason);
 
         if (!ok)
@@ -99,7 +99,7 @@ public class MftEnumerationTests : IDisposable
         string missing = Path.Combine(_sandboxDir, "missing");
 
         var ex = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => MftEnumerationService.ScanFolderTurboAsync(missing, requireTurbo: true));
+            () => MftEnumerationService.ScanFolderTurboAsync(missing, requireTurbo: true, cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.False(string.IsNullOrWhiteSpace(ex.Message));
     }

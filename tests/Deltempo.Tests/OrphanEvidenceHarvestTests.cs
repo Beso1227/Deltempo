@@ -35,7 +35,7 @@ public class OrphanEvidenceHarvestTests
         // The vendor list is added before any collector runs, so this must hold even on a
         // host where every external evidence source fails. It is the floor that makes the
         // degraded-evidence guard meaningful.
-        var keywords = OrphanedAppService.GetComprehensiveActiveAppKeywords();
+        var keywords = OrphanedAppService.GetComprehensiveActiveAppKeywords(ct: TestContext.Current.CancellationToken);
 
         foreach (string vendor in ProtectedVendors)
         {
@@ -49,7 +49,7 @@ public class OrphanEvidenceHarvestTests
         // If this ever drops below the floor the orphan scan returns nothing at all, by
         // design. That is a deliberate fail-closed behaviour, not a bug - but it means a
         // real regression here looks like "orphan scan silently stopped working".
-        var keywords = OrphanedAppService.GetComprehensiveActiveAppKeywords();
+        var keywords = OrphanedAppService.GetComprehensiveActiveAppKeywords(ct: TestContext.Current.CancellationToken);
 
         Assert.True(
             keywords.Count >= MinimumPlausibleCount,
@@ -63,7 +63,7 @@ public class OrphanEvidenceHarvestTests
         // The running-process source is one of the six collectors. If the parallel merge
         // lost it, a live application would look uninstalled - the exact failure that puts
         // installed software onto a deletion list.
-        var keywords = OrphanedAppService.GetComprehensiveActiveAppKeywords();
+        var keywords = OrphanedAppService.GetComprehensiveActiveAppKeywords(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(Process.GetCurrentProcess().ProcessName, keywords);
     }
@@ -78,7 +78,7 @@ public class OrphanEvidenceHarvestTests
     [Fact]
     public void GetComprehensiveActiveAppKeywords_IsUnionedNotOverwritten()
     {
-        var keywords = OrphanedAppService.GetComprehensiveActiveAppKeywords();
+        var keywords = OrphanedAppService.GetComprehensiveActiveAppKeywords(ct: TestContext.Current.CancellationToken);
 
         // Count must equal the distinct count: HashSet dedupes, so any duplication that
         // leaked through the merge would show up here as a mismatch in the other
@@ -93,7 +93,7 @@ public class OrphanEvidenceHarvestTests
         // The merge must preserve the OrdinalIgnoreCase comparer. A collector returning a
         // case-SENSITIVE set would let "Chrome" and "chrome" both survive, inflating the
         // count past the floor and letting an orphan check miss a real match.
-        var keywords = OrphanedAppService.GetComprehensiveActiveAppKeywords();
+        var keywords = OrphanedAppService.GetComprehensiveActiveAppKeywords(ct: TestContext.Current.CancellationToken);
 
         foreach (string keyword in keywords)
         {
@@ -122,7 +122,7 @@ public class OrphanEvidenceHarvestTests
         var counts = new List<int>();
         for (int run = 0; run < 3; run++)
         {
-            var keywords = OrphanedAppService.GetComprehensiveActiveAppKeywords();
+            var keywords = OrphanedAppService.GetComprehensiveActiveAppKeywords(ct: TestContext.Current.CancellationToken);
             counts.Add(keywords.Count);
 
             foreach (string vendor in ProtectedVendors)
@@ -148,7 +148,7 @@ public class OrphanEvidenceHarvestTests
         // serialized form, or a lost parallelism) rather than on a slow disk.
         var sw = Stopwatch.StartNew();
 
-        OrphanedAppService.GetComprehensiveActiveAppKeywords();
+        OrphanedAppService.GetComprehensiveActiveAppKeywords(ct: TestContext.Current.CancellationToken);
 
         sw.Stop();
         Assert.True(

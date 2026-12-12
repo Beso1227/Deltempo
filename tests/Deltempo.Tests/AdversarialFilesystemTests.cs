@@ -57,7 +57,7 @@ public class AdversarialFilesystemTests : IDisposable
             scopeName: "Adversarial Unknown Test",
             directories: new[] { _sandboxDir },
             apply24HourShield: true,
-            sendToRecycleBin: sendToRecycleBin);
+            sendToRecycleBin: sendToRecycleBin, ct: TestContext.Current.CancellationToken);
 
         var action = plan.Actions.FirstOrDefault(a => a.FilePath.Equals(unknownFile, StringComparison.OrdinalIgnoreCase));
         Assert.NotNull(action);
@@ -83,7 +83,7 @@ public class AdversarialFilesystemTests : IDisposable
             scopeName: "Adversarial Protected Test",
             directories: new[] { _sandboxDir },
             apply24HourShield: apply24HourShield,
-            sendToRecycleBin: sendToRecycleBin);
+            sendToRecycleBin: sendToRecycleBin, ct: TestContext.Current.CancellationToken);
 
         var action = plan.Actions.FirstOrDefault(a => a.FilePath.Equals(protectedFile, StringComparison.OrdinalIgnoreCase));
         Assert.NotNull(action);
@@ -176,7 +176,7 @@ public class AdversarialFilesystemTests : IDisposable
                 }
             };
 
-            var result = await CleanupExecutor.ExecutePlanAsync(plan, _sandboxDir);
+            var result = await CleanupExecutor.ExecutePlanAsync(plan, _sandboxDir, ct: TestContext.Current.CancellationToken);
 
             var audit = result.AuditRecords.FirstOrDefault(a => a.FilePath == lockedFile);
             Assert.NotNull(audit);

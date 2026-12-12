@@ -20,7 +20,7 @@ public class RootLeftoverScannerTests
             Publisher = ""
         };
 
-        var result = await RootLeftoverScannerService.ScanAppTracesAsync(app);
+        var result = await RootLeftoverScannerService.ScanAppTracesAsync(app, ct: TestContext.Current.CancellationToken);
         Assert.NotNull(result);
         Assert.Empty(result.Items);
         Assert.Equal(0, result.TotalSizeBytes);
@@ -138,7 +138,7 @@ public class RootLeftoverScannerTests
     [Fact]
     public void CalculateDirectorySizeSafe_NonExistent_ReturnsZero()
     {
-        long size = RootLeftoverScannerService.CalculateDirectorySizeSafe(@"C:\NonExistentDirectory_XYZ_12345");
+        long size = RootLeftoverScannerService.CalculateDirectorySizeSafe(@"C:\NonExistentDirectory_XYZ_12345", ct: TestContext.Current.CancellationToken);
         Assert.Equal(0, size);
     }
 
@@ -156,7 +156,7 @@ public class RootLeftoverScannerTests
             }
         };
 
-        var res = await RootLeftoverPurgeService.PurgeLeftoversAsync(items);
+        var res = await RootLeftoverPurgeService.PurgeLeftoversAsync(items, ct: TestContext.Current.CancellationToken);
         Assert.Equal(0, res.ItemsPurgedCount);
         Assert.Equal(0, res.TotalReclaimedBytes);
     }
@@ -205,7 +205,7 @@ public class RootLeftoverScannerTests
             InstallLocation = @"C:\NonExistent_Snapshot_Dir_123"
         };
 
-        var snapshot = await RootLeftoverScannerService.CreateSnapshotAsync(app);
+        var snapshot = await RootLeftoverScannerService.CreateSnapshotAsync(app, ct: TestContext.Current.CancellationToken);
         Assert.NotNull(snapshot);
         Assert.Equal("SnapshotTestApp", snapshot.AppName);
         Assert.Empty(snapshot.ExistingFiles);
@@ -237,7 +237,7 @@ public class RootLeftoverScannerTests
             };
             snapshot.ExistingFiles.Add(testFile);
 
-            var scanResult = await RootLeftoverScannerService.ScanAppTracesAsync(app, snapshot);
+            var scanResult = await RootLeftoverScannerService.ScanAppTracesAsync(app, snapshot, ct: TestContext.Current.CancellationToken);
 
             Assert.NotNull(scanResult);
             Assert.Contains(scanResult.Items, i => string.Equals(i.PathOrKey, testFile, StringComparison.OrdinalIgnoreCase));
@@ -283,7 +283,7 @@ public class RootLeftoverScannerTests
             }
         };
 
-        var result = await RootLeftoverPurgeService.PurgeLeftoversAsync(items);
+        var result = await RootLeftoverPurgeService.PurgeLeftoversAsync(items, ct: TestContext.Current.CancellationToken);
         Assert.NotNull(result);
         Assert.Equal(0, result.ItemsPurgedCount);
     }
@@ -329,7 +329,7 @@ public class RootLeftoverScannerTests
             snapshot.ExistingFiles.Add(unrelatedInstaller);
             snapshot.ExistingFiles.Add(unrelatedNotes);
 
-            var result = await RootLeftoverScannerService.ScanAppTracesAsync(app, snapshot);
+            var result = await RootLeftoverScannerService.ScanAppTracesAsync(app, snapshot, ct: TestContext.Current.CancellationToken);
 
             Assert.DoesNotContain(result.Items, i => PathEquals(i.PathOrKey, container));
             Assert.Contains(result.Items, i => PathEquals(i.PathOrKey, appDir));
@@ -379,7 +379,7 @@ public class RootLeftoverScannerTests
                 new LeftoverItem { Type = LeftoverType.Directory, PathOrKey = appDir, IsSelected = true }
             };
 
-            var result = await RootLeftoverPurgeService.PurgeLeftoversAsync(items, app);
+            var result = await RootLeftoverPurgeService.PurgeLeftoversAsync(items, app, ct: TestContext.Current.CancellationToken);
 
             Assert.True(Directory.Exists(container), "the shared install container must survive");
             Assert.True(File.Exists(unrelatedInstaller), "unrelated installers must survive");
@@ -426,7 +426,7 @@ public class RootLeftoverScannerTests
                 new LeftoverItem { Type = LeftoverType.Directory, PathOrKey = container, IsSelected = true }
             };
 
-            var result = await RootLeftoverPurgeService.PurgeLeftoversAsync(items, app);
+            var result = await RootLeftoverPurgeService.PurgeLeftoversAsync(items, app, ct: TestContext.Current.CancellationToken);
 
             Assert.True(Directory.Exists(container), "the shared container must survive");
             Assert.True(Directory.Exists(appDir), "the app's own install folder must survive an ancestor purge");
@@ -470,7 +470,7 @@ public class RootLeftoverScannerTests
                 new LeftoverItem { Type = LeftoverType.Directory, PathOrKey = appDir, IsSelected = true }
             };
 
-            var result = await RootLeftoverPurgeService.PurgeLeftoversAsync(items, app);
+            var result = await RootLeftoverPurgeService.PurgeLeftoversAsync(items, app, ct: TestContext.Current.CancellationToken);
 
             Assert.False(Directory.Exists(appDir), "the app-named folder should be purged");
             Assert.True(Directory.Exists(container), "the shared container must survive even when empty");
@@ -510,7 +510,7 @@ public class RootLeftoverScannerTests
                 new LeftoverItem { Type = LeftoverType.Directory, PathOrKey = appDir, IsSelected = true }
             };
 
-            var result = await RootLeftoverPurgeService.PurgeLeftoversAsync(items, app);
+            var result = await RootLeftoverPurgeService.PurgeLeftoversAsync(items, app, ct: TestContext.Current.CancellationToken);
 
             Assert.False(Directory.Exists(appDir));
             Assert.Equal(1, result.ItemsPurgedCount);

@@ -289,7 +289,7 @@ public class OnlineFileIntelligenceTests
         string notepadPath = Path.Combine(Environment.SystemDirectory, "notepad.exe");
         if (!File.Exists(notepadPath)) return;
 
-        var report = await OnlineFileIntelligenceService.AnalyzeFileAsync(notepadPath);
+        var report = await OnlineFileIntelligenceService.AnalyzeFileAsync(notepadPath, ct: TestContext.Current.CancellationToken);
 
         Assert.NotNull(report);
         Assert.Equal("notepad.exe", report.FileName);

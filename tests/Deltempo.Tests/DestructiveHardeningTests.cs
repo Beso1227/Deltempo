@@ -171,7 +171,7 @@ public class DestructiveHardeningTests : IDisposable
             }
         };
 
-        var result = await CleanupExecutor.ExecutePlanAsync(plan, _sandboxDir);
+        var result = await CleanupExecutor.ExecutePlanAsync(plan, _sandboxDir, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(2, result.AuditRecords.Count);
 
@@ -216,7 +216,7 @@ public class DestructiveHardeningTests : IDisposable
                 }
             };
 
-            var result = await CleanupExecutor.ExecutePlanAsync(plan, _sandboxDir);
+            var result = await CleanupExecutor.ExecutePlanAsync(plan, _sandboxDir, ct: TestContext.Current.CancellationToken);
 
             Assert.Equal(1, result.FailedCount);
             Assert.NotEmpty(result.ErrorMessages);

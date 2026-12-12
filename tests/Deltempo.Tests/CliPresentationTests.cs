@@ -52,7 +52,7 @@ public class CliPresentationTests
         Console.SetOut(writer);
         try
         {
-            await CliPresentation.PrintBannerAsync("4.1.0", animate: false);
+            await CliPresentation.PrintBannerAsync("4.1.0", animate: false, cancellationToken: TestContext.Current.CancellationToken);
         }
         finally
         {
@@ -78,7 +78,7 @@ public class CliPresentationTests
         var sw = System.Diagnostics.Stopwatch.StartNew();
         try
         {
-            await CliPresentation.PrintBannerAsync("9.9.9", animate: true);
+            await CliPresentation.PrintBannerAsync("9.9.9", animate: true, cancellationToken: TestContext.Current.CancellationToken);
         }
         finally
         {
@@ -100,7 +100,7 @@ public class CliPresentationTests
     {
         using var writer = new StringWriter();
         var sw = System.Diagnostics.Stopwatch.StartNew();
-        await CliPresentation.AnimateBannerToAsync(writer, "4.1.0");
+        await CliPresentation.AnimateBannerToAsync(writer, "4.1.0", cancellationToken: TestContext.Current.CancellationToken);
         sw.Stop();
 
         string output = writer.ToString();
@@ -251,7 +251,7 @@ public class CliPresentationTests
         Console.SetOut(staticWriter);
         try
         {
-            await CliPresentation.PrintBannerAsync("4.1.0", animate: false);
+            await CliPresentation.PrintBannerAsync("4.1.0", animate: false, cancellationToken: TestContext.Current.CancellationToken);
         }
         finally
         {
@@ -263,7 +263,7 @@ public class CliPresentationTests
         int fieldWidth = bannerLines.Max(l => l.Length) + 2;
 
         using var writer = new StringWriter();
-        await CliPresentation.AnimateBannerToAsync(writer, "4.1.0");
+        await CliPresentation.AnimateBannerToAsync(writer, "4.1.0", cancellationToken: TestContext.Current.CancellationToken);
         string output = writer.ToString();
 
         string[] frames = output.Split("\u001b[7A\r", StringSplitOptions.None);
@@ -398,12 +398,12 @@ public class CliPresentationTests
                 await Task.Delay(180, token);
             },
             frame => Interlocked.Increment(ref ticks),
-            TimeSpan.FromMilliseconds(40));
+            TimeSpan.FromMilliseconds(40), cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.True(ticks >= 2, $"Expected spinner ticks during work, got {ticks}.");
 
         int settled = Volatile.Read(ref ticks);
-        await Task.Delay(120);
+        await Task.Delay(120, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(settled, Volatile.Read(ref ticks));
     }
 }

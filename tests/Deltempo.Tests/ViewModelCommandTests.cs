@@ -107,7 +107,7 @@ public class ViewModelCommandTests
         });
 
         cmd.Execute(null);
-        await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(5), cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.False(cmd.CanExecute(null));
         Assert.False(cmd.CanExecute("anything"));
@@ -119,7 +119,7 @@ public class ViewModelCommandTests
         var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(5);
         while (!cmd.CanExecute(null) && DateTime.UtcNow < deadline)
         {
-            await Task.Delay(10);
+            await Task.Delay(10, cancellationToken: TestContext.Current.CancellationToken);
         }
 
         Assert.True(cmd.CanExecute(null));
@@ -140,8 +140,8 @@ public class ViewModelCommandTests
         cmd.Execute(null);
         allowed = false;
         finished.SetResult();
-        await finished.Task.WaitAsync(TimeSpan.FromSeconds(5));
-        await Task.Delay(50);
+        await finished.Task.WaitAsync(TimeSpan.FromSeconds(5), cancellationToken: TestContext.Current.CancellationToken);
+        await Task.Delay(50, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.False(cmd.CanExecute(null));
     }

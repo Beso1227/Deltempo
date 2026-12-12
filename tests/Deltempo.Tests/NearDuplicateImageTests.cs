@@ -131,7 +131,7 @@ public class NearDuplicateImageTests : IDisposable
         string different = WriteBmp("different.bmp", (x, y) => (byte)(255 - (x * 4)));
 
         var groups = await NearDuplicateImageService.FindNearDuplicatesAsync(
-            new[] { original, edited, different });
+            new[] { original, edited, different }, cancellationToken: TestContext.Current.CancellationToken);
 
         var only = Assert.Single(groups);
         Assert.Contains(only.Files, f => f.FilePath == original);
@@ -156,7 +156,7 @@ public class NearDuplicateImageTests : IDisposable
         string empty = Path.Combine(_sandboxDir, "empty.png");
         File.WriteAllBytes(empty, Array.Empty<byte>());
 
-        var groups = await NearDuplicateImageService.FindNearDuplicatesAsync(new[] { fake, empty });
+        var groups = await NearDuplicateImageService.FindNearDuplicatesAsync(new[] { fake, empty }, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Empty(groups);
     }

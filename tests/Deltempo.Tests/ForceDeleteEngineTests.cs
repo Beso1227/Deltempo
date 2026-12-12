@@ -111,7 +111,7 @@ public class ForceDeleteEngineTests : IDisposable
 
         var res = await ForceDeleteEngine.ForceDeleteAsync(
             new[] { file, dir },
-            new ForceDeleteOptions { DryRun = true });
+            new ForceDeleteOptions { DryRun = true }, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(1, res.FilesDeleted);
         Assert.Equal(1, res.DirectoriesDeleted);
@@ -132,7 +132,7 @@ public class ForceDeleteEngineTests : IDisposable
             ExplicitOverrideConfirmed = true
         };
 
-        var res = await ForceDeleteEngine.ForceDeleteAsync(new[] { @"C:\" }, options);
+        var res = await ForceDeleteEngine.ForceDeleteAsync(new[] { @"C:\" }, options, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(0, res.FilesDeleted);
         Assert.Equal(0, res.DirectoriesDeleted);
@@ -147,7 +147,7 @@ public class ForceDeleteEngineTests : IDisposable
         File.SetAttributes(roFile, FileAttributes.ReadOnly);
 
         var options = new ForceDeleteOptions { StripReadOnlySystemHidden = true };
-        var res = await ForceDeleteEngine.ForceDeleteAsync(new[] { roFile }, options);
+        var res = await ForceDeleteEngine.ForceDeleteAsync(new[] { roFile }, options, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(1, res.FilesDeleted);
         Assert.False(File.Exists(roFile));
@@ -168,7 +168,7 @@ public class ForceDeleteEngineTests : IDisposable
         File.WriteAllText(f2, "f2 data");
 
         var options = new ForceDeleteOptions { StripReadOnlySystemHidden = true };
-        var res = await ForceDeleteEngine.ForceDeleteAsync(new[] { subDir }, options);
+        var res = await ForceDeleteEngine.ForceDeleteAsync(new[] { subDir }, options, ct: TestContext.Current.CancellationToken);
 
         Assert.True(res.DirectoriesDeleted >= 1);
         Assert.False(Directory.Exists(subDir));
@@ -179,7 +179,7 @@ public class ForceDeleteEngineTests : IDisposable
     {
         string sys32File = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "System32", "calc.exe");
         var options = new ForceDeleteOptions { ExplicitOverrideConfirmed = true };
-        var res = await ForceDeleteEngine.ForceDeleteAsync(new[] { sys32File }, options);
+        var res = await ForceDeleteEngine.ForceDeleteAsync(new[] { sys32File }, options, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(1, res.ShieldedCount);
         Assert.Equal(0, res.FilesDeleted);
@@ -192,7 +192,7 @@ public class ForceDeleteEngineTests : IDisposable
         File.WriteAllText(dummy, "stay here");
 
         var options = new ForceDeleteOptions { DryRun = true, ExplicitOverrideConfirmed = true };
-        var res = await ForceDeleteEngine.ForceDeleteAsync(new[] { dummy }, options);
+        var res = await ForceDeleteEngine.ForceDeleteAsync(new[] { dummy }, options, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(1, res.FilesDeleted); // Simulated
         Assert.True(File.Exists(dummy)); // Still exists
@@ -213,7 +213,7 @@ public class ForceDeleteEngineTests : IDisposable
 
         var res = await ForceDeleteEngine.ForceDeleteAsync(
             new[] { root },
-            new ForceDeleteOptions { StripReadOnlySystemHidden = true });
+            new ForceDeleteOptions { StripReadOnlySystemHidden = true }, ct: TestContext.Current.CancellationToken);
 
         Assert.False(File.Exists(plain), "Ordinary descendant should be deleted.");
         Assert.True(File.Exists(secret), "OverrideRequired descendant must survive without explicit override.");
@@ -230,7 +230,7 @@ public class ForceDeleteEngineTests : IDisposable
 
         var res = await ForceDeleteEngine.ForceDeleteAsync(
             new[] { root },
-            new ForceDeleteOptions { StripReadOnlySystemHidden = true, ExplicitOverrideConfirmed = true });
+            new ForceDeleteOptions { StripReadOnlySystemHidden = true, ExplicitOverrideConfirmed = true }, ct: TestContext.Current.CancellationToken);
 
         Assert.False(File.Exists(secret), "Explicit override should permit deleting the descendant.");
         Assert.False(Directory.Exists(root));

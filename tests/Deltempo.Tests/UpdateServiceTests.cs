@@ -71,13 +71,13 @@ public class UpdateServiceTests
         // HTTP instead of HTTPS
         await Assert.ThrowsAsync<System.Security.SecurityException>(async () =>
         {
-            await UpdateService.DownloadAndApplyUpdateAsync("http://github.com/Beso1227/Deltempo/releases/download/v1.3.5/Deltempo.exe", progress); // DevSkim: ignore DS137138
+            await UpdateService.DownloadAndApplyUpdateAsync("http://github.com/Beso1227/Deltempo/releases/download/v1.3.5/Deltempo.exe", progress, ct: TestContext.Current.CancellationToken); // DevSkim: ignore DS137138
         });
 
         // Untrusted domain
         await Assert.ThrowsAsync<System.Security.SecurityException>(async () =>
         {
-            await UpdateService.DownloadAndApplyUpdateAsync("https://evil-site.com/malware.exe", progress);
+            await UpdateService.DownloadAndApplyUpdateAsync("https://evil-site.com/malware.exe", progress, ct: TestContext.Current.CancellationToken);
         });
     }
 

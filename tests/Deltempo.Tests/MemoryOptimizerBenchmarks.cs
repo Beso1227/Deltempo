@@ -40,7 +40,7 @@ public class MemoryOptimizerBenchmarks
         }
 
         var sw = Stopwatch.StartNew();
-        var result = await MemoryOptimizerService.OptimizeRamAsync(new[] { MemoryTargetType.WorkingSet });
+        var result = await MemoryOptimizerService.OptimizeRamAsync(new[] { MemoryTargetType.WorkingSet }, ct: TestContext.Current.CancellationToken);
         sw.Stop();
 
         _output.WriteLine($"WorkingSet Optimize Elapsed: {sw.ElapsedMilliseconds} ms");

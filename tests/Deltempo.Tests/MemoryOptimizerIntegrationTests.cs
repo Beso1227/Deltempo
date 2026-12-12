@@ -75,7 +75,7 @@ public class MemoryOptimizerIntegrationTests
     {
         // WorkingSet is the gentlest target: empty working sets, doesn't discard file cache.
         var result = await MemoryOptimizerService.OptimizeRamAsync(
-            new[] { MemoryTargetType.WorkingSet });
+            new[] { MemoryTargetType.WorkingSet }, ct: TestContext.Current.CancellationToken);
 
         Assert.NotNull(result);
         Assert.True(result.ExecutionTimeMs >= 0);
@@ -91,7 +91,7 @@ public class MemoryOptimizerIntegrationTests
     [Fact]
     public async Task OptimizeRamAsync_DefaultTargets_ReturnsResultsForEachTarget()
     {
-        var result = await MemoryOptimizerService.OptimizeRamAsync();
+        var result = await MemoryOptimizerService.OptimizeRamAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.NotNull(result);
         Assert.True(result.ExecutionTimeMs >= 0);
@@ -103,7 +103,7 @@ public class MemoryOptimizerIntegrationTests
     [Fact]
     public async Task OptimizeRamAsync_EmptyTargetArray_ReturnsNoApplicableTargets()
     {
-        var result = await MemoryOptimizerService.OptimizeRamAsync(Array.Empty<MemoryTargetType>());
+        var result = await MemoryOptimizerService.OptimizeRamAsync(Array.Empty<MemoryTargetType>(), ct: TestContext.Current.CancellationToken);
 
         Assert.NotNull(result);
         Assert.Empty(result.AreaResults);
@@ -118,7 +118,7 @@ public class MemoryOptimizerIntegrationTests
     [Fact]
     public async Task OptimizeAreaAsync_WorkingSet_ReturnsResult()
     {
-        var result = await MemoryOptimizerService.OptimizeAreaAsync(MemoryTargetType.WorkingSet);
+        var result = await MemoryOptimizerService.OptimizeAreaAsync(MemoryTargetType.WorkingSet, ct: TestContext.Current.CancellationToken);
 
         Assert.NotNull(result);
         Assert.Equal(MemoryTargetType.WorkingSet, result.Target);
@@ -130,7 +130,7 @@ public class MemoryOptimizerIntegrationTests
     {
         foreach (var t in Enum.GetValues<MemoryTargetType>())
         {
-            var result = await MemoryOptimizerService.OptimizeAreaAsync(t);
+            var result = await MemoryOptimizerService.OptimizeAreaAsync(t, ct: TestContext.Current.CancellationToken);
 
             Assert.NotNull(result);
             Assert.Equal(t, result.Target);

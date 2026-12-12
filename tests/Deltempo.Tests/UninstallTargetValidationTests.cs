@@ -92,7 +92,7 @@ public class UninstallTargetValidationTests
     [InlineData("")]
     public async Task Chkdsk_InvalidDrive_IsRejectedWithoutLaunching(string drive)
     {
-        var result = await SystemRepairService.RunChkdskScanAsync(drive);
+        var result = await SystemRepairService.RunChkdskScanAsync(drive, ct: TestContext.Current.CancellationToken);
 
         Assert.False(result.Success);
         Assert.Contains("Invalid drive", result.ErrorMessage ?? string.Empty, StringComparison.OrdinalIgnoreCase);

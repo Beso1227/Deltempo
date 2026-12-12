@@ -140,7 +140,7 @@ public class TempFilesystemSafetyTests : IDisposable
             "Test Scope",
             new[] { _sandboxDir },
             "Temp",
-            apply24HourShield: false);
+            apply24HourShield: false, ct: TestContext.Current.CancellationToken);
 
         Assert.NotNull(plan);
         Assert.Equal(2, plan.DiscoveredCount);
@@ -163,9 +163,9 @@ public class TempFilesystemSafetyTests : IDisposable
                 "Locked Scope",
                 new[] { _sandboxDir },
                 "Temp",
-                apply24HourShield: false);
+                apply24HourShield: false, ct: TestContext.Current.CancellationToken);
 
-            var result = await CleanupExecutor.ExecutePlanAsync(plan, _sandboxDir);
+            var result = await CleanupExecutor.ExecutePlanAsync(plan, _sandboxDir, ct: TestContext.Current.CancellationToken);
 
             // Verify safe handling without throwing uncaught exceptions
             Assert.Equal(0, result.DeletedCount);
@@ -211,7 +211,7 @@ public class TempFilesystemSafetyTests : IDisposable
 
         var plan = CleanupPlanner.CreatePlan(
             "mixed_scope", "Mixed Scope", new[] { _sandboxDir }, "Temp",
-            apply24HourShield: true);
+            apply24HourShield: true, ct: TestContext.Current.CancellationToken);
 
         var safeAction = plan.Actions.First(a => a.FileName == "safe_old.tmp");
         var reviewAction = plan.Actions.First(a => a.FileName == "review_recent.tmp");
@@ -229,7 +229,7 @@ public class TempFilesystemSafetyTests : IDisposable
 
         var plan = CleanupPlanner.CreatePlan(
             "cache_scope", "Cache Scope", new[] { _sandboxDir }, "Cache",
-            apply24HourShield: false);
+            apply24HourShield: false, ct: TestContext.Current.CancellationToken);
 
         var action = plan.Actions.First(a => a.FileName == "mystery_data.xyz");
         Assert.Equal(IntendedCleanupAction.DeletePermanently, action.Action);
@@ -243,9 +243,9 @@ public class TempFilesystemSafetyTests : IDisposable
 
         var plan = CleanupPlanner.CreatePlan(
             "delete_scope", "Delete Scope", new[] { _sandboxDir }, "Temp",
-            apply24HourShield: false);
+            apply24HourShield: false, ct: TestContext.Current.CancellationToken);
 
-        var result = await CleanupExecutor.ExecutePlanAsync(plan, _sandboxDir);
+        var result = await CleanupExecutor.ExecutePlanAsync(plan, _sandboxDir, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(1, result.DeletedCount);
         Assert.False(File.Exists(file), "Safe file should be deleted by executor.");
@@ -259,9 +259,9 @@ public class TempFilesystemSafetyTests : IDisposable
 
         var plan = CleanupPlanner.CreatePlan(
             "empty_root_scope", "Empty Root Scope", new[] { _sandboxDir }, "Temp",
-            apply24HourShield: false);
+            apply24HourShield: false, ct: TestContext.Current.CancellationToken);
 
-        var result = await CleanupExecutor.ExecutePlanAsync(plan, Array.Empty<string>());
+        var result = await CleanupExecutor.ExecutePlanAsync(plan, Array.Empty<string>(), ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(file), "Empty root set must fail closed; nothing may be deleted.");
         Assert.Equal(0, result.DeletedCount);
@@ -282,7 +282,7 @@ public class TempFilesystemSafetyTests : IDisposable
 
         var plan = CleanupPlanner.CreatePlan(
             "count_scope", "Count Scope", new[] { _sandboxDir }, "Temp",
-            apply24HourShield: false);
+            apply24HourShield: false, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(2, plan.DiscoveredCount);
         Assert.Equal(1, plan.ProtectedCount);
@@ -344,9 +344,9 @@ public class TempFilesystemSafetyTests : IDisposable
             "Multi Root Scope",
             new[] { subDir1, subDir2 },
             "Temp",
-            apply24HourShield: false);
+            apply24HourShield: false, ct: TestContext.Current.CancellationToken);
 
-        var result = await CleanupExecutor.ExecutePlanAsync(plan, new[] { subDir1, subDir2 });
+        var result = await CleanupExecutor.ExecutePlanAsync(plan, new[] { subDir1, subDir2 }, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(2, result.DeletedCount);
         Assert.False(File.Exists(f1));
@@ -368,9 +368,9 @@ public class TempFilesystemSafetyTests : IDisposable
             "Batch Scope",
             new[] { _sandboxDir },
             "Temp",
-            apply24HourShield: false);
+            apply24HourShield: false, ct: TestContext.Current.CancellationToken);
 
-        var result = await CleanupExecutor.ExecutePlanAsync(plan, _sandboxDir);
+        var result = await CleanupExecutor.ExecutePlanAsync(plan, _sandboxDir, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(fileCount, result.DeletedCount);
         Assert.Equal(0, result.FailedCount);

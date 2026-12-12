@@ -45,7 +45,7 @@ public class NativeFileScannerTests : IDisposable
 
         // Act
         var discovered = new List<DiscoveredFileItem>();
-        NativeFileScanner.ScanDirectory(_testRoot, item => discovered.Add(item), recurse: true);
+        NativeFileScanner.ScanDirectory(_testRoot, item => discovered.Add(item), recurse: true, ct: TestContext.Current.CancellationToken);
 
         // Assert
         Assert.Equal(3, discovered.Count);
@@ -61,7 +61,7 @@ public class NativeFileScannerTests : IDisposable
         // file-targeted scopes scan through the same engine/planner path as dirs.
         var single = new List<DiscoveredFileItem>();
         NativeFileScanner.ScanDirectory(
-            Path.Combine(_testRoot, "root_file.txt"), item => single.Add(item), recurse: true);
+            Path.Combine(_testRoot, "root_file.txt"), item => single.Add(item), recurse: true, ct: TestContext.Current.CancellationToken);
         Assert.Single(single);
         Assert.Equal("root_file.txt", single[0].FileName);
         Assert.True(single[0].SizeBytes > 0);
@@ -78,7 +78,7 @@ public class NativeFileScannerTests : IDisposable
 
         // Act
         var results = new List<DiscoveredFileItem>();
-        await foreach (var item in NativeFileScanner.EnumerateFilesAsync(_testRoot))
+        await foreach (var item in NativeFileScanner.EnumerateFilesAsync(_testRoot, ct: TestContext.Current.CancellationToken))
         {
             results.Add(item);
         }
@@ -97,7 +97,7 @@ public class NativeFileScannerTests : IDisposable
         File.WriteAllBytes(file2, new byte[1000]);
 
         // Act
-        var (totalBytes, fileCount, topFiles) = NativeFileScanner.ScanDirectoryStats(_testRoot);
+        var (totalBytes, fileCount, topFiles) = NativeFileScanner.ScanDirectoryStats(_testRoot, ct: TestContext.Current.CancellationToken);
 
         // Assert
         Assert.Equal(2, fileCount);
@@ -113,7 +113,7 @@ public class NativeFileScannerTests : IDisposable
         string badPath = Path.Combine(_testRoot, "NonExistentPath_xyz123");
         var items = new List<DiscoveredFileItem>();
 
-        var ex = Record.Exception(() => NativeFileScanner.ScanDirectory(badPath, i => items.Add(i)));
+        var ex = Record.Exception(() => NativeFileScanner.ScanDirectory(badPath, i => items.Add(i), ct: TestContext.Current.CancellationToken));
 
         Assert.Null(ex);
         Assert.Empty(items);

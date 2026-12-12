@@ -98,7 +98,7 @@ public class AppIntelligenceTests
                 InstallLocation = "C:\\Program Files\\Sublime Text"
             };
 
-            var report = await AppIntelligenceService.AnalyzeAppAsync(app, forceOnline: true);
+            var report = await AppIntelligenceService.AnalyzeAppAsync(app, forceOnline: true, ct: TestContext.Current.CancellationToken);
 
             Assert.NotNull(report);
             Assert.Equal("Development", report.Category);

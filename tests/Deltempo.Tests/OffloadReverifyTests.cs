@@ -52,7 +52,7 @@ public class OffloadReverifyTests : IDisposable
         }
 
         var result = await OffloadService.OffloadFilesAsync(
-            new[] { a, b }, _destDir, recycleAction: FakeRecycle);
+            new[] { a, b }, _destDir, recycleAction: FakeRecycle, cancellationToken: TestContext.Current.CancellationToken);
 
         var itemA = result.Items.Single(i => i.SourcePath == a);
         var itemB = result.Items.Single(i => i.SourcePath == b);
