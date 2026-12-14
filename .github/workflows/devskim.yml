@@ -84,6 +84,6 @@ jobs:
         # failure too: a red gate with no uploaded results sends the reader to the Security
         # tab and shows them nothing. `always()` is required because `if:` implies success().
         if: always() && hashFiles('devskim-results.sarif') != ''
-        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         with:
           sarif_file: devskim-results.sarif
