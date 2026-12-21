@@ -13,7 +13,7 @@
          against hardware-accelerated SHA-256 so the hashing choice stays evidence-driven.
          Production hashing stays on SHA-256 (measured faster on SHA-NI hardware — see
          docs/BENCHMARKS.md §0). -->
-    <PackageVersion Include="Blake3" Version="3.0.2" />
+    <PackageVersion Include="Blake3" Version="3.0.4" />
     <PackageVersion Include="CommunityToolkit.Mvvm" Version="8.4.2" />
     <!-- Storage health + reliability counters come from the Windows Storage WMI
          provider (root\Microsoft\Windows\Storage). System.Management is the supported
