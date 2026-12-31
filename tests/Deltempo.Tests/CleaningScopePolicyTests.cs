@@ -31,6 +31,7 @@ public class CleaningScopePolicyTests
     [InlineData("DeviceDriverPackages")]
     public void ExcludedScopeIds_AreSharedNonVolumeFolderScopes(string scopeId)
     {
+        ArgumentNullException.ThrowIfNull(scopeId);
         Assert.True(CleaningScopePolicy.IsExcludedNonFolderScopeId(scopeId));
         Assert.True(CleaningScopePolicy.IsExcludedNonFolderScopeId(scopeId.ToLowerInvariant()));
 
