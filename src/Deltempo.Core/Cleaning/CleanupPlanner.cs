@@ -25,8 +25,8 @@ public static class CleanupPlanner
     {
         ArgumentNullException.ThrowIfNull(directories);
 
-        // Optional drive-volume containment for volume-scoped runs (AI Clean). An invalid
-        // root fails closed: the planner emits an empty plan instead of scanning any path.
+        // Optional drive-volume containment for volume-scoped runs. An invalid root fails
+        // closed: the planner emits an empty plan instead of scanning any path.
         string? scopedVolumeRoot = null;
         if (volumeRoot is not null)
         {

@@ -6,7 +6,7 @@ using WinTempCleaner.Core.Safety;
 namespace WinTempCleaner.Core.Cleaning;
 
 /// <summary>
-/// Neutral volume-root containment policy shared by the planner, the cleaner and AI Clean.
+/// Neutral volume-root containment policy shared by the planner and the cleaner.
 /// Keeps every scan, plan and execution root inside the drive the user explicitly selected.
 /// </summary>
 public static class VolumeScopePolicy

@@ -94,13 +94,6 @@ public class AppSettings
     public bool EnableOnlineAiSafety { get; set; } = false;
 
     /// <summary>
-    /// Explicit opt-in for AI Clean's optional online narration/ranking. Kept separate
-    /// from <see cref="EnableOnlineAiSafety"/> so using AI Clean locally never enables
-    /// online AI for file intelligence or the reverse. Defaults to off.
-    /// </summary>
-    public bool AiCleanConsentGranted { get; set; } = false;
-
-    /// <summary>
     /// Automatically drop stored AI file reports older than this. 30 days is the default:
     /// older verdicts describe a file that has usually changed, while shorter windows waste
     /// paid/restricted API calls and longer windows keep stale safety answers.

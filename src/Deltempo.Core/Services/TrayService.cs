@@ -717,7 +717,7 @@ public static class TrayService
                 if (_onExit != null)
                 {
                     // The shell owns disposal/shutdown so it can wait for an in-flight
-                    // AI Clean cancellation and report persistence before tearing down.
+                    // cleanup operation to finish before tearing down.
                     _onExit();
                 }
                 else

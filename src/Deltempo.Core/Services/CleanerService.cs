@@ -373,7 +373,7 @@ public partial class CleanerService
     }
 
     /// <summary>
-    /// Volume-scoped overload used by AI Clean. When <paramref name="volumeRoot"/> is
+    /// Volume-scoped overload. When <paramref name="volumeRoot"/> is
     /// non-null every resolved directory and every planned path must stay on that drive,
     /// and non-folder/service scopes (Recycle Bin, restore points, DISM component store,
     /// driver packages, orphaned app folders, non-shield scopes) are refused outright.

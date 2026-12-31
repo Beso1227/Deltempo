@@ -19,7 +19,7 @@ public static class AutoCleanService
     /// <summary>
     /// True while a background auto-clean is in progress. Reads the shared
     /// <see cref="CleanupRunCoordinator"/> slot, which is also the mutual-exclusion gate
-    /// against AI Clean and re-entrant timer runs.
+    /// against re-entrant timer runs.
     /// </summary>
     public static bool IsCleaning => CleanupRunCoordinator.IsRunning(CleanupRunKind.AutoClean);
 
@@ -101,7 +101,7 @@ public static class AutoCleanService
     public static async Task ExecuteSilentAutoCleanAsync()
     {
         // One atomic gate for every cleanup run: two timers must not both enter, and an
-        // unattended sweep must never overlap an interactive AI Clean scan/execution.
+        // unattended sweep must never overlap an interactive cleanup run.
         if (!CleanupRunCoordinator.TryEnter(CleanupRunKind.AutoClean, out CleanupRunLease lease)) return;
 
         try

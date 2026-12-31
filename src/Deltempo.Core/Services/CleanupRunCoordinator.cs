@@ -9,8 +9,7 @@ namespace WinTempCleaner.Services;
 public enum CleanupRunKind
 {
     None = 0,
-    AutoClean = 1,
-    AiClean = 2
+    AutoClean = 1
 }
 
 /// <summary>
@@ -40,15 +39,15 @@ public readonly struct CleanupRunLease : IDisposable
 
 /// <summary>
 /// Single atomic gate shared by every cleanup operation that can mutate files
-/// (<see cref="AutoCleanService"/> sweeps and <c>AiCleanService</c> scans/executions).
+/// (such as <see cref="AutoCleanService"/> sweeps).
 /// </summary>
 /// <remarks>
 /// One packed 64-bit slot is the single source of truth: zero means free, anything else
-/// encodes the owner kind and a unique acquisition generation. Both entrants perform one
+/// encodes the owner kind and a unique acquisition generation. Entrants perform one
 /// <see cref="Interlocked.CompareExchange(ref long, long, long)"/> against zero, so no
-/// interleaving can let an auto-clean and an AI Clean run at the same time, regardless of
-/// arrival order. The slot also serialises against itself (two auto-clean timers or two AI
-/// Clean runs), which replaces the per-service CAS guards and their cross-service pre-checks.
+/// interleaving can let two cleanup runs hold the slot at the same time, regardless of
+/// arrival order. The slot also serialises against itself (two auto-clean timers), which
+/// replaces the per-service CAS guards and their cross-service pre-checks.
 /// </remarks>
 public static class CleanupRunCoordinator
 {
