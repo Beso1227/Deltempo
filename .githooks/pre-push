@@ -14,6 +14,31 @@ set -e
 
 GITDIR=$(git rev-parse --git-dir 2>/dev/null || echo .git)
 FAILFILE="$GITDIR/deltempo-hook-last-failure.txt"
+LOCKDIR="$GITDIR/deltempo-pre-push.lock"
+
+# Serialize concurrent pre-push runs (for example, a VS Code Sync racing a
+# CLI push). Both hooks build and test the same projects, so without a lock
+# they collide on obj/bin and fail with transient build errors that VS Code
+# misreports as "push rejected, run Pull first". Stale locks from killed
+# processes are reclaimed via the recorded PID.
+lock_attempts=0
+while ! mkdir "$LOCKDIR" 2>/dev/null; do
+  if [ -f "$LOCKDIR/pid" ]; then
+    lock_pid=$(cat "$LOCKDIR/pid" 2>/dev/null || true)
+    if [ -n "$lock_pid" ] && ! kill -0 "$lock_pid" 2>/dev/null; then
+      rm -rf "$LOCKDIR"
+      continue
+    fi
+  fi
+  lock_attempts=$((lock_attempts + 1))
+  if [ "$lock_attempts" -ge 300 ]; then
+    echo "pre-push: timed out waiting for another pre-push hook ($LOCKDIR)" >&2
+    exit 1
+  fi
+  sleep 2
+done
+echo "$$" > "$LOCKDIR/pid"
+trap 'rm -rf "$LOCKDIR" 2>/dev/null || true' EXIT INT TERM
 
 fail() {
   {
@@ -99,7 +124,7 @@ echo "pre-push: test suite passed."
 #    -p: (not /p:) - Git for Windows' MSYS2 sh munges leading-slash args.
 echo "pre-push: running analyzer blocking-rule replication (several minutes)..."
 alog=$(mktemp)
-if ! dotnet build deltempo.sln -c Release --no-restore -p:AnalysisMode=All -p:AnalysisLevel=latest-all -p:GenerateDocumentationFile=true -p:TreatWarningsAsErrors=false >"$alog" 2>&1; then
+if ! dotnet build deltempo.sln -c Release --no-restore --no-incremental -p:AnalysisMode=All -p:AnalysisLevel=latest-all -p:GenerateDocumentationFile=true -p:TreatWarningsAsErrors=false >"$alog" 2>&1; then
   echo "pre-push: analyzer build failed to complete." >&2
   tail -20 "$alog" >&2 || true
   rm -f "$alog"

@@ -1,6 +1,12 @@
 {
   "dotnet.defaultSolution": "deltempo.sln",
 
+  // Keep VS Code Sync aligned with remote before pushing. A divergent local
+  // main made VS Code's push fail with "Can't push refs ... Try running Pull".
+  "git.autofetch": true,
+  "git.pruneOnFetch": true,
+  "git.rebaseWhenSync": true,
+
   // Formatting & Clean Editing
   "editor.formatOnSave": true,
   "editor.insertFinalNewline": true,
