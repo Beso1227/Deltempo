@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Linq;
 using WinTempCleaner.Core.Cleaning;
 using WinTempCleaner.Models;
 using Xunit;
@@ -10,8 +9,7 @@ namespace Deltempo.Tests;
 
 /// <summary>
 /// Guards the neutral cleaning scope policy: one definition of service-managed non-folder
-/// scopes shared by CleanerService and AiCleanService, and no reverse namespace dependency
-/// from Writing/Cleaning/Services into the AI Clean namespace.
+/// scopes shared by CleanerService, plus the volume-root containment policy.
 /// </summary>
 public class CleaningScopePolicyTests
 {
@@ -66,35 +64,7 @@ public class CleaningScopePolicyTests
     }
 
     [Fact]
-    public void CoreCleaningAndServices_DoNotReferenceAiCleanNamespace()
-    {
-        string root = RepoRoot();
-        string[] folders =
-        {
-            Path.Combine(root, "src", "Deltempo.Core", "Cleaning"),
-            Path.Combine(root, "src", "Deltempo.Core", "Services"),
-            Path.Combine(root, "src", "Deltempo.Core", "Safety")
-        };
-
-        var offenders = new List<string>();
-        foreach (string file in folders
-                     .Where(Directory.Exists)
-                     .SelectMany(d => Directory.EnumerateFiles(d, "*.cs", SearchOption.AllDirectories)))
-        {
-            string text = File.ReadAllText(file);
-            if (text.Contains("WinTempCleaner.Core.AiClean", StringComparison.Ordinal))
-            {
-                offenders.Add(Path.GetRelativePath(root, file));
-            }
-        }
-
-        Assert.True(offenders.Count == 0,
-            "Core cleaning/service files must not depend on the AI Clean namespace: " +
-            string.Join(", ", offenders));
-    }
-
-    [Fact]
-    public void VolumeScopePolicy_MatchesFacadeBehaviour()
+    public void VolumeScopePolicy_NormalizesAndFiltersDirectories()
     {
         Assert.True(VolumeScopePolicy.TryNormalizeVolumeRoot("C:", out string normalized));
         Assert.Equal("C:\\", normalized);

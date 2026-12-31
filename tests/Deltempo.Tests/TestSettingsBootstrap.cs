@@ -66,20 +66,20 @@ public class SettingsServiceIsolationTests
     [Fact]
     public void TestProcess_SettingsRoundTripWritesOnlyTempFile()
     {
-        bool original = SettingsService.Current.AiCleanConsentGranted;
+        bool original = SettingsService.Current.SendToRecycleBin;
 
         try
         {
-            SettingsService.Update(s => s.AiCleanConsentGranted = true);
+            SettingsService.Update(s => s.SendToRecycleBin = true);
             Assert.True(File.Exists(SettingsService.ActiveSettingsFilePath));
 
-            SettingsService.Current.AiCleanConsentGranted = false;
+            SettingsService.Current.SendToRecycleBin = false;
             SettingsService.LoadSettings();
-            Assert.True(SettingsService.Current.AiCleanConsentGranted);
+            Assert.True(SettingsService.Current.SendToRecycleBin);
         }
         finally
         {
-            SettingsService.Update(s => s.AiCleanConsentGranted = original);
+            SettingsService.Update(s => s.SendToRecycleBin = original);
         }
     }
 }

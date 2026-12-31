@@ -110,11 +110,6 @@ This document identifies potential attack vectors, adversarial edge cases, and t
   * `StoreAppOrphanResolver` returns nothing when neither AppModel registry hive opens, rather than
     guessing. This is fail-safe, but it is silent: there is no user-visible indication that orphan
     detection was skipped because evidence was unavailable.
-  * AI Clean's online narration is a separate opt-in (`AiCleanConsentGranted`, default off) from
-    the online file-intelligence switch. Its digest contains aggregate scope display names and
-    measured byte/count totals only — never paths or file names — and provider failures or missing
-    consent fall back to deterministic local narration. Completed reports are written as local
-    text files under `%LOCALAPPDATA%\Deltempo\ai-clean-reports`.
 
 ### 2.7 Token Privilege Minimization & Hygiene
 

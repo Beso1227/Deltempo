@@ -175,14 +175,13 @@ public class DesignSystemAccessibilityTests
     }
 
     [Fact]
-    public void UiXamlFiles_DiscoversEveryModalIncludingAiClean()
+    public void UiXamlFiles_DiscoversEveryModal()
     {
         string[] files = UiXamlFiles().Select(row => (string)row[0]).ToArray();
 
         Assert.NotEmpty(files);
         Assert.Contains("src/Deltempo.App.Wpf/MainWindow.xaml", files);
         Assert.Contains("src/Deltempo.App.Wpf/App.xaml", files);
-        Assert.Contains("src/Deltempo.App.Wpf/Views/Modals/AiCleanModal.xaml", files);
         Assert.Contains("src/Deltempo.App.Wpf/Views/Modals/DrivesModal.xaml", files);
         Assert.Contains("src/Deltempo.App.Wpf/Views/Modals/SystemRepairModal.xaml", files);
         Assert.DoesNotContain(files, f => f.Contains("/bin/", StringComparison.OrdinalIgnoreCase) ||

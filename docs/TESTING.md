@@ -25,7 +25,6 @@ Because Deltempo is a Windows maintenance and deletion utility operating near se
 | **UpdaterTests.cs** | Supply chain & release security | SHA-256 validation, corrupted payload rejection, and manifest-signature rejection (empty, null, malformed and tampered manifests must all fail closed). The positive path lives in `ManifestKeyProvisioningTests.cs`, which runs a full verify round-trip against a test-only ECDSA P-256 key pair; `ManifestSignatureBindingTests.cs` additionally proves an artifact-substitution attack is rejected. Live verification stays blocked until an operator provisions a real trusted key (`docs/THREAT_MODEL.md` §2.5) |
 | **ArchitectureAndViewModelTests.cs** | Layer separation & MVVM | Null safety, property change notifications, Core layer isolation from WPF |
 | **CliRunnerTests.cs** | Headless CLI automation | Exit codes, argument parsing, dry-run simulation, JSON formatting |
-| **AiCleanTests.cs** | AI Clean safety boundaries | Volume scoping and service-scope exclusion, planner refusal, read-only scan, consent gate, strict JSON parser, local fallbacks and timeouts, plan tamper rejection, truthful report/reclaim separation, cancellation/concurrency, settings default and localization keys |
 | **CleanEngineBenchmarks.cs** | High-throughput stress testing | Parallel directory traversal and deletion throughput |
 | **MemoryOptimizerBenchmarks.cs** | Memory engine performance | NT Kernel working set sweeps and physical memory telemetry |
 

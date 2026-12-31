@@ -69,7 +69,6 @@
     "Cryptographic SHA-256 duplicate file detection",
     "Interactive storage treemap disk visualizer",
     "Read-only AppData footprint report with orphaned Microsoft Store app detection",
-    "AI Clean: agent-guided whole-partition cleanup with deterministic read-only scan, explicit plan confirmation, separate AI narration consent and truthful persisted reports",
     "Deliberate refusal of load-bearing paths that look like scratch (MSI source caches, per-user .NET SDK install root, bare driver vendor roots, cargo registry src, Audacity session recovery)",
     "Per-directory AppData durable-state protection so a recursive purge cannot remove OneDrive, Office credentials, vaults, jump lists or key material as collateral",
     "CLI headless automation for CI/CD and PowerShell",
@@ -84,5 +83,5 @@
     "Localization is partial: Cleaner workspace only (en, ar, es, fr, de); other workspaces remain English",
     "The Chris Titus Tech WinUtil launcher is third-party and outside Deltempo's safety audit"
   ],
-  "testCount": 2093
+  "testCount": 2026
 }

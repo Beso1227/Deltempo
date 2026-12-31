@@ -7,33 +7,29 @@ using Xunit;
 namespace Deltempo.Tests;
 
 /// <summary>
-/// Unit tests for the single process-wide cleanup gate shared by AutoClean and AI Clean.
+/// Unit tests for the single process-wide cleanup gate shared by AutoClean runs.
 /// </summary>
 public class CleanupRunCoordinatorTests
 {
     [Fact]
     public void TryEnter_AcquiresExclusiveSlot_AndDisposeReleases()
     {
-        Assert.True(CleanupRunCoordinator.TryEnter(CleanupRunKind.AiClean, out CleanupRunLease lease));
+        Assert.True(CleanupRunCoordinator.TryEnter(CleanupRunKind.AutoClean, out CleanupRunLease lease));
 
         Assert.True(lease.IsHeld);
-        Assert.Equal(CleanupRunKind.AiClean, lease.Kind);
+        Assert.Equal(CleanupRunKind.AutoClean, lease.Kind);
         Assert.True(CleanupRunCoordinator.IsRunning());
-        Assert.True(CleanupRunCoordinator.IsRunning(CleanupRunKind.AiClean));
-        Assert.False(CleanupRunCoordinator.IsRunning(CleanupRunKind.AutoClean));
+        Assert.True(CleanupRunCoordinator.IsRunning(CleanupRunKind.AutoClean));
         Assert.False(CleanupRunCoordinator.IsRunning(CleanupRunKind.None));
 
-        Assert.False(CleanupRunCoordinator.TryEnter(CleanupRunKind.AiClean, out CleanupRunLease sameKind));
-        Assert.False(CleanupRunCoordinator.TryEnter(CleanupRunKind.AutoClean, out CleanupRunLease otherKind));
+        Assert.False(CleanupRunCoordinator.TryEnter(CleanupRunKind.AutoClean, out CleanupRunLease sameKind));
         Assert.False(sameKind.IsHeld);
         Assert.Equal(CleanupRunKind.None, sameKind.Kind);
-        Assert.False(otherKind.IsHeld);
 
         lease.Dispose();
 
         Assert.False(lease.IsHeld);
         Assert.False(CleanupRunCoordinator.IsRunning());
-        Assert.False(CleanupRunCoordinator.IsRunning(CleanupRunKind.AiClean));
         Assert.False(CleanupRunCoordinator.IsRunning(CleanupRunKind.AutoClean));
 
         // The slot is reusable after release.
@@ -42,32 +38,29 @@ public class CleanupRunCoordinatorTests
         {
             Assert.True(next.IsHeld);
             Assert.True(CleanupRunCoordinator.IsRunning(CleanupRunKind.AutoClean));
-            Assert.False(CleanupRunCoordinator.IsRunning(CleanupRunKind.AiClean));
         }
 
         Assert.False(CleanupRunCoordinator.IsRunning());
     }
 
     [Fact]
-    public void TryEnter_BothOrderings_BlockSecondEntrant()
+    public void TryEnter_WhileHeld_RejectsSecondEntrant()
     {
-        // AI Clean first, AutoClean second.
-        Assert.True(CleanupRunCoordinator.TryEnter(CleanupRunKind.AiClean, out CleanupRunLease aiLease));
+        Assert.True(CleanupRunCoordinator.TryEnter(CleanupRunKind.AutoClean, out CleanupRunLease lease));
         Assert.False(CleanupRunCoordinator.TryEnter(CleanupRunKind.AutoClean));
-        aiLease.Dispose();
+        lease.Dispose();
         Assert.False(CleanupRunCoordinator.IsRunning());
 
-        // AutoClean first, AI Clean second.
-        Assert.True(CleanupRunCoordinator.TryEnter(CleanupRunKind.AutoClean, out CleanupRunLease autoLease));
-        Assert.False(CleanupRunCoordinator.TryEnter(CleanupRunKind.AiClean));
-        autoLease.Dispose();
+        Assert.True(CleanupRunCoordinator.TryEnter(CleanupRunKind.AutoClean, out CleanupRunLease second));
+        Assert.False(CleanupRunCoordinator.TryEnter(CleanupRunKind.AutoClean));
+        second.Dispose();
         Assert.False(CleanupRunCoordinator.IsRunning());
     }
 
     [Fact]
     public void Lease_DoubleDispose_DoesNotReleaseLaterOwner()
     {
-        Assert.True(CleanupRunCoordinator.TryEnter(CleanupRunKind.AiClean, out CleanupRunLease first));
+        Assert.True(CleanupRunCoordinator.TryEnter(CleanupRunKind.AutoClean, out CleanupRunLease first));
         first.Dispose();
         first.Dispose(); // stale lease must not touch the slot
 
@@ -95,11 +88,11 @@ public class CleanupRunCoordinatorTests
         int acquisitions = 0;
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(ct);
 
-        Task Worker(CleanupRunKind kind) => Task.Run(() =>
+        Task Worker() => Task.Run(() =>
         {
             while (!stop.IsCancellationRequested)
             {
-                if (!CleanupRunCoordinator.TryEnter(kind, out CleanupRunLease lease))
+                if (!CleanupRunCoordinator.TryEnter(CleanupRunKind.AutoClean, out CleanupRunLease lease))
                 {
                     Thread.SpinWait(20);
                     continue;
@@ -122,10 +115,10 @@ public class CleanupRunCoordinatorTests
 
         Task[] workers =
         {
-            Worker(CleanupRunKind.AutoClean),
-            Worker(CleanupRunKind.AiClean),
-            Worker(CleanupRunKind.AutoClean),
-            Worker(CleanupRunKind.AiClean)
+            Worker(),
+            Worker(),
+            Worker(),
+            Worker()
         };
 
         await Task.Delay(150, ct);
