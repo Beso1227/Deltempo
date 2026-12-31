@@ -120,18 +120,36 @@ public partial class AppDataFootprintModal : UserControl
         }
     }
 
-    private static IEnumerable<FootprintRow> BuildRows(IReadOnlyCollection<AppDataFootprintEntry> entries)
+    private IEnumerable<FootprintRow> BuildRows(IReadOnlyCollection<AppDataFootprintEntry> entries)
     {
         // All measurement, badge and share logic lives in Core and is unit-tested there.
-        // This method only turns colour strings into WPF brushes.
+        // This method only maps the row palette to the active theme's resources.
         foreach (var row in WorkspacePresentation.BuildFootprintRows(entries))
         {
-            yield return new FootprintRow(row, ResolveBrush(row.BarColor));
+            yield return new FootprintRow(
+                row,
+                ResolveBrush(row.BarColor),
+                ResolveBrush(row.BadgeForeground),
+                ResolveBrush(row.BadgeBackground));
         }
     }
 
-    private static Brush ResolveBrush(string hex)
+    private Brush ResolveBrush(string hex)
     {
+        string? key = hex.ToUpperInvariant() switch
+        {
+            "#F59E0B" => "AmberWarningBrush",
+            "#2A1E16" => "WarningSurfaceBrush",
+            "#10B981" => "SuccessAccentBrush",
+            "#12241C" => "SuccessSurfaceBrush",
+            "#94A3B8" => "TextMutedBrush",
+            "#1B232C" => "SurfaceSubCardBrush",
+            "#64748B" => "TextMutedBrush",
+            _ => null
+        };
+        if (key != null && TryFindResource(key) is Brush themed)
+            return themed;
+
         try
         {
             var brush = new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex));
@@ -154,14 +172,18 @@ public partial class AppDataFootprintModal : UserControl
         string FormattedSize,
         double SharePercent,
         string BadgeText,
-        string BadgeForeground,
-        string BadgeBackground,
+        Brush BadgeForeground,
+        Brush BadgeBackground,
         Brush BarBrush)
     {
         // One mapping point between the testable Core row and the brush-carrying WPF row.
-        public FootprintRow(WorkspacePresentation.FootprintRowData data, Brush brush)
+        public FootprintRow(
+            WorkspacePresentation.FootprintRowData data,
+            Brush barBrush,
+            Brush badgeForeground,
+            Brush badgeBackground)
             : this(data.Name, data.Path, data.FormattedSize, data.SharePercent,
-                   data.BadgeText, data.BadgeForeground, data.BadgeBackground, brush)
+                   data.BadgeText, badgeForeground, badgeBackground, barBrush)
         {
         }
     }

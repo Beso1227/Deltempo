@@ -106,18 +106,18 @@ public partial class MainWindow
 
             if (item.IsSelected)
             {
-                border.BorderBrush = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#00F2B0"));
-                border.Background = new SolidColorBrush((Color)ColorConverter.ConvertFromString(item.IsAiSafe ? "#1E3B32" : "#3B222A"));
+                border.BorderBrush = (Brush)FindResource("ElectricCyanBrush");
+                border.Background = (Brush)FindResource(item.IsAiSafe ? "SurfaceCardSelectedBrush" : "DangerSurfaceBrush");
             }
             else if (item.IsAiSafe)
             {
-                border.BorderBrush = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#2E7D32"));
-                border.Background = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#13271E"));
+                border.BorderBrush = (Brush)FindResource("SuccessBorderSoftBrush");
+                border.Background = (Brush)FindResource("SuccessSurfaceBrush");
             }
             else
             {
-                border.BorderBrush = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#C62828"));
-                border.Background = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#27161A"));
+                border.BorderBrush = (Brush)FindResource("DestructiveRedBrush");
+                border.Background = (Brush)FindResource("DangerSurfaceBrush");
             }
 
             var tooltip = new ToolTip
@@ -137,9 +137,9 @@ public partial class MainWindow
                 var nameText = new TextBlock
                 {
                     Text = item.FileName,
-                    FontSize = tileW > 100 ? 11 : 9.5,
+                    FontSize = 12,
                     FontWeight = FontWeights.SemiBold,
-                    Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#F8FAFC")),
+                    Foreground = (Brush)FindResource("TextHighBrush"),
                     TextTrimming = TextTrimming.CharacterEllipsis,
                     MaxWidth = Math.Max(10, tileW - 8)
                 };
@@ -150,11 +150,9 @@ public partial class MainWindow
                     var sizeText = new TextBlock
                     {
                         Text = item.FormattedSize,
-                        FontSize = 9.5,
-                        FontWeight = FontWeights.Bold,
-                        Foreground = item.IsAiSafe
-                            ? new SolidColorBrush((Color)ColorConverter.ConvertFromString("#00E676"))
-                            : new SolidColorBrush((Color)ColorConverter.ConvertFromString("#FF8A80")),
+                        FontSize = 12,
+                        FontWeight = FontWeights.SemiBold,
+                        Foreground = (Brush)FindResource(item.IsAiSafe ? "SuccessAccentBrush" : "DestructiveRedBrush"),
                         Margin = new Thickness(0, 1, 0, 0)
                     };
                     panel.Children.Add(sizeText);
@@ -165,8 +163,8 @@ public partial class MainWindow
                     var catText = new TextBlock
                     {
                         Text = item.Category,
-                        FontSize = 8.5,
-                        Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#94A3B8")),
+                        FontSize = 12,
+                        Foreground = (Brush)FindResource("TextMutedBrush"),
                         Margin = new Thickness(0, 1, 0, 0)
                     };
                     panel.Children.Add(catText);
@@ -323,7 +321,7 @@ public partial class MainWindow
             int safeCount = files.Count(f => f.IsAiSafe);
             long safeBytes = files.Where(f => f.IsAiSafe).Sum(f => f.SizeBytes);
 
-            LargeFilesStatusText.Text = $"Discovered {files.Count} files ({TargetFolderInfo.FormatBytes(totalBytes)}). AI verified {safeCount} 100% safe to clean.";
+            LargeFilesStatusText.Text = $"Discovered {files.Count} files ({TargetFolderInfo.FormatBytes(totalBytes)}). AI classified {safeCount} as safe to clean.";
 
             // Update empty state visibility
             if (LargeFilesEmptyState != null)

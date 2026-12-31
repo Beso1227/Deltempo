@@ -57,286 +57,192 @@ public static class ThemeService
         if (_mode == AppThemeMode.System) ApplyTheme(IsDarkMode);
     }
 
+    private static SolidColorBrush Solid(string hex)
+    {
+        var brush = new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex));
+        brush.Freeze();
+        return brush;
+    }
+
     private static void ApplyTheme(bool isDark)
     {
         var res = Application.Current.Resources;
 
+        // Neutral graphite (dark) / paper (light), one signal accent, semantic status colours.
+        // Keep every key in sync with the initial palette in App.xaml.
         if (isDark)
         {
-            // ============================================
-            // LUXURY OBSIDIAN & CYBER MINT PALETTE
-            // ============================================
-            res["CanvasDarkBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#06080B"));
-            res["HeaderDockBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#0A0E13"));
-            res["SurfaceCardBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#0E1318"));
-            res["SurfaceCardHoverBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#131B22"));
-            res["SurfaceCardSelectedBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#101820"));
-            res["SurfaceSubCardBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#0A0F14"));
-            res["HairlineBorderBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#16212B"));
-            res["AccentBorderBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#1A3B35"));
+            res["CanvasDarkBrush"] = Solid("#0F1115");
+            res["HeaderDockBrush"] = Solid("#15181D");
+            res["SurfaceCardBrush"] = Solid("#181C22");
+            res["SurfaceCardHoverBrush"] = Solid("#20252D");
+            res["SurfaceCardSelectedBrush"] = Solid("#1C2A2A");
+            res["SurfaceSubCardBrush"] = Solid("#12151A");
+            res["HairlineBorderBrush"] = Solid("#2B313A");
+            res["NavDividerBrush"] = Solid("#3B434E");
+            res["AccentBorderBrush"] = Solid("#2A5E57");
 
-            res["TextHighBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#F8FAFC"));
-            res["TextMediumBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#94A3B8"));
-            res["TextMutedBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#64748B"));
+            res["TextHighBrush"] = Solid("#F3F5F7");
+            res["TextMediumBrush"] = Solid("#B6C0CB");
+            res["TextMutedBrush"] = Solid("#929EAC");
 
-            // Brand Accents
-            res["ElectricCyanBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#00F2B0"));
-            res["AccentBlueBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#0DD3BA"));
-            res["AccentIndigoBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#06B6D4"));
-            res["SuccessGlowBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#00F2B0"));
-            res["DestructiveRedBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#F43F5E"));
-            res["EmeraldGreenBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#00F2B0"));
-            res["AmberWarningBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#F59E0B"));
-            res["RoseErrorBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#F43F5E"));
+            res["PillButtonBgBrush"] = Solid("#1B2027");
+            res["PillButtonHoverBrush"] = Solid("#242B34");
+            res["PillButtonBorderBrush"] = Solid("#343C47");
+            res["HeroActionBtnTextBrush"] = Solid("#07110F");
 
-            // Semantic status ramp (dark) — see App.xaml for the canonical definitions.
-            res["DestructiveRedSoftBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#F87171"));
-            res["DestructiveRedTextBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#FCA5A5"));
-            res["DangerSurfaceBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#2A0E0E"));
-            res["DangerBorderSoftBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#8B2E2E"));
-            res["SuccessAccentBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#10B981"));
-            res["SuccessTextBrightBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#34D399"));
-            res["SuccessSurfaceBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#0D2818"));
-            res["SuccessBorderSoftBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#3D10B981"));
-            res["WarningSurfaceBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#241B12"));
-            res["WarningBorderSoftBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#8CF59E0B"));
-            res["InfoAccentBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#3B82F6"));
-            res["PinkAccentBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#F472B6"));
-            res["IndigoSurfaceBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#1E1B4B"));
-            res["IndigoAccentBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#6366F1"));
-            res["IndigoTextBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#A5B4FC"));
-            res["AccentHairlineBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#2600F2B0"));
-            res["GlassBorderBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#26FFFFFF"));
+            res["TrackBgBrush"] = Solid("#1A2027");
+            res["TrackThumbBrush"] = Solid("#8B98A8");
+            res["ScrollThumbBrush"] = Solid("#647486");
+            res["ScrollThumbHoverBrush"] = Solid("#2DD4BF");
 
-            // Top-nav icon states (dark) — see App.xaml for the canonical definitions.
-            res["NavIconMutedBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#5E6E80"));
-            res["NavIconHoverBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#9FB0C3"));
-            res["NavIconDangerMutedBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#8C4B58"));
-            res["NavIconDangerHoverBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#F87171"));
-            res["NavActiveGlowColor"] = (Color)ColorConverter.ConvertFromString("#00F2B0");
+            res["AdminBadgeBgBrush"] = Solid("#12231F");
+            res["AdminBadgeBorderBrush"] = Solid("#2E6B60");
+            res["AdminBadgeTextBrush"] = Solid("#7DDECF");
+            res["SafetyBadgeBgBrush"] = Solid("#12231F");
+            res["SafetyBadgeBorderBrush"] = Solid("#2E6B60");
+            res["SafetyBadgeTextBrush"] = Solid("#7DDECF");
+            res["WarningBadgeBgBrush"] = Solid("#2A2115");
+            res["WarningBadgeBorderBrush"] = Solid("#6B5226");
+            res["WarningBadgeTextBrush"] = Solid("#E0A43A");
+            res["FreeBadgeBgBrush"] = Solid("#2DD4BF");
+            res["FreeBadgeBorderBrush"] = Solid("#2DD4BF");
+            res["FreeBadgeTextBrush"] = Solid("#07110F");
 
-            // Buttons & Controls
-            res["PillButtonBgBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#0F161C"));
-            res["PillButtonHoverBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#152028"));
-            res["PillButtonBorderBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#1E2E38"));
-            res["HeroActionBtnTextBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#030D0C"));
+            res["ModalSurfaceBrush"] = Solid("#14171C");
+            res["ModalBackdropBrush"] = Solid("#99090B0E");
 
-            // Switches & Progress
-            res["TrackBgBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#0E141C"));
-            res["TrackThumbBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#64748B"));
-            res["ScrollThumbBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#1A242E"));
-            res["ScrollThumbHoverBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#00F2B0"));
+            res["ElectricCyanBrush"] = Solid("#2DD4BF");
+            res["AccentBlueBrush"] = Solid("#2DD4BF");
+            res["AccentIndigoBrush"] = Solid("#2DD4BF");
+            res["AccentVioletBrush"] = Solid("#2DD4BF");
+            res["EmeraldGreenBrush"] = Solid("#2DD4BF");
+            res["SuccessGlowBrush"] = Solid("#2DD4BF");
 
-            // Badges
-            res["AdminBadgeBgBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#081D17"));
-            res["AdminBadgeBorderBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#00F2B0"));
-            res["AdminBadgeTextBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#00F2B0"));
+            res["AmberWarningBrush"] = Solid("#E0A43A");
+            res["RoseErrorBrush"] = Solid("#F87171");
+            res["DestructiveRedBrush"] = Solid("#F87171");
 
-            res["SafetyBadgeBgBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#081D17"));
-            res["SafetyBadgeBorderBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#00F2B0"));
-            res["SafetyBadgeTextBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#00F2B0"));
+            res["DestructiveRedSoftBrush"] = Solid("#F87171");
+            res["DestructiveRedTextBrush"] = Solid("#FCA5A5");
+            res["DangerSurfaceBrush"] = Solid("#2A1719");
+            res["DangerBorderSoftBrush"] = Solid("#7F3034");
+            res["SuccessAccentBrush"] = Solid("#2DD4BF");
+            res["SuccessTextBrightBrush"] = Solid("#5EEAD4");
+            res["SuccessSurfaceBrush"] = Solid("#12231F");
+            res["SuccessBorderSoftBrush"] = Solid("#2C6B5F");
+            res["WarningSurfaceBrush"] = Solid("#2A2115");
+            res["WarningBorderSoftBrush"] = Solid("#6B5226");
+            res["InfoAccentBrush"] = Solid("#2DD4BF");
+            res["PinkAccentBrush"] = Solid("#2DD4BF");
+            res["IndigoSurfaceBrush"] = Solid("#1B2228");
+            res["IndigoAccentBrush"] = Solid("#2DD4BF");
+            res["IndigoTextBrush"] = Solid("#C9D2DC");
+            res["AccentHairlineBrush"] = Solid("#4D2DD4BF");
+            res["GlassBorderBrush"] = Solid("#2B313A");
 
-            res["WarningBadgeBgBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#261C0D"));
-            res["WarningBadgeBorderBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#F59E0B"));
-            res["WarningBadgeTextBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#F59E0B"));
+            res["BrandHeroGradientBrush"] = Solid("#2DD4BF");
+            res["BrandHeroGradientBrushTop"] = Solid("#2DD4BF");
+            res["DoubleBezelOuterBrush"] = Solid("#12151A");
+            res["DoubleBezelInnerBrush"] = Solid("#181C22");
+            res["HeroActionBtnBrush"] = Solid("#2DD4BF");
+            res["HeroActionBtnPressedBrush"] = Solid("#25BFB0");
+            res["GlassHighlightBrush"] = Solid("#00000000");
+            res["GlassTopBorderBrush"] = Solid("#2B313A");
+            res["GlassSurfaceActiveBrush"] = Solid("#1C2A2A");
 
-            // Free-model pill. Unlike the outlined Admin/Safety badges, this one is filled:
-            // "this model costs nothing" has to be the first thing the eye lands on in a
-            // list of hundreds of paid rows, so the fill carries the signal and the text is
-            // the dark shell colour rather than a second green.
-            res["FreeBadgeBgBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#00F2B0"));
-            res["FreeBadgeBorderBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#00F2B0"));
-            res["FreeBadgeTextBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#04120E"));
-
-            // Modals
-            res["ModalSurfaceBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#0B0F14"));
-            res["ModalBackdropBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#77030608"));
-
-            // Hero Gradients
-            var heroGrad = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(1, 1) };
-            heroGrad.GradientStops.Add(new GradientStop((Color)ColorConverter.ConvertFromString("#00F2B0"), 0.0));
-            heroGrad.GradientStops.Add(new GradientStop((Color)ColorConverter.ConvertFromString("#0DD3BA"), 0.5));
-            heroGrad.GradientStops.Add(new GradientStop((Color)ColorConverter.ConvertFromString("#06B6D4"), 1.0));
-            res["BrandHeroGradientBrush"] = heroGrad;
-
-            var heroGradTop = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(0, 1) };
-            heroGradTop.GradientStops.Add(new GradientStop((Color)ColorConverter.ConvertFromString("#00F2B0"), 0.0));
-            heroGradTop.GradientStops.Add(new GradientStop((Color)ColorConverter.ConvertFromString("#0DD3BA"), 0.5));
-            heroGradTop.GradientStops.Add(new GradientStop((Color)ColorConverter.ConvertFromString("#06B6D4"), 1.0));
-            res["BrandHeroGradientBrushTop"] = heroGradTop;
-
-            var heroBtn = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(1, 0) };
-            heroBtn.GradientStops.Add(new GradientStop((Color)ColorConverter.ConvertFromString("#00F2B0"), 0.0));
-            heroBtn.GradientStops.Add(new GradientStop((Color)ColorConverter.ConvertFromString("#0DD3BA"), 0.5));
-            heroBtn.GradientStops.Add(new GradientStop((Color)ColorConverter.ConvertFromString("#00BFA5"), 1.0));
-            res["HeroActionBtnBrush"] = heroBtn;
-
-            var heroBtnPressed = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(1, 0) };
-            heroBtnPressed.GradientStops.Add(new GradientStop((Color)ColorConverter.ConvertFromString("#00D49B"), 0.0));
-            heroBtnPressed.GradientStops.Add(new GradientStop((Color)ColorConverter.ConvertFromString("#0BB8A2"), 0.5));
-            heroBtnPressed.GradientStops.Add(new GradientStop((Color)ColorConverter.ConvertFromString("#00A38D"), 1.0));
-            res["HeroActionBtnPressedBrush"] = heroBtnPressed;
-
-            var outerGrad = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(1, 1) };
-            outerGrad.GradientStops.Add(new GradientStop((Color)ColorConverter.ConvertFromString("#121C20"), 0.0));
-            outerGrad.GradientStops.Add(new GradientStop((Color)ColorConverter.ConvertFromString("#091014"), 1.0));
-            res["DoubleBezelOuterBrush"] = outerGrad;
-
-            var innerGrad = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(1, 1) };
-            innerGrad.GradientStops.Add(new GradientStop((Color)ColorConverter.ConvertFromString("#0D161A"), 0.0));
-            innerGrad.GradientStops.Add(new GradientStop((Color)ColorConverter.ConvertFromString("#060A0D"), 1.0));
-            res["DoubleBezelInnerBrush"] = innerGrad;
-
-            var glassActive = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(1, 1) };
-            glassActive.GradientStops.Add(new GradientStop((Color)ColorConverter.ConvertFromString("#2000F2B0"), 0.0));
-            glassActive.GradientStops.Add(new GradientStop((Color)ColorConverter.ConvertFromString("#100DD3BA"), 0.6));
-            glassActive.GradientStops.Add(new GradientStop((Color)ColorConverter.ConvertFromString("#0800BFA5"), 1.0));
-            res["GlassSurfaceActiveBrush"] = glassActive;
-
-            var glassTopBorder = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(0, 1) };
-            glassTopBorder.GradientStops.Add(new GradientStop((Color)ColorConverter.ConvertFromString("#3300F2B0"), 0.0));
-            glassTopBorder.GradientStops.Add(new GradientStop((Color)ColorConverter.ConvertFromString("#0D0DD3BA"), 0.5));
-            glassTopBorder.GradientStops.Add(new GradientStop((Color)ColorConverter.ConvertFromString("#00000000"), 1.0));
-            res["GlassTopBorderBrush"] = glassTopBorder;
+            res["NavIconMutedBrush"] = Solid("#7C8A9A");
+            res["NavIconHoverBrush"] = Solid("#C9D2DC");
+            res["NavIconDangerMutedBrush"] = Solid("#B56570");
+            res["NavIconDangerHoverBrush"] = Solid("#F87171");
+            res["NavActiveGlowColor"] = (Color)ColorConverter.ConvertFromString("#2DD4BF");
         }
         else
         {
-            // ============================================
-            // PRO EYE-COMFORT PORCELAIN & SLATE PALETTE
-            // ============================================
-            // Calm, glare-free canvas: Slate 100 provides gentle contrast so pure white cards float effortlessly
-            res["CanvasDarkBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#F1F5F9"));
-            res["HeaderDockBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#FFFFFF"));
-            res["SurfaceCardBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#FFFFFF"));
-            res["SurfaceCardHoverBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#F8FAFC"));
-            res["SurfaceCardSelectedBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#F0FDF4"));
-            res["SurfaceSubCardBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#F8FAFC"));
-            res["HairlineBorderBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#E2E8F0"));
-            res["AccentBorderBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#CBD5E1"));
+            res["CanvasDarkBrush"] = Solid("#F4F5F7");
+            res["HeaderDockBrush"] = Solid("#FFFFFF");
+            res["SurfaceCardBrush"] = Solid("#FFFFFF");
+            res["SurfaceCardHoverBrush"] = Solid("#F6F7F9");
+            res["SurfaceCardSelectedBrush"] = Solid("#EAF4F2");
+            res["SurfaceSubCardBrush"] = Solid("#F8F9FA");
+            res["HairlineBorderBrush"] = Solid("#D8DDE3");
+            res["NavDividerBrush"] = Solid("#C3CAD3");
+            res["AccentBorderBrush"] = Solid("#A8CEC8");
 
-            // Deep, crisp Slate typography for effortless readability without eye strain
-            res["TextHighBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#0F172A"));
-            res["TextMediumBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#334155"));
-            res["TextMutedBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#64748B"));
+            res["TextHighBrush"] = Solid("#12171E");
+            res["TextMediumBrush"] = Solid("#38434F");
+            res["TextMutedBrush"] = Solid("#5B6672");
 
-            // High-contrast Emerald/Teal brand accents in light mode
-            res["ElectricCyanBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#0D9488"));
-            res["AccentBlueBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#059669"));
-            res["AccentIndigoBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#0284C7"));
-            res["SuccessGlowBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#059669"));
-            res["DestructiveRedBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#DC2626"));
+            res["PillButtonBgBrush"] = Solid("#FFFFFF");
+            res["PillButtonHoverBrush"] = Solid("#F1F3F5");
+            res["PillButtonBorderBrush"] = Solid("#CBD2DA");
+            res["HeroActionBtnTextBrush"] = Solid("#FFFFFF");
 
-            // Previously these three were never re-themed, so light mode kept the dark-mode
-            // mint/amber/rose values — bright mint on a white canvas is unreadable.
-            res["EmeraldGreenBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#047857"));
-            res["AmberWarningBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#B45309"));
-            res["RoseErrorBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#BE123C"));
+            res["TrackBgBrush"] = Solid("#E4E8ED");
+            res["TrackThumbBrush"] = Solid("#7C8896");
+            res["ScrollThumbBrush"] = Solid("#778391");
+            res["ScrollThumbHoverBrush"] = Solid("#0F766E");
 
-            // Semantic status ramp (light) — darkened for WCAG AA contrast on white surfaces.
-            res["DestructiveRedSoftBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#B91C1C"));
-            res["DestructiveRedTextBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#9F1239"));
-            res["DangerSurfaceBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#FEF2F2"));
-            res["DangerBorderSoftBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#FCA5A5"));
-            res["SuccessAccentBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#047857"));
-            res["SuccessTextBrightBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#065F46"));
-            res["SuccessSurfaceBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#ECFDF5"));
-            res["SuccessBorderSoftBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#A7F3D0"));
-            res["WarningSurfaceBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#FFFBEB"));
-            res["WarningBorderSoftBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#FDE68A"));
-            res["InfoAccentBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#0284C7"));
-            res["PinkAccentBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#BE185D"));
-            res["IndigoSurfaceBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#EEF2FF"));
-            res["IndigoAccentBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#4F46E5"));
-            res["IndigoTextBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#3730A3"));
-            res["AccentHairlineBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#330D9488"));
-            res["GlassBorderBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#1F2937"));
+            res["AdminBadgeBgBrush"] = Solid("#EAF4F2");
+            res["AdminBadgeBorderBrush"] = Solid("#A8CEC8");
+            res["AdminBadgeTextBrush"] = Solid("#0F5F57");
+            res["SafetyBadgeBgBrush"] = Solid("#EAF4F2");
+            res["SafetyBadgeBorderBrush"] = Solid("#A8CEC8");
+            res["SafetyBadgeTextBrush"] = Solid("#0F5F57");
+            res["WarningBadgeBgBrush"] = Solid("#FFF8E8");
+            res["WarningBadgeBorderBrush"] = Solid("#E4C67A");
+            res["WarningBadgeTextBrush"] = Solid("#9A570E");
+            res["FreeBadgeBgBrush"] = Solid("#0F766E");
+            res["FreeBadgeBorderBrush"] = Solid("#0F766E");
+            res["FreeBadgeTextBrush"] = Solid("#FFFFFF");
 
-            // Top-nav icon states (light) — muted slates stay readable on the porcelain header.
-            res["NavIconMutedBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#64748B"));
-            res["NavIconHoverBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#334155"));
-            res["NavIconDangerMutedBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#BE123C"));
-            res["NavIconDangerHoverBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#9F1239"));
-            res["NavActiveGlowColor"] = (Color)ColorConverter.ConvertFromString("#0D9488");
+            res["ModalSurfaceBrush"] = Solid("#FFFFFF");
+            res["ModalBackdropBrush"] = Solid("#660E1116");
 
-            // Buttons & Controls (Clean Slate 50 with crisp borders)
-            res["PillButtonBgBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#F8FAFC"));
-            res["PillButtonHoverBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#F1F5F9"));
-            res["PillButtonBorderBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#CBD5E1"));
-            res["HeroActionBtnTextBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#FFFFFF"));
+            res["ElectricCyanBrush"] = Solid("#0F766E");
+            res["AccentBlueBrush"] = Solid("#0F766E");
+            res["AccentIndigoBrush"] = Solid("#0F766E");
+            res["AccentVioletBrush"] = Solid("#0F766E");
+            res["EmeraldGreenBrush"] = Solid("#0F766E");
+            res["SuccessGlowBrush"] = Solid("#0F766E");
 
-            // Switches & Progress
-            res["TrackBgBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#E2E8F0"));
-            res["TrackThumbBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#94A3B8"));
-            res["ScrollThumbBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#CBD5E1"));
-            res["ScrollThumbHoverBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#0D9488"));
+            res["AmberWarningBrush"] = Solid("#9A570E");
+            res["RoseErrorBrush"] = Solid("#C62828");
+            res["DestructiveRedBrush"] = Solid("#C62828");
 
-            // Badges (Crisp, high-contrast, WCAG AA compliant)
-            res["AdminBadgeBgBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#ECFDF5"));
-            res["AdminBadgeBorderBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#A7F3D0"));
-            res["AdminBadgeTextBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#047857"));
+            res["DestructiveRedSoftBrush"] = Solid("#C62828");
+            res["DestructiveRedTextBrush"] = Solid("#991B1B");
+            res["DangerSurfaceBrush"] = Solid("#FDF0F0");
+            res["DangerBorderSoftBrush"] = Solid("#E8A6A6");
+            res["SuccessAccentBrush"] = Solid("#0F766E");
+            res["SuccessTextBrightBrush"] = Solid("#0B5C56");
+            res["SuccessSurfaceBrush"] = Solid("#EAF4F2");
+            res["SuccessBorderSoftBrush"] = Solid("#9ACFC7");
+            res["WarningSurfaceBrush"] = Solid("#FFF8E8");
+            res["WarningBorderSoftBrush"] = Solid("#E4C67A");
+            res["InfoAccentBrush"] = Solid("#0F766E");
+            res["PinkAccentBrush"] = Solid("#0F766E");
+            res["IndigoSurfaceBrush"] = Solid("#EEF2F4");
+            res["IndigoAccentBrush"] = Solid("#0F766E");
+            res["IndigoTextBrush"] = Solid("#33424E");
+            res["AccentHairlineBrush"] = Solid("#330F766E");
+            res["GlassBorderBrush"] = Solid("#D8DDE3");
 
-            res["SafetyBadgeBgBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#ECFDF5"));
-            res["SafetyBadgeBorderBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#A7F3D0"));
-            res["SafetyBadgeTextBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#047857"));
+            res["BrandHeroGradientBrush"] = Solid("#0F766E");
+            res["BrandHeroGradientBrushTop"] = Solid("#0F766E");
+            res["DoubleBezelOuterBrush"] = Solid("#F4F5F7");
+            res["DoubleBezelInnerBrush"] = Solid("#FFFFFF");
+            res["HeroActionBtnBrush"] = Solid("#0F766E");
+            res["HeroActionBtnPressedBrush"] = Solid("#0B5C56");
+            res["GlassHighlightBrush"] = Solid("#00000000");
+            res["GlassTopBorderBrush"] = Solid("#D8DDE3");
+            res["GlassSurfaceActiveBrush"] = Solid("#EAF4F2");
 
-            res["WarningBadgeBgBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#FFFBEB"));
-            res["WarningBadgeBorderBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#FDE68A"));
-            res["WarningBadgeTextBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#B45309"));
-
-            // Free-model pill. Same filled treatment as the dark theme, with white text on
-            // teal-600 (4.6:1) so it still reads as a solid green box on a white card.
-            res["FreeBadgeBgBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#0D9488"));
-            res["FreeBadgeBorderBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#0F766E"));
-            res["FreeBadgeTextBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#FFFFFF"));
-
-            // Modals
-            res["ModalSurfaceBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#FFFFFF"));
-            res["ModalBackdropBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#600F172A"));
-
-            // Hero Gradients (Refined Teal -> Emerald)
-            var heroGrad = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(1, 1) };
-            heroGrad.GradientStops.Add(new GradientStop((Color)ColorConverter.ConvertFromString("#0D9488"), 0.0));
-            heroGrad.GradientStops.Add(new GradientStop((Color)ColorConverter.ConvertFromString("#059669"), 0.5));
-            heroGrad.GradientStops.Add(new GradientStop((Color)ColorConverter.ConvertFromString("#047857"), 1.0));
-            res["BrandHeroGradientBrush"] = heroGrad;
-
-            var heroGradTop = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(0, 1) };
-            heroGradTop.GradientStops.Add(new GradientStop((Color)ColorConverter.ConvertFromString("#0D9488"), 0.0));
-            heroGradTop.GradientStops.Add(new GradientStop((Color)ColorConverter.ConvertFromString("#059669"), 0.5));
-            heroGradTop.GradientStops.Add(new GradientStop((Color)ColorConverter.ConvertFromString("#047857"), 1.0));
-            res["BrandHeroGradientBrushTop"] = heroGradTop;
-
-            var heroBtn = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(1, 0) };
-            heroBtn.GradientStops.Add(new GradientStop((Color)ColorConverter.ConvertFromString("#0D9488"), 0.0));
-            heroBtn.GradientStops.Add(new GradientStop((Color)ColorConverter.ConvertFromString("#059669"), 0.5));
-            heroBtn.GradientStops.Add(new GradientStop((Color)ColorConverter.ConvertFromString("#047857"), 1.0));
-            res["HeroActionBtnBrush"] = heroBtn;
-
-            var heroBtnPressed = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(1, 0) };
-            heroBtnPressed.GradientStops.Add(new GradientStop((Color)ColorConverter.ConvertFromString("#0F766E"), 0.0));
-            heroBtnPressed.GradientStops.Add(new GradientStop((Color)ColorConverter.ConvertFromString("#047857"), 0.5));
-            heroBtnPressed.GradientStops.Add(new GradientStop((Color)ColorConverter.ConvertFromString("#065F46"), 1.0));
-            res["HeroActionBtnPressedBrush"] = heroBtnPressed;
-
-            var outerGrad = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(1, 1) };
-            outerGrad.GradientStops.Add(new GradientStop((Color)ColorConverter.ConvertFromString("#F1F5F9"), 0.0));
-            outerGrad.GradientStops.Add(new GradientStop((Color)ColorConverter.ConvertFromString("#E2E8F0"), 1.0));
-            res["DoubleBezelOuterBrush"] = outerGrad;
-
-            var innerGrad = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(1, 1) };
-            innerGrad.GradientStops.Add(new GradientStop((Color)ColorConverter.ConvertFromString("#FFFFFF"), 0.0));
-            innerGrad.GradientStops.Add(new GradientStop((Color)ColorConverter.ConvertFromString("#F8FAFC"), 1.0));
-            res["DoubleBezelInnerBrush"] = innerGrad;
-
-            var glassActiveLight = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(1, 1) };
-            glassActiveLight.GradientStops.Add(new GradientStop((Color)ColorConverter.ConvertFromString("#1E0D9488"), 0.0));
-            glassActiveLight.GradientStops.Add(new GradientStop((Color)ColorConverter.ConvertFromString("#0F059669"), 1.0));
-            res["GlassSurfaceActiveBrush"] = glassActiveLight;
-
-            var glassTopBorderLight = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(0, 1) };
-            glassTopBorderLight.GradientStops.Add(new GradientStop((Color)ColorConverter.ConvertFromString("#330D9488"), 0.0));
-            glassTopBorderLight.GradientStops.Add(new GradientStop((Color)ColorConverter.ConvertFromString("#00000000"), 1.0));
-            res["GlassTopBorderBrush"] = glassTopBorderLight;
+            res["NavIconMutedBrush"] = Solid("#5B6672");
+            res["NavIconHoverBrush"] = Solid("#1F2A35");
+            res["NavIconDangerMutedBrush"] = Solid("#A33A45");
+            res["NavIconDangerHoverBrush"] = Solid("#B91C1C");
+            res["NavActiveGlowColor"] = (Color)ColorConverter.ConvertFromString("#0F766E");
         }
     }
 }

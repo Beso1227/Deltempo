@@ -99,7 +99,7 @@ public class MemoryOptimizationViewModel : ViewModelBase
         {
             var res = await MemoryOptimizerService.OptimizeRamAsync();
             RefreshTelemetry();
-            BoostButtonText = $"✓ -{res.FormattedMeasuredDelta}";
+            BoostButtonText = $"Changed: {res.FormattedMeasuredDelta}";
             SoundService.PlaySuccessSound();
             LogRequested?.Invoke(
                 $"[RAM Engine] Boost Complete: {res.SucceededTargetCount}/{res.RequestedTargetCount} targets confirmed by the kernel, " +

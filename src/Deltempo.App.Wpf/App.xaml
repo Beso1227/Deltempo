@@ -23,166 +23,109 @@
              icons; this is the WPF half of that pair. -->
         <converters:ByteArrayToImageSourceConverter x:Key="ByteArrayToImageSourceConverter"/>
 
-        <!-- High-End Dynamic Palette Tokens (Initial Dark State: Luxury Obsidian & Cyber Mint) -->
+        <!-- Neutral graphite (dark) / paper (light) palette with one signal accent.
+             Every token is kept flat: no gradients, glows or double-bezel fills. -->
         <!-- Canvas & base layers -->
-        <SolidColorBrush x:Key="CanvasDarkBrush" Color="#06080B"/>
-        <SolidColorBrush x:Key="HeaderDockBrush" Color="#0A0E13"/>
-        <SolidColorBrush x:Key="SurfaceCardBrush" Color="#0E1318"/>
-        <SolidColorBrush x:Key="SurfaceCardHoverBrush" Color="#131B22"/>
-        <SolidColorBrush x:Key="SurfaceCardSelectedBrush" Color="#101820"/>
-        <SolidColorBrush x:Key="SurfaceSubCardBrush" Color="#0A0F14"/>
-        <SolidColorBrush x:Key="HairlineBorderBrush" Color="#16212B"/>
-        <!-- Nav group separator. HairlineBorderBrush (#16212B) sits only ~6% lighter than the
-             island surface (#0A0F14), so the divider was invisible and the inter-group lane
-             read as dead space. #2E3D4A keeps it quiet but makes the cluster boundary legible. -->
-        <SolidColorBrush x:Key="NavDividerBrush" Color="#2E3D4A"/>
-        <SolidColorBrush x:Key="AccentBorderBrush" Color="#1A3B35"/>
+        <SolidColorBrush x:Key="CanvasDarkBrush" Color="#0F1115"/>
+        <SolidColorBrush x:Key="HeaderDockBrush" Color="#15181D"/>
+        <SolidColorBrush x:Key="SurfaceCardBrush" Color="#181C22"/>
+        <SolidColorBrush x:Key="SurfaceCardHoverBrush" Color="#20252D"/>
+        <SolidColorBrush x:Key="SurfaceCardSelectedBrush" Color="#1C2A2A"/>
+        <SolidColorBrush x:Key="SurfaceSubCardBrush" Color="#12151A"/>
+        <SolidColorBrush x:Key="HairlineBorderBrush" Color="#2B313A"/>
+        <SolidColorBrush x:Key="NavDividerBrush" Color="#3B434E"/>
+        <SolidColorBrush x:Key="AccentBorderBrush" Color="#2A5E57"/>
 
-        <!-- Typography. Contrast is verified against the surfaces these are actually used on:
-             TextHigh 17.8-19.2:1, TextMedium 7.3-7.8:1, TextMuted 5.2-5.6:1 — all clear
-             WCAG AA 4.5:1 for body text. The previous TextMuted (#64748B) measured 3.9:1 on
-             SurfaceCardBrush and was the single most common failing pair in the UI. -->
-        <SolidColorBrush x:Key="TextHighBrush" Color="#F8FAFC"/>
-        <SolidColorBrush x:Key="TextMediumBrush" Color="#94A3B8"/>
-        <SolidColorBrush x:Key="TextMutedBrush" Color="#78899D"/>
+        <!-- Typography: TextHigh/Medium/Muted all clear WCAG AA on the surfaces above. -->
+        <SolidColorBrush x:Key="TextHighBrush" Color="#F3F5F7"/>
+        <SolidColorBrush x:Key="TextMediumBrush" Color="#B6C0CB"/>
+        <SolidColorBrush x:Key="TextMutedBrush" Color="#929EAC"/>
 
-        <!-- Pills & controls -->
-        <SolidColorBrush x:Key="PillButtonBgBrush" Color="#0F161C"/>
-        <SolidColorBrush x:Key="PillButtonHoverBrush" Color="#152028"/>
-        <SolidColorBrush x:Key="PillButtonBorderBrush" Color="#1E2E38"/>
-        <SolidColorBrush x:Key="HeroActionBtnTextBrush" Color="#030D0C"/>
+        <!-- Controls -->
+        <SolidColorBrush x:Key="PillButtonBgBrush" Color="#1B2027"/>
+        <SolidColorBrush x:Key="PillButtonHoverBrush" Color="#242B34"/>
+        <SolidColorBrush x:Key="PillButtonBorderBrush" Color="#343C47"/>
+        <SolidColorBrush x:Key="HeroActionBtnTextBrush" Color="#07110F"/>
 
-        <!-- Track & scroll. The scrollbar thumb is an interactive control, so it must meet the
-             3:1 non-text contrast bar (WCAG 1.4.11): #1A242E measured 1.28:1 and was
-             effectively invisible on the canvas. -->
-        <SolidColorBrush x:Key="TrackBgBrush" Color="#0E141C"/>
-        <SolidColorBrush x:Key="TrackThumbBrush" Color="#64748B"/>
-        <SolidColorBrush x:Key="ScrollThumbBrush" Color="#4E6478"/>
-        <SolidColorBrush x:Key="ScrollThumbHoverBrush" Color="#00F2B0"/>
+        <SolidColorBrush x:Key="TrackBgBrush" Color="#1A2027"/>
+        <SolidColorBrush x:Key="TrackThumbBrush" Color="#8B98A8"/>
+        <SolidColorBrush x:Key="ScrollThumbBrush" Color="#647486"/>
+        <SolidColorBrush x:Key="ScrollThumbHoverBrush" Color="#2DD4BF"/>
 
-        <!-- Badges -->
-        <SolidColorBrush x:Key="AdminBadgeBgBrush" Color="#081D17"/>
-        <SolidColorBrush x:Key="AdminBadgeBorderBrush" Color="#00F2B0"/>
-        <SolidColorBrush x:Key="AdminBadgeTextBrush" Color="#00F2B0"/>
+        <!-- Status badges (reserved for meaningful state, not decoration) -->
+        <SolidColorBrush x:Key="AdminBadgeBgBrush" Color="#12231F"/>
+        <SolidColorBrush x:Key="AdminBadgeBorderBrush" Color="#2E6B60"/>
+        <SolidColorBrush x:Key="AdminBadgeTextBrush" Color="#7DDECF"/>
 
-        <SolidColorBrush x:Key="SafetyBadgeBgBrush" Color="#081D17"/>
-        <SolidColorBrush x:Key="SafetyBadgeBorderBrush" Color="#00F2B0"/>
-        <SolidColorBrush x:Key="SafetyBadgeTextBrush" Color="#00F2B0"/>
+        <SolidColorBrush x:Key="SafetyBadgeBgBrush" Color="#12231F"/>
+        <SolidColorBrush x:Key="SafetyBadgeBorderBrush" Color="#2E6B60"/>
+        <SolidColorBrush x:Key="SafetyBadgeTextBrush" Color="#7DDECF"/>
 
-        <SolidColorBrush x:Key="WarningBadgeBgBrush" Color="#261C0D"/>
-        <SolidColorBrush x:Key="WarningBadgeBorderBrush" Color="#F59E0B"/>
-        <SolidColorBrush x:Key="WarningBadgeTextBrush" Color="#F59E0B"/>
+        <SolidColorBrush x:Key="WarningBadgeBgBrush" Color="#2A2115"/>
+        <SolidColorBrush x:Key="WarningBadgeBorderBrush" Color="#6B5226"/>
+        <SolidColorBrush x:Key="WarningBadgeTextBrush" Color="#E0A43A"/>
 
-        <!-- Free-model pill: filled, so "free" is the first thing seen in a long list. -->
-        <SolidColorBrush x:Key="FreeBadgeBgBrush" Color="#00F2B0"/>
-        <SolidColorBrush x:Key="FreeBadgeBorderBrush" Color="#00F2B0"/>
-        <SolidColorBrush x:Key="FreeBadgeTextBrush" Color="#04120E"/>
+        <SolidColorBrush x:Key="FreeBadgeBgBrush" Color="#2DD4BF"/>
+        <SolidColorBrush x:Key="FreeBadgeBorderBrush" Color="#2DD4BF"/>
+        <SolidColorBrush x:Key="FreeBadgeTextBrush" Color="#07110F"/>
 
         <!-- Modals -->
-        <SolidColorBrush x:Key="ModalSurfaceBrush" Color="#0B0F14"/>
-        <SolidColorBrush x:Key="ModalBackdropBrush" Color="#77030608"/>
+        <SolidColorBrush x:Key="ModalSurfaceBrush" Color="#14171C"/>
+        <SolidColorBrush x:Key="ModalBackdropBrush" Color="#99090B0E"/>
 
-        <!-- Brand Accents — Cyber Mint primary (#00F2B0), Electric Teal (#0DD3BA) & Cyan (#06B6D4) -->
-        <SolidColorBrush x:Key="ElectricCyanBrush" Color="#00F2B0"/>
-        <SolidColorBrush x:Key="AccentBlueBrush" Color="#0DD3BA"/>
-        <SolidColorBrush x:Key="AccentIndigoBrush" Color="#06B6D4"/>
-        <SolidColorBrush x:Key="AccentVioletBrush" Color="#8B5CF6"/>
-        <SolidColorBrush x:Key="EmeraldGreenBrush" Color="#00F2B0"/>
-        <SolidColorBrush x:Key="SuccessGlowBrush" Color="#00F2B0"/>
-        <SolidColorBrush x:Key="AmberWarningBrush" Color="#F59E0B"/>
-        <SolidColorBrush x:Key="RoseErrorBrush" Color="#F43F5E"/>
-        <SolidColorBrush x:Key="DestructiveRedBrush" Color="#F43F5E"/>
+        <!-- One signal accent: brand teal. Legacy multi-hue keys alias it so existing
+             XAML and code-behind keep working without a second accent colour. -->
+        <SolidColorBrush x:Key="ElectricCyanBrush" Color="#2DD4BF"/>
+        <SolidColorBrush x:Key="AccentBlueBrush" Color="#2DD4BF"/>
+        <SolidColorBrush x:Key="AccentIndigoBrush" Color="#2DD4BF"/>
+        <SolidColorBrush x:Key="AccentVioletBrush" Color="#2DD4BF"/>
+        <SolidColorBrush x:Key="EmeraldGreenBrush" Color="#2DD4BF"/>
+        <SolidColorBrush x:Key="SuccessGlowBrush" Color="#2DD4BF"/>
 
-        <!-- Semantic status ramp — one ramp per meaning, so "danger" is never three reds.
-             Each is re-themed for light mode in ThemeService.SetTheme. -->
+        <!-- Semantic warning / error ramp -->
+        <SolidColorBrush x:Key="AmberWarningBrush" Color="#E0A43A"/>
+        <SolidColorBrush x:Key="RoseErrorBrush" Color="#F87171"/>
+        <SolidColorBrush x:Key="DestructiveRedBrush" Color="#F87171"/>
+
         <SolidColorBrush x:Key="DestructiveRedSoftBrush" Color="#F87171"/>
         <SolidColorBrush x:Key="DestructiveRedTextBrush" Color="#FCA5A5"/>
-        <SolidColorBrush x:Key="DangerSurfaceBrush" Color="#2A0E0E"/>
-        <SolidColorBrush x:Key="DangerBorderSoftBrush" Color="#8B2E2E"/>
+        <SolidColorBrush x:Key="DangerSurfaceBrush" Color="#2A1719"/>
+        <SolidColorBrush x:Key="DangerBorderSoftBrush" Color="#7F3034"/>
 
-        <SolidColorBrush x:Key="SuccessAccentBrush" Color="#10B981"/>
-        <SolidColorBrush x:Key="SuccessTextBrightBrush" Color="#34D399"/>
-        <SolidColorBrush x:Key="SuccessSurfaceBrush" Color="#0D2818"/>
-        <SolidColorBrush x:Key="SuccessBorderSoftBrush" Color="#3D10B981"/>
+        <SolidColorBrush x:Key="SuccessAccentBrush" Color="#2DD4BF"/>
+        <SolidColorBrush x:Key="SuccessTextBrightBrush" Color="#5EEAD4"/>
+        <SolidColorBrush x:Key="SuccessSurfaceBrush" Color="#12231F"/>
+        <SolidColorBrush x:Key="SuccessBorderSoftBrush" Color="#2C6B5F"/>
 
-        <SolidColorBrush x:Key="WarningSurfaceBrush" Color="#241B12"/>
-        <SolidColorBrush x:Key="WarningBorderSoftBrush" Color="#8CF59E0B"/>
+        <SolidColorBrush x:Key="WarningSurfaceBrush" Color="#2A2115"/>
+        <SolidColorBrush x:Key="WarningBorderSoftBrush" Color="#6B5226"/>
 
-        <SolidColorBrush x:Key="InfoAccentBrush" Color="#3B82F6"/>
-        <SolidColorBrush x:Key="PinkAccentBrush" Color="#F472B6"/>
-        <SolidColorBrush x:Key="IndigoSurfaceBrush" Color="#1E1B4B"/>
-        <SolidColorBrush x:Key="IndigoAccentBrush" Color="#6366F1"/>
-        <SolidColorBrush x:Key="IndigoTextBrush" Color="#A5B4FC"/>
+        <SolidColorBrush x:Key="InfoAccentBrush" Color="#2DD4BF"/>
+        <SolidColorBrush x:Key="PinkAccentBrush" Color="#2DD4BF"/>
+        <SolidColorBrush x:Key="IndigoSurfaceBrush" Color="#1B2228"/>
+        <SolidColorBrush x:Key="IndigoAccentBrush" Color="#2DD4BF"/>
+        <SolidColorBrush x:Key="IndigoTextBrush" Color="#C9D2DC"/>
 
-        <SolidColorBrush x:Key="AccentHairlineBrush" Color="#2600F2B0"/>
-        <SolidColorBrush x:Key="GlassBorderBrush" Color="#26FFFFFF"/>
+        <SolidColorBrush x:Key="AccentHairlineBrush" Color="#4D2DD4BF"/>
+        <SolidColorBrush x:Key="GlassBorderBrush" Color="#2B313A"/>
 
-        <!-- Gradients -->
-        <LinearGradientBrush x:Key="BrandHeroGradientBrush" StartPoint="0,0" EndPoint="1,1">
-            <GradientStop Color="#00F2B0" Offset="0.0"/>
-            <GradientStop Color="#0DD3BA" Offset="0.5"/>
-            <GradientStop Color="#06B6D4" Offset="1.0"/>
-        </LinearGradientBrush>
+        <!-- Flat equivalents of the former gradient/glass brushes. -->
+        <SolidColorBrush x:Key="BrandHeroGradientBrush" Color="#2DD4BF"/>
+        <SolidColorBrush x:Key="BrandHeroGradientBrushTop" Color="#2DD4BF"/>
+        <SolidColorBrush x:Key="DoubleBezelOuterBrush" Color="#12151A"/>
+        <SolidColorBrush x:Key="DoubleBezelInnerBrush" Color="#181C22"/>
+        <SolidColorBrush x:Key="HeroActionBtnBrush" Color="#2DD4BF"/>
+        <SolidColorBrush x:Key="HeroActionBtnPressedBrush" Color="#25BFB0"/>
+        <SolidColorBrush x:Key="GlassHighlightBrush" Color="#00000000"/>
+        <SolidColorBrush x:Key="GlassTopBorderBrush" Color="#2B313A"/>
+        <SolidColorBrush x:Key="GlassSurfaceActiveBrush" Color="#1C2A2A"/>
 
-        <LinearGradientBrush x:Key="BrandHeroGradientBrushTop" StartPoint="0,0" EndPoint="0,1">
-            <GradientStop Color="#00F2B0" Offset="0.0"/>
-            <GradientStop Color="#0DD3BA" Offset="0.5"/>
-            <GradientStop Color="#06B6D4" Offset="1.0"/>
-        </LinearGradientBrush>
-
-        <LinearGradientBrush x:Key="DoubleBezelOuterBrush" StartPoint="0,0" EndPoint="1,1">
-            <GradientStop Color="#121C20" Offset="0.0"/>
-            <GradientStop Color="#091014" Offset="1.0"/>
-        </LinearGradientBrush>
-
-        <LinearGradientBrush x:Key="DoubleBezelInnerBrush" StartPoint="0,0" EndPoint="1,1">
-            <GradientStop Color="#0D161A" Offset="0.0"/>
-            <GradientStop Color="#060A0D" Offset="1.0"/>
-        </LinearGradientBrush>
-
-        <LinearGradientBrush x:Key="HeroActionBtnBrush" StartPoint="0,0" EndPoint="1,0">
-            <GradientStop Color="#00F2B0" Offset="0.0"/>
-            <GradientStop Color="#0DD3BA" Offset="0.5"/>
-            <GradientStop Color="#00BFA5" Offset="1.0"/>
-        </LinearGradientBrush>
-
-        <LinearGradientBrush x:Key="HeroActionBtnPressedBrush" StartPoint="0,0" EndPoint="1,0">
-            <GradientStop Color="#00D49B" Offset="0.0"/>
-            <GradientStop Color="#0BB8A2" Offset="0.5"/>
-            <GradientStop Color="#00A38D" Offset="1.0"/>
-        </LinearGradientBrush>
-
-        <!-- Glass Highlights & Glow Effects -->
-        <LinearGradientBrush x:Key="GlassHighlightBrush" StartPoint="0,0" EndPoint="0,1">
-            <GradientStop Color="#20FFFFFF" Offset="0.0"/>
-            <GradientStop Color="#04FFFFFF" Offset="0.4"/>
-            <GradientStop Color="#00FFFFFF" Offset="1.0"/>
-        </LinearGradientBrush>
-
-        <LinearGradientBrush x:Key="GlassTopBorderBrush" StartPoint="0,0" EndPoint="0,1">
-            <GradientStop Color="#3300F2B0" Offset="0.0"/>
-            <GradientStop Color="#0D0DD3BA" Offset="0.5"/>
-            <GradientStop Color="#00000000" Offset="1.0"/>
-        </LinearGradientBrush>
-
-        <LinearGradientBrush x:Key="GlassSurfaceActiveBrush" StartPoint="0,0" EndPoint="1,1">
-            <GradientStop Color="#2000F2B0" Offset="0.0"/>
-            <GradientStop Color="#100DD3BA" Offset="0.6"/>
-            <GradientStop Color="#0800BFA5" Offset="1.0"/>
-        </LinearGradientBrush>
-
-        <!-- Top-nav icon states. Every tab icon used to render at full mint intensity, which
-             flattened the bar into a row of identical chips. Resting icons are now muted
-             slates; the brand accent only ignites on hover and on the active pill, so the
-             selected tab is the single bright focal point of the header. -->
-        <SolidColorBrush x:Key="NavIconMutedBrush" Color="#5E6E80"/>
-        <SolidColorBrush x:Key="NavIconHoverBrush" Color="#9FB0C3"/>
-        <!-- Destructive tab (Force Delete): a muted rose instead of harsh red, so the bar's
-             tone stays calm while still signalling "this one destroys things". -->
-        <SolidColorBrush x:Key="NavIconDangerMutedBrush" Color="#8C4B58"/>
+        <!-- Top-nav icon states -->
+        <SolidColorBrush x:Key="NavIconMutedBrush" Color="#7C8A9A"/>
+        <SolidColorBrush x:Key="NavIconHoverBrush" Color="#C9D2DC"/>
+        <SolidColorBrush x:Key="NavIconDangerMutedBrush" Color="#B56570"/>
         <SolidColorBrush x:Key="NavIconDangerHoverBrush" Color="#F87171"/>
-        <!-- Halo colour under the active pill; re-themed per appearance in ThemeService. -->
-        <Color x:Key="NavActiveGlowColor">#00F2B0</Color>
+        <Color x:Key="NavActiveGlowColor">#2DD4BF</Color>
 
         <!-- WCAG 2.2 AA Focus Visual Style -->
         <Style x:Key="AccessibleFocusVisualStyle">
@@ -192,7 +135,7 @@
                         <Rectangle Stroke="{DynamicResource ElectricCyanBrush}"
                                    StrokeThickness="2"
                                    StrokeDashArray="2 1"
-                                   RadiusX="10" RadiusY="10"
+                                   RadiusX="6" RadiusY="6"
                                    Margin="-3"/>
                     </ControlTemplate>
                 </Setter.Value>
@@ -208,14 +151,14 @@
              These seven steps are the whole scale — pick a step by role, never invent a value.
              Nothing below TextSizeCaption (11) is legible at 100% on a HiDPI panel, so 11 is the
              floor for anything a user is expected to read. -->
-        <sys:Double x:Key="TextSizeMicro">10</sys:Double>      <!-- metadata/axis labels only -->
-        <sys:Double x:Key="TextSizeCaption">11</sys:Double>    <!-- small labels, table headers -->
-        <sys:Double x:Key="TextSizeBody">12</sys:Double>       <!-- default body text -->
-        <sys:Double x:Key="TextSizeBodyLarge">13.5</sys:Double>
+        <sys:Double x:Key="TextSizeMicro">12</sys:Double>      <!-- metadata/axis labels only -->
+        <sys:Double x:Key="TextSizeCaption">12.5</sys:Double>  <!-- small labels, table headers -->
+        <sys:Double x:Key="TextSizeBody">13</sys:Double>       <!-- default body text -->
+        <sys:Double x:Key="TextSizeBodyLarge">14</sys:Double>
         <sys:Double x:Key="TextSizeSubtitle">15</sys:Double>
         <sys:Double x:Key="TextSizeTitle">18</sys:Double>
         <sys:Double x:Key="TextSizeDisplay">24</sys:Double>
-        <sys:Double x:Key="MinTouchTarget">34</sys:Double>    <!-- 34 DIP: above the 24 DIP WCAG 2.5.8 minimum, comfortable for a mouse-driven desktop tool -->
+        <sys:Double x:Key="MinTouchTarget">32</sys:Double>    <!-- 32 DIP: above the 24 DIP WCAG 2.5.8 minimum, comfortable for a mouse-driven desktop tool -->
         <!-- Title-bar nav uses a tighter height than MinTouchTarget. At 34 the selected pill
              rendered as a 34px capsule wrapped around ~10px text (24px of dead vertical space),
              so the selection read as a large empty box rather than a highlight. 28 still clears
@@ -231,30 +174,30 @@
         <Thickness x:Key="NavDividerMargin">6,0</Thickness>
         <Thickness x:Key="NavIconLabelGap">0,0,6,0</Thickness>
         <sys:Double x:Key="NavIconSize">12</sys:Double>
-        <sys:Double x:Key="NavLabelSize">11</sys:Double>
+        <sys:Double x:Key="NavLabelSize">12</sys:Double>
         <sys:Double x:Key="NavDividerHeight">18</sys:Double>
         <FontFamily x:Key="MonoFont">Cascadia Code, Consolas, monospace</FontFamily>
         <FontFamily x:Key="IconFont">Segoe Fluent Icons, Segoe MDL2 Assets, Segoe UI Symbol</FontFamily>
 
         <!-- Typography Scale -->
-        <sys:Double x:Key="TextCaption" xmlns:sys="clr-namespace:System;assembly=mscorlib">9.5</sys:Double>
-        <sys:Double x:Key="TextSmall" xmlns:sys="clr-namespace:System;assembly=mscorlib">10.5</sys:Double>
-        <sys:Double x:Key="TextBody" xmlns:sys="clr-namespace:System;assembly=mscorlib">11.5</sys:Double>
-        <sys:Double x:Key="TextSubhead" xmlns:sys="clr-namespace:System;assembly=mscorlib">12.5</sys:Double>
-        <sys:Double x:Key="TextTitle" xmlns:sys="clr-namespace:System;assembly=mscorlib">15</sys:Double>
-        <sys:Double x:Key="TextDisplay" xmlns:sys="clr-namespace:System;assembly=mscorlib">18</sys:Double>
-        <sys:Double x:Key="TextHero" xmlns:sys="clr-namespace:System;assembly=mscorlib">24</sys:Double>
+        <sys:Double x:Key="TextCaption">12</sys:Double>
+        <sys:Double x:Key="TextSmall">12.5</sys:Double>
+        <sys:Double x:Key="TextBody">13</sys:Double>
+        <sys:Double x:Key="TextSubhead">14</sys:Double>
+        <sys:Double x:Key="TextTitle">16</sys:Double>
+        <sys:Double x:Key="TextDisplay">18</sys:Double>
+        <sys:Double x:Key="TextHero">24</sys:Double>
 
         <!-- ============================================ -->
         <!-- ULTRA-SLEEK MODERN FLOATING SCROLLBAR STYLE -->
         <!-- ============================================ -->
-        <CornerRadius x:Key="RadPill">999</CornerRadius>
+        <CornerRadius x:Key="RadPill">10</CornerRadius>
         <CornerRadius x:Key="RadSm">6</CornerRadius>
         <CornerRadius x:Key="RadMd">10</CornerRadius>
-        <CornerRadius x:Key="RadLg">14</CornerRadius>
-        <CornerRadius x:Key="RadXl">18</CornerRadius>
-        <CornerRadius x:Key="Rad2xl">20</CornerRadius>
-        <CornerRadius x:Key="Rad2xlTop">20,20,4,4</CornerRadius>
+        <CornerRadius x:Key="RadLg">10</CornerRadius>
+        <CornerRadius x:Key="RadXl">10</CornerRadius>
+        <CornerRadius x:Key="Rad2xl">10</CornerRadius>
+        <CornerRadius x:Key="Rad2xlTop">10,10,4,4</CornerRadius>
 
         <!-- Spacing Tokens -->
         <Thickness x:Key="GapXS">2</Thickness>
@@ -347,74 +290,46 @@
             <Setter Property="Background" Value="{DynamicResource SurfaceCardBrush}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource HairlineBorderBrush}"/>
             <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="CornerRadius" Value="14"/>
+            <Setter Property="CornerRadius" Value="10"/>
             <Setter Property="Padding" Value="16"/>
-            <Setter Property="Effect">
-                <Setter.Value>
-                    <DropShadowEffect BlurRadius="16" ShadowDepth="2" Direction="270" Color="#000000" Opacity="0.15"/>
-                </Setter.Value>
-            </Setter>
         </Style>
 
-        <!-- Shimmering Skeleton Loader Element -->
+        <!-- Calm loading placeholder (no looping shimmer animation) -->
         <Style x:Key="ShimmerSkeletonBar" TargetType="Border">
             <Setter Property="Background" Value="{DynamicResource TrackBgBrush}"/>
-            <Style.Triggers>
-                <EventTrigger RoutedEvent="Loaded">
-                    <BeginStoryboard>
-                        <Storyboard RepeatBehavior="Forever">
-                            <DoubleAnimation Storyboard.TargetProperty="Opacity"
-                                             From="0.45" To="0.88"
-                                             Duration="0:0:1.1"
-                                             AutoReverse="True"/>
-                        </Storyboard>
-                    </BeginStoryboard>
-                </EventTrigger>
-            </Style.Triggers>
+            <Setter Property="Opacity" Value="0.7"/>
         </Style>
 
-        <!-- Primary Action Button (Sleek Tech CTA) -->
+        <!-- Primary action: one flat signal-accent fill, no glow or gradient. -->
         <Style x:Key="HeroCTAButton" TargetType="Button">
             <Setter Property="FocusVisualStyle" Value="{StaticResource AccessibleFocusVisualStyle}"/>
             <Setter Property="Background" Value="{DynamicResource HeroActionBtnBrush}"/>
             <Setter Property="Foreground" Value="{DynamicResource HeroActionBtnTextBrush}"/>
             <Setter Property="FontFamily" Value="{StaticResource AppFont}"/>
-            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="FontSize" Value="14"/>
-            <Setter Property="Padding" Value="24,11"/>
+            <Setter Property="Padding" Value="20,10"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
                         <Border x:Name="outerBorder"
                                 Background="{TemplateBinding Background}"
-                                BorderBrush="#33FFFFFF"
+                                BorderBrush="Transparent"
                                 BorderThickness="1"
-                                CornerRadius="12"
-                                Padding="{TemplateBinding Padding}"
-                                RenderTransformOrigin="0.5,0.5">
-                            <Border.RenderTransform>
-                                <TransformGroup>
-                                    <ScaleTransform x:Name="ctaScale" ScaleX="1.0" ScaleY="1.0"/>
-                                    <TranslateTransform x:Name="ctaTranslate" Y="0"/>
-                                </TransformGroup>
-                            </Border.RenderTransform>
-                            <Border.Effect>
-                                <DropShadowEffect BlurRadius="12" ShadowDepth="3" Direction="270" Color="#000000" Opacity="0.28"/>
-                            </Border.Effect>
+                                CornerRadius="6"
+                                Padding="{TemplateBinding Padding}">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="outerBorder" Property="Opacity" Value="0.95"/>
-                                <Setter TargetName="outerBorder" Property="BorderBrush" Value="#55FFFFFF"/>
+                                <Setter TargetName="outerBorder" Property="Opacity" Value="0.9"/>
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
                                 <Setter TargetName="outerBorder" Property="Background" Value="{DynamicResource HeroActionBtnPressedBrush}"/>
-                                <Setter TargetName="outerBorder" Property="Opacity" Value="0.88"/>
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
-                                <Setter TargetName="outerBorder" Property="Opacity" Value="0.3"/>
+                                <Setter TargetName="outerBorder" Property="Opacity" Value="0.35"/>
                                 <Setter Property="Cursor" Value="Arrow"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
@@ -430,7 +345,7 @@
             <Setter Property="Foreground" Value="{DynamicResource TextHighBrush}"/>
             <Setter Property="FontFamily" Value="{StaticResource AppFont}"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="FontSize" Value="12.5"/>
+            <Setter Property="FontSize" Value="13"/>
             <Setter Property="Padding" Value="14,7"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Template">
@@ -440,18 +355,14 @@
                                 Background="{TemplateBinding Background}"
                                 BorderBrush="{DynamicResource PillButtonBorderBrush}"
                                 BorderThickness="1"
-                                CornerRadius="8"
-                                Padding="{TemplateBinding Padding}"
-                                RenderTransformOrigin="0.5,0.5">
-                            <Border.RenderTransform>
-                                <TranslateTransform x:Name="pillTranslate" Y="0"/>
-                            </Border.RenderTransform>
+                                CornerRadius="6"
+                                Padding="{TemplateBinding Padding}">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter TargetName="border" Property="Background" Value="{DynamicResource PillButtonHoverBrush}"/>
-                                <Setter TargetName="border" Property="BorderBrush" Value="{DynamicResource AccentBlueBrush}"/>
+                                <Setter TargetName="border" Property="BorderBrush" Value="{DynamicResource AccentBorderBrush}"/>
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
                                 <Setter TargetName="border" Property="Background" Value="{DynamicResource SurfaceCardHoverBrush}"/>
@@ -466,26 +377,17 @@
             </Setter>
         </Style>
 
-        <!-- Header Quick Tool Button Style (Segmented Capsule) -->
+        <!-- Header tool button: flat, with an accent rule under the active tab. -->
         <Style x:Key="HeaderToolButton" TargetType="Button">
             <Setter Property="FocusVisualStyle" Value="{StaticResource AccessibleFocusVisualStyle}"/>
             <Setter Property="Background" Value="Transparent"/>
-            <!-- Inactive pills rest at medium contrast and lift to high on hover/select,
-                 so the segmented bar reads as one calm surface with a single bright tab. -->
             <Setter Property="Foreground" Value="{DynamicResource TextMediumBrush}"/>
             <Setter Property="FontFamily" Value="{DynamicResource AppFont}"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
-            <!-- Type-scale step, and a real hit target. This is the primary navigation control and
-                 was previously 11px text on 3.5px vertical padding: roughly a 20px tall target,
-                 under the 24 DIP WCAG 2.5.8 minimum and hard to hit. -->
             <Setter Property="FontSize" Value="{DynamicResource TextSizeBody}"/>
-            <Setter Property="Padding" Value="12,4"/>
+            <Setter Property="Padding" Value="12,5"/>
             <Setter Property="MinHeight" Value="{DynamicResource NavItemHeight}"/>
             <Setter Property="MinWidth" Value="{DynamicResource MinTouchTarget}"/>
-            <!-- 2px intra-group gutters from the header island spacing system: sibling pills
-                 sit close but never touch, while the NavDividerMargin lanes at the vertical
-                 dividers separate tool families. All eight pills share this one gutter; the
-                 per-family separation comes from the dividers, not from per-button margins. -->
             <Setter Property="Margin" Value="{DynamicResource NavIntraGroupMargin}"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Template">
@@ -494,42 +396,19 @@
                         <Border x:Name="border"
                                 Background="{TemplateBinding Background}"
                                 BorderBrush="Transparent"
-                                BorderThickness="1.6"
-                                CornerRadius="7"
-                                Padding="{TemplateBinding Padding}"
-                                RenderTransformOrigin="0.5,0.5">
-                            <Border.RenderTransform>
-                                <TranslateTransform x:Name="navTranslate" Y="0"/>
-                            </Border.RenderTransform>
+                                BorderThickness="0,0,0,2"
+                                CornerRadius="6"
+                                Padding="{TemplateBinding Padding}">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="Tag" Value="Active">
-                                <Setter TargetName="border" Property="Background" Value="{DynamicResource GlassSurfaceActiveBrush}"/>
-                                <!-- The selection outline was BorderThickness 1 at #6600F2B0, only 40%
-                                     alpha, which read as a faint smudge rather than "you are here".
-                                     Thicken it and raise the alpha so the active pill is
-                                     unmistakable against its neighbours. The border now stays
-                                     1.6px at rest (transparent) and only its brush changes here,
-                                     so selecting a tab never resizes the pill or shifts the row. -->
-                                <Setter TargetName="border" Property="BorderBrush" Value="#CC00F2B0"/>
-                                <!-- Label stays high-contrast white; the mint accent lives in the
-                                     icon and the halo so the tab name never loses readability. -->
+                                <Setter TargetName="border" Property="Background" Value="{DynamicResource SurfaceCardSelectedBrush}"/>
+                                <Setter TargetName="border" Property="BorderBrush" Value="{DynamicResource ElectricCyanBrush}"/>
                                 <Setter Property="Foreground" Value="{DynamicResource TextHighBrush}"/>
-                                <!-- Soft brand halo: a zero-depth shadow bleeding a few pixels past
-                                     the pill's corners lifts the selected tab off the island. -->
-                                <Setter TargetName="border" Property="Effect">
-                                    <Setter.Value>
-                                        <DropShadowEffect Color="{DynamicResource NavActiveGlowColor}"
-                                                          BlurRadius="14"
-                                                          ShadowDepth="0"
-                                                          Opacity="0.3"/>
-                                    </Setter.Value>
-                                </Setter>
                             </Trigger>
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter TargetName="border" Property="Background" Value="{DynamicResource SurfaceCardHoverBrush}"/>
-                                <Setter TargetName="border" Property="BorderBrush" Value="{DynamicResource HairlineBorderBrush}"/>
                                 <Setter Property="Foreground" Value="{DynamicResource TextHighBrush}"/>
                             </Trigger>
                             <MultiTrigger>
@@ -537,11 +416,11 @@
                                     <Condition Property="Tag" Value="Active"/>
                                     <Condition Property="IsMouseOver" Value="True"/>
                                 </MultiTrigger.Conditions>
-                                <Setter TargetName="border" Property="Background" Value="#3800F2B0"/>
-                                <Setter TargetName="border" Property="BorderBrush" Value="#AA00F2B0"/>
+                                <Setter TargetName="border" Property="Background" Value="{DynamicResource SurfaceCardSelectedBrush}"/>
+                                <Setter TargetName="border" Property="BorderBrush" Value="{DynamicResource ElectricCyanBrush}"/>
                             </MultiTrigger>
                             <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="border" Property="Background" Value="{DynamicResource PillButtonBorderBrush}"/>
+                                <Setter TargetName="border" Property="Background" Value="{DynamicResource TrackBgBrush}"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -632,14 +511,10 @@
                                 <!-- Switch Thumb -->
                                 <Border x:Name="thumb"
                                         Width="14" Height="14"
-                                        CornerRadius="7"
+                                        CornerRadius="6"
                                         Background="{DynamicResource TrackThumbBrush}"
                                         HorizontalAlignment="Left"
-                                        Margin="2,0,0,0">
-                                    <Border.Effect>
-                                        <DropShadowEffect BlurRadius="4" ShadowDepth="1" Color="#000000" Opacity="0.2"/>
-                                    </Border.Effect>
-                                </Border>
+                                        Margin="2,0,0,0"/>
                             </Border>
 
                             <!-- Content Presenter -->
@@ -650,7 +525,7 @@
                         </Grid>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsChecked" Value="True">
-                                <Setter TargetName="track" Property="Background" Value="{DynamicResource AccentBlueBrush}"/>
+                                <Setter TargetName="track" Property="Background" Value="{DynamicResource ElectricCyanBrush}"/>
                                 <Setter TargetName="track" Property="BorderBrush" Value="{DynamicResource ElectricCyanBrush}"/>
                                 <Setter TargetName="thumb" Property="Background" Value="White"/>
                                 <Setter TargetName="thumb" Property="HorizontalAlignment" Value="Right"/>
@@ -683,7 +558,7 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="bg" Background="{TemplateBinding Background}" CornerRadius="7">
+                        <Border x:Name="bg" Background="{TemplateBinding Background}" CornerRadius="6">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                         <ControlTemplate.Triggers>
@@ -739,11 +614,11 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="bg" Property="Background" Value="#DC2626"/>
-                                <Setter Property="Foreground" Value="White"/>
+                                <Setter TargetName="bg" Property="Background" Value="{DynamicResource DestructiveRedBrush}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource HeroActionBtnTextBrush}"/>
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="bg" Property="Background" Value="#991B1B"/>
+                                <Setter TargetName="bg" Property="Opacity" Value="0.85"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -756,7 +631,7 @@
             <Setter Property="SnapsToDevicePixels" Value="True"/>
             <Setter Property="OverridesDefaultStyle" Value="True"/>
             <Setter Property="FontFamily" Value="{StaticResource AppFont}"/>
-            <Setter Property="FontSize" Value="11.5"/>
+            <Setter Property="FontSize" Value="13"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="Foreground" Value="{DynamicResource TextHighBrush}"/>
             <Setter Property="Padding" Value="10,6"/>
@@ -771,7 +646,7 @@
                                 Padding="{TemplateBinding Padding}"
                                 TextElement.Foreground="{DynamicResource TextHighBrush}"
                                 TextElement.FontFamily="{StaticResource AppFont}"
-                                TextElement.FontSize="11.5"
+                                TextElement.FontSize="13"
                                 TextElement.FontWeight="SemiBold">
                             <ContentPresenter VerticalAlignment="Center"
                                               TextElement.Foreground="{DynamicResource TextHighBrush}"/>
@@ -796,7 +671,7 @@
         <Style x:Key="ModernComboBox" TargetType="ComboBox">
             <Setter Property="ItemContainerStyle" Value="{StaticResource ModernComboBoxItem}"/>
             <Setter Property="FontFamily" Value="{StaticResource AppFont}"/>
-            <Setter Property="FontSize" Value="11.5"/>
+            <Setter Property="FontSize" Value="13"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="Foreground" Value="{DynamicResource TextHighBrush}"/>
             <Setter Property="Cursor" Value="Hand"/>
@@ -814,11 +689,11 @@
                                                 Background="{DynamicResource SurfaceSubCardBrush}"
                                                 BorderBrush="{DynamicResource HairlineBorderBrush}"
                                                 BorderThickness="1"
-                                                CornerRadius="7"
+                                                CornerRadius="6"
                                                 Padding="8,3"
                                                 TextElement.Foreground="{DynamicResource TextHighBrush}"
                                                 TextElement.FontFamily="{StaticResource AppFont}"
-                                                TextElement.FontSize="11.5"
+                                                TextElement.FontSize="13"
                                                 TextElement.FontWeight="SemiBold">
                                             <Grid>
                                                 <Grid.ColumnDefinitions>
@@ -831,20 +706,20 @@
                                                                   VerticalAlignment="Center"
                                                                   TextElement.Foreground="{DynamicResource TextHighBrush}"
                                                                   TextElement.FontFamily="{StaticResource AppFont}"
-                                                                  TextElement.FontSize="11.5"
+                                                                  TextElement.FontSize="13"
                                                                   TextElement.FontWeight="SemiBold"/>
                                                 <TextBlock Grid.Column="1"
                                                            Text="&#xE70D;"
                                                            FontFamily="{StaticResource IconFont}"
-                                                           FontSize="10"
-                                                           Foreground="{DynamicResource ElectricCyanBrush}"
+                                                           FontSize="12"
+                                                           Foreground="{DynamicResource TextMediumBrush}"
                                                            Margin="5,0,0,0"
                                                            VerticalAlignment="Center"/>
                                             </Grid>
                                         </Border>
                                         <ControlTemplate.Triggers>
                                             <Trigger Property="IsMouseOver" Value="True">
-                                                <Setter TargetName="PillBorder" Property="BorderBrush" Value="{DynamicResource AccentBlueBrush}"/>
+                                                <Setter TargetName="PillBorder" Property="BorderBrush" Value="{DynamicResource AccentBorderBrush}"/>
                                             </Trigger>
                                         </ControlTemplate.Triggers>
                                     </ControlTemplate>
@@ -862,16 +737,13 @@
                                 <Border Background="{DynamicResource SurfaceCardBrush}"
                                         BorderBrush="{DynamicResource HairlineBorderBrush}"
                                         BorderThickness="1"
-                                        CornerRadius="8"
+                                        CornerRadius="6"
                                         MinWidth="{TemplateBinding ActualWidth}"
                                         Padding="3"
                                         TextElement.Foreground="{DynamicResource TextHighBrush}"
                                         TextElement.FontFamily="{StaticResource AppFont}"
-                                        TextElement.FontSize="11.5"
+                                        TextElement.FontSize="13"
                                         TextElement.FontWeight="SemiBold">
-                                    <Border.Effect>
-                                        <DropShadowEffect BlurRadius="20" ShadowDepth="4" Direction="270" Color="#000000" Opacity="0.45"/>
-                                    </Border.Effect>
                                     <ScrollViewer MaxHeight="180" 
                                                   VerticalScrollBarVisibility="Auto"
                                                   HorizontalScrollBarVisibility="Disabled"
@@ -889,17 +761,17 @@
             </Setter>
         </Style>
 
-        <!-- Modern Luxury Filter Chip Radio Button Style -->
+        <!-- Filter chip: compact flat control, accent marks the selected state. -->
         <Style x:Key="FilterChipRadio" TargetType="RadioButton">
             <Setter Property="FocusVisualStyle" Value="{StaticResource AccessibleFocusVisualStyle}"/>
             <Setter Property="Background" Value="{DynamicResource SurfaceSubCardBrush}"/>
             <Setter Property="Foreground" Value="{DynamicResource TextMediumBrush}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource HairlineBorderBrush}"/>
             <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="FontSize" Value="10.5"/>
+            <Setter Property="FontSize" Value="12"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="Padding" Value="9,4"/>
-            <Setter Property="Margin" Value="0,0,5,0"/>
+            <Setter Property="Padding" Value="10,5"/>
+            <Setter Property="Margin" Value="0,0,4,0"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Template">
                 <Setter.Value>
@@ -908,21 +780,20 @@
                                 Background="{TemplateBinding Background}"
                                 BorderBrush="{TemplateBinding BorderBrush}"
                                 BorderThickness="{TemplateBinding BorderThickness}"
-                                CornerRadius="8"
+                                CornerRadius="6"
                                 Padding="{TemplateBinding Padding}">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter TargetName="ChipBorder" Property="Background" Value="{DynamicResource SurfaceCardHoverBrush}"/>
-                                <Setter TargetName="ChipBorder" Property="BorderBrush" Value="{DynamicResource AccentBlueBrush}"/>
+                                <Setter TargetName="ChipBorder" Property="BorderBrush" Value="{DynamicResource AccentBorderBrush}"/>
                                 <Setter Property="Foreground" Value="{DynamicResource TextHighBrush}"/>
                             </Trigger>
                             <Trigger Property="IsChecked" Value="True">
-                                <Setter TargetName="ChipBorder" Property="Background" Value="{DynamicResource GlassSurfaceActiveBrush}"/>
+                                <Setter TargetName="ChipBorder" Property="Background" Value="{DynamicResource SurfaceCardSelectedBrush}"/>
                                 <Setter TargetName="ChipBorder" Property="BorderBrush" Value="{DynamicResource ElectricCyanBrush}"/>
-                                <Setter Property="Foreground" Value="{DynamicResource ElectricCyanBrush}"/>
-                                <Setter Property="FontWeight" Value="Bold"/>
+                                <Setter Property="Foreground" Value="{DynamicResource TextHighBrush}"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -930,16 +801,16 @@
             </Setter>
         </Style>
 
-        <!-- Modern Luxury Settings Tab Radio Button Style -->
+        <!-- Settings tabs: quiet surface, accent rule under the selected tab. -->
         <Style x:Key="SettingsTabRadio" TargetType="RadioButton">
             <Setter Property="FocusVisualStyle" Value="{StaticResource AccessibleFocusVisualStyle}"/>
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="Foreground" Value="{DynamicResource TextMediumBrush}"/>
             <Setter Property="BorderBrush" Value="Transparent"/>
-            <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="BorderThickness" Value="0,0,0,2"/>
+            <Setter Property="FontSize" Value="12"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="Padding" Value="10,6.5"/>
+            <Setter Property="Padding" Value="10,6"/>
             <Setter Property="Margin" Value="2,0"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Template">
@@ -949,7 +820,7 @@
                                 Background="{TemplateBinding Background}"
                                 BorderBrush="{TemplateBinding BorderBrush}"
                                 BorderThickness="{TemplateBinding BorderThickness}"
-                                CornerRadius="8"
+                                CornerRadius="6"
                                 Padding="{TemplateBinding Padding}">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
@@ -959,10 +830,9 @@
                                 <Setter Property="Foreground" Value="{DynamicResource TextHighBrush}"/>
                             </Trigger>
                             <Trigger Property="IsChecked" Value="True">
-                                <Setter TargetName="TabBorder" Property="Background" Value="{DynamicResource SurfaceSubCardBrush}"/>
+                                <Setter TargetName="TabBorder" Property="Background" Value="{DynamicResource SurfaceCardSelectedBrush}"/>
                                 <Setter TargetName="TabBorder" Property="BorderBrush" Value="{DynamicResource ElectricCyanBrush}"/>
-                                <Setter Property="Foreground" Value="{DynamicResource ElectricCyanBrush}"/>
-                                <Setter Property="FontWeight" Value="Bold"/>
+                                <Setter Property="Foreground" Value="{DynamicResource TextHighBrush}"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -970,26 +840,23 @@
             </Setter>
         </Style>
 
-        <!-- Luxury System Tray Context Menu Style -->
+        <!-- Tray context menu, themed with the same neutral surfaces. -->
         <Style x:Key="LuxuryTrayContextMenu" TargetType="ContextMenu">
             <Setter Property="OverridesDefaultStyle" Value="True"/>
             <Setter Property="SnapsToDevicePixels" Value="True"/>
-            <Setter Property="Background" Value="#0A0E13"/>
-            <Setter Property="BorderBrush" Value="#17222C"/>
+            <Setter Property="Background" Value="{DynamicResource SurfaceCardBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource HairlineBorderBrush}"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="Padding" Value="6"/>
-            <Setter Property="MinWidth" Value="270"/>
+            <Setter Property="MinWidth" Value="250"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="ContextMenu">
-                        <Border Background="#0A0E13"
-                                BorderBrush="#17222C"
+                        <Border Background="{DynamicResource SurfaceCardBrush}"
+                                BorderBrush="{DynamicResource HairlineBorderBrush}"
                                 BorderThickness="1"
-                                CornerRadius="12"
+                                CornerRadius="8"
                                 Padding="6">
-                            <Border.Effect>
-                                <DropShadowEffect BlurRadius="24" ShadowDepth="6" Direction="270" Color="#000000" Opacity="0.75"/>
-                            </Border.Effect>
                             <StackPanel IsItemsHost="True" Background="Transparent"/>
                         </Border>
                     </ControlTemplate>
@@ -997,16 +864,15 @@
             </Setter>
         </Style>
 
-        <!-- Luxury System Tray MenuItem Style -->
         <Style x:Key="LuxuryTrayMenuItem" TargetType="MenuItem">
             <Setter Property="OverridesDefaultStyle" Value="True"/>
             <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="Foreground" Value="#F8FAFC"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextHighBrush}"/>
             <Setter Property="FontFamily" Value="{DynamicResource AppFont}"/>
-            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontSize" Value="13"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="Padding" Value="8,6"/>
-            <Setter Property="Margin" Value="0,1.5"/>
+            <Setter Property="Margin" Value="0,1"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Template">
                 <Setter.Value>
@@ -1015,7 +881,7 @@
                                 Background="{TemplateBinding Background}"
                                 BorderBrush="Transparent"
                                 BorderThickness="1"
-                                CornerRadius="8"
+                                CornerRadius="6"
                                 Padding="{TemplateBinding Padding}">
                             <Grid>
                                 <Grid.ColumnDefinitions>
@@ -1025,7 +891,7 @@
                                 <Border Grid.Column="0"
                                         Width="24" Height="24"
                                         CornerRadius="6"
-                                        Background="#111820"
+                                        Background="{DynamicResource SurfaceSubCardBrush}"
                                         HorizontalAlignment="Left"
                                         VerticalAlignment="Center">
                                     <ContentPresenter ContentSource="Icon" VerticalAlignment="Center" HorizontalAlignment="Center"/>
@@ -1038,8 +904,8 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsHighlighted" Value="True">
-                                <Setter TargetName="ItemBorder" Property="Background" Value="#152028"/>
-                                <Setter TargetName="ItemBorder" Property="BorderBrush" Value="#1A3B35"/>
+                                <Setter TargetName="ItemBorder" Property="Background" Value="{DynamicResource SurfaceCardHoverBrush}"/>
+                                <Setter TargetName="ItemBorder" Property="BorderBrush" Value="{DynamicResource HairlineBorderBrush}"/>
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
                                 <Setter Property="Opacity" Value="0.45"/>
@@ -1050,16 +916,15 @@
             </Setter>
         </Style>
 
-        <!-- Luxury System Tray Separator Style -->
         <Style x:Key="LuxuryTraySeparator" TargetType="Separator">
             <Setter Property="OverridesDefaultStyle" Value="True"/>
             <Setter Property="Height" Value="1"/>
-            <Setter Property="Margin" Value="4,4,4,4"/>
-            <Setter Property="Background" Value="#17222C"/>
+            <Setter Property="Margin" Value="4"/>
+            <Setter Property="Background" Value="{DynamicResource HairlineBorderBrush}"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Separator">
-                        <Border Height="1" Background="#17222C" Margin="{TemplateBinding Margin}"/>
+                        <Border Height="1" Background="{DynamicResource HairlineBorderBrush}" Margin="{TemplateBinding Margin}"/>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>

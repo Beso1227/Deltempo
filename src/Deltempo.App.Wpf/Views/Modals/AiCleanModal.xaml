@@ -6,14 +6,9 @@
              mc:Ignorable="d"
              d:DesignHeight="720" d:DesignWidth="940">
     <Grid Background="Transparent">
-        <Border Margin="24,14,24,14"
-                Background="{DynamicResource DoubleBezelOuterBrush}"
-                BorderBrush="{DynamicResource HairlineBorderBrush}"
-                BorderThickness="1"
-                CornerRadius="16"
-                Padding="2">
-            <Border Background="{DynamicResource ModalSurfaceBrush}"
-                    CornerRadius="14"
+        <Border Margin="24,14,24,14" Background="Transparent" BorderThickness="0" CornerRadius="10" Padding="0">
+            <Border Background="{DynamicResource ModalSurfaceBrush}" BorderBrush="{DynamicResource HairlineBorderBrush}" BorderThickness="1"
+                    CornerRadius="10"
                     Padding="22,18">
                 <Grid>
                     <Grid.RowDefinitions>
@@ -27,7 +22,7 @@
                     <Grid Grid.Row="0" Margin="0,0,0,12">
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                             <Border Width="40" Height="40"
-                                    CornerRadius="12"
+                                    CornerRadius="10"
                                     Background="{DynamicResource SurfaceSubCardBrush}"
                                     BorderBrush="{DynamicResource ElectricCyanBrush}"
                                     BorderThickness="1"
@@ -43,11 +38,11 @@
                                 <TextBlock x:Name="TitleText"
                                            Text="AI Clean"
                                            FontSize="16"
-                                           FontWeight="Bold"
+                                           FontWeight="SemiBold"
                                            Foreground="{DynamicResource TextHighBrush}"/>
                                 <TextBlock x:Name="SubtitleText"
                                            Text="Agent-guided cleanup for one drive"
-                                           FontSize="11.5"
+                                           FontSize="13"
                                            Foreground="{DynamicResource TextMediumBrush}"/>
                             </StackPanel>
                         </StackPanel>
@@ -79,39 +74,39 @@
                             </Grid.ColumnDefinitions>
                             <StackPanel Grid.Column="0" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
                                 <Border x:Name="StageWelcomeDot" Width="20" Height="20" CornerRadius="10" Background="{DynamicResource SurfaceCardBrush}" BorderBrush="{DynamicResource HairlineBorderBrush}" BorderThickness="1" Margin="0,0,6,0">
-                                    <TextBlock x:Name="StageWelcomeNumber" Text="1" FontSize="{DynamicResource TextSizeMicro}" FontWeight="Bold" Foreground="{DynamicResource ElectricCyanBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    <TextBlock x:Name="StageWelcomeNumber" Text="1" FontSize="{DynamicResource TextSizeMicro}" FontWeight="SemiBold" Foreground="{DynamicResource ElectricCyanBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                 </Border>
-                                <TextBlock x:Name="StageWelcomeText" Text="Welcome" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource TextHighBrush}" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="StageWelcomeText" Text="Welcome" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextHighBrush}" VerticalAlignment="Center"/>
                             </StackPanel>
                             <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
                                 <Border x:Name="StageDriveDot" Width="20" Height="20" CornerRadius="10" Background="{DynamicResource SurfaceCardBrush}" BorderBrush="{DynamicResource HairlineBorderBrush}" BorderThickness="1" Margin="0,0,6,0">
-                                    <TextBlock x:Name="StageDriveNumber" Text="2" FontSize="{DynamicResource TextSizeMicro}" FontWeight="Bold" Foreground="{DynamicResource TextMutedBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    <TextBlock x:Name="StageDriveNumber" Text="2" FontSize="{DynamicResource TextSizeMicro}" FontWeight="SemiBold" Foreground="{DynamicResource TextMutedBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                 </Border>
-                                <TextBlock x:Name="StageDriveText" Text="Drive" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="StageDriveText" Text="Drive" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center"/>
                             </StackPanel>
                             <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
                                 <Border x:Name="StageAgentDot" Width="20" Height="20" CornerRadius="10" Background="{DynamicResource SurfaceCardBrush}" BorderBrush="{DynamicResource HairlineBorderBrush}" BorderThickness="1" Margin="0,0,6,0">
-                                    <TextBlock x:Name="StageAgentNumber" Text="3" FontSize="{DynamicResource TextSizeMicro}" FontWeight="Bold" Foreground="{DynamicResource TextMutedBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    <TextBlock x:Name="StageAgentNumber" Text="3" FontSize="{DynamicResource TextSizeMicro}" FontWeight="SemiBold" Foreground="{DynamicResource TextMutedBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                 </Border>
-                                <TextBlock x:Name="StageAgentText" Text="Agent" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="StageAgentText" Text="Agent" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center"/>
                             </StackPanel>
                             <StackPanel Grid.Column="3" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
                                 <Border x:Name="StagePlanDot" Width="20" Height="20" CornerRadius="10" Background="{DynamicResource SurfaceCardBrush}" BorderBrush="{DynamicResource HairlineBorderBrush}" BorderThickness="1" Margin="0,0,6,0">
-                                    <TextBlock x:Name="StagePlanNumber" Text="4" FontSize="{DynamicResource TextSizeMicro}" FontWeight="Bold" Foreground="{DynamicResource TextMutedBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    <TextBlock x:Name="StagePlanNumber" Text="4" FontSize="{DynamicResource TextSizeMicro}" FontWeight="SemiBold" Foreground="{DynamicResource TextMutedBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                 </Border>
-                                <TextBlock x:Name="StagePlanText" Text="Plan" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="StagePlanText" Text="Plan" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center"/>
                             </StackPanel>
                             <StackPanel Grid.Column="4" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
                                 <Border x:Name="StageCleanDot" Width="20" Height="20" CornerRadius="10" Background="{DynamicResource SurfaceCardBrush}" BorderBrush="{DynamicResource HairlineBorderBrush}" BorderThickness="1" Margin="0,0,6,0">
-                                    <TextBlock x:Name="StageCleanNumber" Text="5" FontSize="{DynamicResource TextSizeMicro}" FontWeight="Bold" Foreground="{DynamicResource TextMutedBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    <TextBlock x:Name="StageCleanNumber" Text="5" FontSize="{DynamicResource TextSizeMicro}" FontWeight="SemiBold" Foreground="{DynamicResource TextMutedBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                 </Border>
-                                <TextBlock x:Name="StageCleanText" Text="Clean" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="StageCleanText" Text="Clean" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center"/>
                             </StackPanel>
                             <StackPanel Grid.Column="5" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
                                 <Border x:Name="StageReportDot" Width="20" Height="20" CornerRadius="10" Background="{DynamicResource SurfaceCardBrush}" BorderBrush="{DynamicResource HairlineBorderBrush}" BorderThickness="1" Margin="0,0,6,0">
-                                    <TextBlock x:Name="StageReportNumber" Text="6" FontSize="{DynamicResource TextSizeMicro}" FontWeight="Bold" Foreground="{DynamicResource TextMutedBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    <TextBlock x:Name="StageReportNumber" Text="6" FontSize="{DynamicResource TextSizeMicro}" FontWeight="SemiBold" Foreground="{DynamicResource TextMutedBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                 </Border>
-                                <TextBlock x:Name="StageReportText" Text="Report" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="StageReportText" Text="Report" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center"/>
                             </StackPanel>
                         </Grid>
                     </Border>
@@ -124,7 +119,7 @@
                                     Background="{DynamicResource SurfaceSubCardBrush}"
                                     BorderBrush="{DynamicResource HairlineBorderBrush}"
                                     BorderThickness="1"
-                                    CornerRadius="14"
+                                    CornerRadius="10"
                                     Padding="26,22"
                                     MaxWidth="640"
                                     VerticalAlignment="Center"
@@ -132,7 +127,7 @@
                                 <StackPanel>
                                     <Border x:Name="WelcomeGlowRing"
                                             Width="54" Height="54"
-                                            CornerRadius="27"
+                                            CornerRadius="10"
                                             Background="{DynamicResource SurfaceCardBrush}"
                                             BorderBrush="{DynamicResource ElectricCyanBrush}"
                                             BorderThickness="1.5"
@@ -164,19 +159,19 @@
                                             Margin="0,10,0,0">
                                         <TextBlock x:Name="WelcomeSourceBadgeText"
                                                    Text="Local summary"
-                                                   FontSize="10"
+                                                   FontSize="12"
                                                    FontWeight="SemiBold"
                                                    Foreground="{DynamicResource TextMediumBrush}"/>
                                     </Border>
                                     <Border Background="{DynamicResource WarningSurfaceBrush}"
                                             BorderBrush="{DynamicResource WarningBorderSoftBrush}"
                                             BorderThickness="1"
-                                            CornerRadius="9"
+                                            CornerRadius="8"
                                             Padding="12,9"
                                             Margin="0,16,0,0">
                                         <TextBlock x:Name="WelcomePrivacyText"
                                                    Text="AI only explains and prioritizes. It never chooses files or deletes anything."
-                                                   FontSize="11"
+                                                   FontSize="12"
                                                    Foreground="{DynamicResource TextMediumBrush}"
                                                    TextWrapping="Wrap"
                                                    TextAlignment="Center"/>
@@ -188,7 +183,7 @@
                                             HorizontalAlignment="Center"
                                             Margin="0,18,0,0"
                                             Padding="24,9"
-                                            FontSize="12.5"
+                                            FontSize="13"
                                             Click="WelcomeStart_Click"/>
                                 </StackPanel>
                             </Border>
@@ -202,14 +197,14 @@
                                 <RowDefinition Height="Auto"/>
                             </Grid.RowDefinitions>
                             <StackPanel Grid.Row="0" Margin="2,0,2,8">
-                                <TextBlock x:Name="DriveHeadingText" Text="Select a drive" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource TextHighBrush}"/>
-                                <TextBlock x:Name="DriveSubtextText" Text="Only folder scopes on the selected drive are scanned. Read-only until you confirm." FontSize="11" Foreground="{DynamicResource TextMediumBrush}" TextWrapping="Wrap"/>
+                                <TextBlock x:Name="DriveHeadingText" Text="Select a drive" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource TextHighBrush}"/>
+                                <TextBlock x:Name="DriveSubtextText" Text="Only folder scopes on the selected drive are scanned. Read-only until you confirm." FontSize="12" Foreground="{DynamicResource TextMediumBrush}" TextWrapping="Wrap"/>
                             </StackPanel>
                             <Border Grid.Row="1"
                                     Background="{DynamicResource SurfaceSubCardBrush}"
                                     BorderBrush="{DynamicResource HairlineBorderBrush}"
                                     BorderThickness="1"
-                                    CornerRadius="12"
+                                    CornerRadius="10"
                                     Padding="10,8"
                                     Margin="0,0,0,10">
                                 <Grid>
@@ -248,17 +243,17 @@
                                                                 <TextBlock Grid.Column="0" Text="&#xE7F4;" FontFamily="{DynamicResource IconFont}" FontSize="16" Foreground="{DynamicResource ElectricCyanBrush}" VerticalAlignment="Center" Margin="0,0,10,0"/>
                                                                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                                                     <StackPanel Orientation="Horizontal">
-                                                                        <TextBlock Text="{Binding Title}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource TextHighBrush}"/>
+                                                                        <TextBlock Text="{Binding Title}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextHighBrush}"/>
                                                                         <Border Background="{DynamicResource SurfaceSubCardBrush}" BorderBrush="{DynamicResource HairlineBorderBrush}" BorderThickness="1" CornerRadius="4" Padding="6,1" Margin="8,0,0,0" Visibility="{Binding BadgeVisibility}">
-                                                                            <TextBlock Text="{Binding BadgeText}" FontSize="{DynamicResource TextSizeMicro}" FontWeight="Bold" Foreground="{DynamicResource ElectricCyanBrush}"/>
+                                                                            <TextBlock Text="{Binding BadgeText}" FontSize="{DynamicResource TextSizeMicro}" FontWeight="SemiBold" Foreground="{DynamicResource ElectricCyanBrush}"/>
                                                                         </Border>
                                                                     </StackPanel>
-                                                                    <TextBlock Text="{Binding Subtitle}" FontSize="10.5" Foreground="{DynamicResource TextMutedBrush}"/>
-                                                                    <TextBlock Text="{Binding CapacityLine}" FontSize="11" Foreground="{DynamicResource TextMediumBrush}" Margin="0,3,0,0"/>
-                                                                    <TextBlock Text="{Binding UnavailableLine}" FontSize="10.5" Foreground="{DynamicResource WarningBadgeTextBrush}" TextWrapping="Wrap" Visibility="{Binding UnavailableVisibility}"/>
+                                                                    <TextBlock Text="{Binding Subtitle}" FontSize="12" Foreground="{DynamicResource TextMutedBrush}"/>
+                                                                    <TextBlock Text="{Binding CapacityLine}" FontSize="12" Foreground="{DynamicResource TextMediumBrush}" Margin="0,3,0,0"/>
+                                                                    <TextBlock Text="{Binding UnavailableLine}" FontSize="12" Foreground="{DynamicResource WarningBadgeTextBrush}" TextWrapping="Wrap" Visibility="{Binding UnavailableVisibility}"/>
                                                                 </StackPanel>
                                                                 <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="10,0,0,0" MinWidth="72">
-                                                                    <TextBlock Text="{Binding FreePercentText}" FontSize="14" FontWeight="Bold" Foreground="{DynamicResource TextHighBrush}" HorizontalAlignment="Right"/>
+                                                                    <TextBlock Text="{Binding FreePercentText}" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource TextHighBrush}" HorizontalAlignment="Right"/>
                                                                     <TextBlock Text="{Binding FreeLabelText}" FontSize="{DynamicResource TextSizeMicro}" Foreground="{DynamicResource TextMutedBrush}" HorizontalAlignment="Right"/>
                                                                 </StackPanel>
                                                             </Grid>
@@ -273,7 +268,7 @@
                                                Visibility="Collapsed"
                                                HorizontalAlignment="Center"
                                                VerticalAlignment="Center"
-                                               FontSize="12"
+                                               FontSize="13"
                                                Foreground="{DynamicResource TextMutedBrush}"
                                                TextWrapping="Wrap"
                                                TextAlignment="Center"/>
@@ -282,7 +277,7 @@
                             <Grid Grid.Row="2">
                                 <TextBlock x:Name="DriveStatusText"
                                            VerticalAlignment="Center"
-                                           FontSize="11"
+                                           FontSize="12"
                                            Foreground="{DynamicResource TextMutedBrush}"
                                            TextTrimming="CharacterEllipsis"
                                            Margin="2,0,190,0"
@@ -293,7 +288,7 @@
                                             FocusVisualStyle="{DynamicResource AccessibleFocusVisualStyle}"
                                             Content="Back"
                                             Padding="14,7"
-                                            FontSize="11"
+                                            FontSize="12"
                                             FontWeight="SemiBold"
                                             Click="DriveBack_Click"/>
                                     <Button x:Name="DriveScanButton"
@@ -301,7 +296,7 @@
                                             FocusVisualStyle="{DynamicResource AccessibleFocusVisualStyle}"
                                             Content="Scan this drive"
                                             Padding="18,7.5"
-                                            FontSize="12"
+                                            FontSize="13"
                                             Margin="8,0,0,0"
                                             IsEnabled="False"
                                             Click="DriveScan_Click"/>
@@ -317,14 +312,14 @@
                                 <RowDefinition Height="Auto"/>
                             </Grid.RowDefinitions>
                             <StackPanel Grid.Row="0" Margin="2,0,2,8">
-                                <TextBlock x:Name="AgentHeadingText" Text="Scanning safely" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource TextHighBrush}"/>
-                                <TextBlock x:Name="AgentHeadingSubtextText" Text="Read-only scan. Nothing is deleted in this stage." FontSize="11" Foreground="{DynamicResource TextMediumBrush}" TextWrapping="Wrap"/>
+                                <TextBlock x:Name="AgentHeadingText" Text="Scanning safely" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource TextHighBrush}"/>
+                                <TextBlock x:Name="AgentHeadingSubtextText" Text="Read-only scan. Nothing is deleted in this stage." FontSize="12" Foreground="{DynamicResource TextMediumBrush}" TextWrapping="Wrap"/>
                             </StackPanel>
                             <Border Grid.Row="1"
                                     Background="{DynamicResource SurfaceSubCardBrush}"
                                     BorderBrush="{DynamicResource HairlineBorderBrush}"
                                     BorderThickness="1"
-                                    CornerRadius="12"
+                                    CornerRadius="10"
                                     Padding="24,22"
                                     VerticalAlignment="Center">
                                 <StackPanel>
@@ -339,7 +334,7 @@
                                                AutomationProperties.LiveSetting="Polite"/>
                                     <TextBlock x:Name="AgentScopeText"
                                                Text=""
-                                               FontSize="11.5"
+                                               FontSize="13"
                                                Foreground="{DynamicResource TextMediumBrush}"
                                                HorizontalAlignment="Center"
                                                Margin="0,6,0,14"
@@ -352,14 +347,14 @@
                                                  BorderThickness="0"/>
                                     <TextBlock x:Name="AgentProgressText"
                                                Text="0%"
-                                               FontSize="10.5"
+                                               FontSize="12"
                                                Foreground="{DynamicResource TextMutedBrush}"
                                                HorizontalAlignment="Right"
                                                Margin="0,6,0,0"
                                                FontFamily="{DynamicResource MonospaceFont}"/>
                                     <TextBlock x:Name="AgentPrivacyText"
                                                Text="AI only explains and prioritizes. It never chooses files or deletes anything."
-                                               FontSize="10.5"
+                                               FontSize="12"
                                                Foreground="{DynamicResource TextMutedBrush}"
                                                TextWrapping="Wrap"
                                                TextAlignment="Center"
@@ -370,7 +365,7 @@
                                 <TextBlock x:Name="AgentFooterText"
                                            Text="Reading measured scopes only; files on disk are not changed."
                                            VerticalAlignment="Center"
-                                           FontSize="11"
+                                           FontSize="12"
                                            Foreground="{DynamicResource TextMutedBrush}"
                                            TextTrimming="CharacterEllipsis"
                                            Margin="2,0,150,0"/>
@@ -380,7 +375,7 @@
                                         Content="Cancel"
                                         HorizontalAlignment="Right"
                                         Padding="14,7"
-                                        FontSize="11"
+                                        FontSize="12"
                                         FontWeight="SemiBold"
                                         Click="AgentCancel_Click"/>
                             </Grid>
@@ -394,14 +389,14 @@
                                 <RowDefinition Height="Auto"/>
                             </Grid.RowDefinitions>
                             <StackPanel Grid.Row="0" Margin="2,0,2,8">
-                                <TextBlock x:Name="CleanHeadingText" Text="Cleaning selected scopes" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource TextHighBrush}"/>
-                                <TextBlock x:Name="CleanSummaryText" Text="" FontSize="11" Foreground="{DynamicResource TextMediumBrush}" TextWrapping="Wrap"/>
+                                <TextBlock x:Name="CleanHeadingText" Text="Cleaning selected scopes" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource TextHighBrush}"/>
+                                <TextBlock x:Name="CleanSummaryText" Text="" FontSize="12" Foreground="{DynamicResource TextMediumBrush}" TextWrapping="Wrap"/>
                             </StackPanel>
                             <Border Grid.Row="1"
                                     Background="{DynamicResource SurfaceSubCardBrush}"
                                     BorderBrush="{DynamicResource HairlineBorderBrush}"
                                     BorderThickness="1"
-                                    CornerRadius="12"
+                                    CornerRadius="10"
                                     Padding="24,22"
                                     VerticalAlignment="Center">
                                 <StackPanel>
@@ -416,7 +411,7 @@
                                                AutomationProperties.LiveSetting="Polite"/>
                                     <TextBlock x:Name="CleanShieldNoteText"
                                                Text="The 24-hour safety shield, policy protection and path checks stay active."
-                                               FontSize="10.5"
+                                               FontSize="12"
                                                Foreground="{DynamicResource TextMutedBrush}"
                                                HorizontalAlignment="Center"
                                                TextWrapping="Wrap"
@@ -430,7 +425,7 @@
                                                  BorderThickness="0"/>
                                     <TextBlock x:Name="CleanProgressText"
                                                Text="0%"
-                                               FontSize="10.5"
+                                               FontSize="12"
                                                Foreground="{DynamicResource TextMutedBrush}"
                                                HorizontalAlignment="Right"
                                                Margin="0,6,0,0"
@@ -441,7 +436,7 @@
                                 <TextBlock x:Name="CleanFooterText"
                                            Text="Cancelling stops safely after the current file and still saves the report."
                                            VerticalAlignment="Center"
-                                           FontSize="11"
+                                           FontSize="12"
                                            Foreground="{DynamicResource TextMutedBrush}"
                                            TextTrimming="CharacterEllipsis"
                                            Margin="2,0,150,0"/>
@@ -451,7 +446,7 @@
                                         Content="Cancel"
                                         HorizontalAlignment="Right"
                                         Padding="14,7"
-                                        FontSize="11"
+                                        FontSize="12"
                                         FontWeight="SemiBold"
                                         Click="CleanCancel_Click"/>
                             </Grid>
@@ -469,8 +464,8 @@
                             </Grid.RowDefinitions>
                             <Grid Grid.Row="0" Margin="2,0,2,8">
                                 <StackPanel>
-                                    <TextBlock x:Name="PlanHeadingText" Text="Review the plan" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource TextHighBrush}"/>
-                                    <TextBlock x:Name="PlanSubtextText" Text="Nothing has been deleted. Select only the scopes you want cleaned." FontSize="11" Foreground="{DynamicResource TextMediumBrush}" TextWrapping="Wrap" Margin="0,0,90,0"/>
+                                    <TextBlock x:Name="PlanHeadingText" Text="Review the plan" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource TextHighBrush}"/>
+                                    <TextBlock x:Name="PlanSubtextText" Text="Nothing has been deleted. Select only the scopes you want cleaned." FontSize="12" Foreground="{DynamicResource TextMediumBrush}" TextWrapping="Wrap" Margin="0,0,90,0"/>
                                 </StackPanel>
                                 <Border x:Name="PlanSourceBadge"
                                         HorizontalAlignment="Right"
@@ -480,7 +475,7 @@
                                         BorderThickness="1"
                                         CornerRadius="6"
                                         Padding="9,3">
-                                    <TextBlock x:Name="PlanSourceBadgeText" Text="Local summary" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource TextMediumBrush}"/>
+                                    <TextBlock x:Name="PlanSourceBadgeText" Text="Local summary" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextMediumBrush}"/>
                                 </Border>
                             </Grid>
                             <Border Grid.Row="1"
@@ -491,23 +486,23 @@
                                     Padding="14,10"
                                     Margin="0,0,0,8">
                                 <StackPanel>
-                                    <TextBlock x:Name="PlanHeadlineText" Text="Cleanup overview ready" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource TextHighBrush}" TextWrapping="Wrap"/>
-                                    <TextBlock x:Name="PlanNarrationText" Text="" FontSize="11" Foreground="{DynamicResource TextMediumBrush}" TextWrapping="Wrap" Margin="0,3,0,0"/>
-                                    <TextBlock x:Name="PlanSummaryText" Text="" FontSize="10.5" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap" Margin="0,6,0,0"/>
+                                    <TextBlock x:Name="PlanHeadlineText" Text="Cleanup overview ready" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextHighBrush}" TextWrapping="Wrap"/>
+                                    <TextBlock x:Name="PlanNarrationText" Text="" FontSize="12" Foreground="{DynamicResource TextMediumBrush}" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                                    <TextBlock x:Name="PlanSummaryText" Text="" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap" Margin="0,6,0,0"/>
                                 </StackPanel>
                             </Border>
                             <Grid Grid.Row="2" Margin="0,0,0,8">
                                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Left">
-                                    <Button x:Name="PlanSelectAllButton" Style="{DynamicResource PillButton}" FocusVisualStyle="{DynamicResource AccessibleFocusVisualStyle}" Content="Select all" Padding="10,5" FontSize="10.5" Click="PlanSelectAll_Click"/>
-                                    <Button x:Name="PlanSelectNoneButton" Style="{DynamicResource PillButton}" FocusVisualStyle="{DynamicResource AccessibleFocusVisualStyle}" Content="Clear selection" Padding="10,5" FontSize="10.5" Margin="6,0,0,0" Click="PlanSelectNone_Click"/>
+                                    <Button x:Name="PlanSelectAllButton" Style="{DynamicResource PillButton}" FocusVisualStyle="{DynamicResource AccessibleFocusVisualStyle}" Content="Select all" Padding="10,5" FontSize="12" Click="PlanSelectAll_Click"/>
+                                    <Button x:Name="PlanSelectNoneButton" Style="{DynamicResource PillButton}" FocusVisualStyle="{DynamicResource AccessibleFocusVisualStyle}" Content="Clear selection" Padding="10,5" FontSize="12" Margin="6,0,0,0" Click="PlanSelectNone_Click"/>
                                 </StackPanel>
-                                <TextBlock x:Name="PlanSelectedSummaryText" Text="" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource ElectricCyanBrush}" TextTrimming="CharacterEllipsis" Margin="150,0,0,0"/>
+                                <TextBlock x:Name="PlanSelectedSummaryText" Text="" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource ElectricCyanBrush}" TextTrimming="CharacterEllipsis" Margin="150,0,0,0"/>
                             </Grid>
                             <Border Grid.Row="3"
                                     Background="{DynamicResource SurfaceSubCardBrush}"
                                     BorderBrush="{DynamicResource HairlineBorderBrush}"
                                     BorderThickness="1"
-                                    CornerRadius="12"
+                                    CornerRadius="10"
                                     Padding="10,8"
                                     Margin="0,0,0,8">
                                 <ScrollViewer VerticalScrollBarVisibility="Auto">
@@ -515,14 +510,14 @@
                                         <TextBlock x:Name="PlanNoScopesText"
                                                    Text="No eligible folder scopes were found on this drive."
                                                    Visibility="Collapsed"
-                                                   FontSize="11.5"
+                                                   FontSize="13"
                                                    Foreground="{DynamicResource TextMutedBrush}"
                                                    TextWrapping="Wrap"
                                                    Margin="4,6,4,6"/>
                                         <ItemsControl x:Name="PlanScopesItemsControl">
                                             <ItemsControl.ItemTemplate>
                                                 <DataTemplate>
-                                                    <Border Background="{DynamicResource SurfaceCardBrush}" BorderBrush="{DynamicResource HairlineBorderBrush}" BorderThickness="1" CornerRadius="9" Padding="10,8" Margin="0,0,0,6">
+                                                    <Border Background="{DynamicResource SurfaceCardBrush}" BorderBrush="{DynamicResource HairlineBorderBrush}" BorderThickness="1" CornerRadius="8" Padding="10,8" Margin="0,0,0,6">
                                                         <Grid>
                                                             <Grid.ColumnDefinitions>
                                                                 <ColumnDefinition Width="Auto"/>
@@ -537,13 +532,13 @@
                                                                       Margin="0,0,10,0"
                                                                       AutomationProperties.Name="{Binding Name}"/>
                                                             <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                                                <TextBlock Text="{Binding Name}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextHighBrush}"/>
-                                                                <TextBlock Text="{Binding Category}" FontSize="10" Foreground="{DynamicResource TextMutedBrush}"/>
-                                                                <TextBlock Text="{Binding StatsText}" FontSize="10.5" Foreground="{DynamicResource TextMediumBrush}" TextWrapping="Wrap" Margin="0,3,0,0"/>
-                                                                <TextBlock Text="{Binding PriorityText}" FontSize="10.5" Foreground="{DynamicResource ElectricCyanBrush}" TextWrapping="Wrap" Margin="0,2,0,0" Visibility="{Binding PriorityVisibility}"/>
+                                                                <TextBlock Text="{Binding Name}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextHighBrush}"/>
+                                                                <TextBlock Text="{Binding Category}" FontSize="12" Foreground="{DynamicResource TextMutedBrush}"/>
+                                                                <TextBlock Text="{Binding StatsText}" FontSize="12" Foreground="{DynamicResource TextMediumBrush}" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                                                                <TextBlock Text="{Binding PriorityText}" FontSize="12" Foreground="{DynamicResource ElectricCyanBrush}" TextWrapping="Wrap" Margin="0,2,0,0" Visibility="{Binding PriorityVisibility}"/>
                                                             </StackPanel>
                                                             <StackPanel Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="10,0,0,0">
-                                                                <TextBlock Text="{Binding EligibleText}" FontSize="12.5" FontWeight="Bold" Foreground="{DynamicResource TextHighBrush}" HorizontalAlignment="Right"/>
+                                                                <TextBlock Text="{Binding EligibleText}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextHighBrush}" HorizontalAlignment="Right"/>
                                                                 <TextBlock Text="{Binding EligibleLabel}" FontSize="{DynamicResource TextSizeMicro}" Foreground="{DynamicResource TextMutedBrush}" HorizontalAlignment="Right"/>
                                                             </StackPanel>
                                                         </Grid>
@@ -552,14 +547,14 @@
                                             </ItemsControl.ItemTemplate>
                                         </ItemsControl>
                                         <StackPanel x:Name="PlanSkippedSection" Visibility="Collapsed" Margin="0,4,0,0">
-                                            <TextBlock x:Name="PlanSkippedHeaderText" Text="skipped" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource TextMutedBrush}" Margin="4,0,0,4"/>
+                                            <TextBlock x:Name="PlanSkippedHeaderText" Text="skipped" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextMutedBrush}" Margin="4,0,0,4"/>
                                             <ItemsControl x:Name="PlanSkippedItemsControl">
                                                 <ItemsControl.ItemTemplate>
                                                     <DataTemplate>
                                                         <Border Background="{DynamicResource SurfaceCardBrush}" BorderBrush="{DynamicResource HairlineBorderBrush}" BorderThickness="1" CornerRadius="7" Padding="9,6" Margin="0,0,0,4">
                                                             <StackPanel>
-                                                                <TextBlock Text="{Binding Name}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextMediumBrush}"/>
-                                                                <TextBlock Text="{Binding Reason}" FontSize="10" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap"/>
+                                                                <TextBlock Text="{Binding Name}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextMediumBrush}"/>
+                                                                <TextBlock Text="{Binding Reason}" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap"/>
                                                             </StackPanel>
                                                         </Border>
                                                     </DataTemplate>
@@ -578,22 +573,22 @@
                                       Unchecked="PlanConfirmCheckBox_Changed">
                                 <TextBlock x:Name="PlanConfirmText"
                                            Text="I understand the selected scopes will be cleaned using the existing safety rules."
-                                           FontSize="11"
+                                           FontSize="12"
                                            Foreground="{DynamicResource TextMediumBrush}"
                                            TextWrapping="Wrap"/>
                             </CheckBox>
                             <Grid Grid.Row="5">
                                 <TextBlock x:Name="PlanStatusText"
                                            VerticalAlignment="Center"
-                                           FontSize="11"
+                                           FontSize="12"
                                            Foreground="{DynamicResource WarningBadgeTextBrush}"
                                            TextWrapping="Wrap"
                                            Margin="2,0,300,0"
                                            AutomationProperties.LiveSetting="Polite"/>
                                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                                    <Button x:Name="PlanBackButton" Style="{DynamicResource PillButton}" FocusVisualStyle="{DynamicResource AccessibleFocusVisualStyle}" Content="Back" Padding="14,7" FontSize="11" FontWeight="SemiBold" Click="PlanBack_Click"/>
-                                    <Button x:Name="PlanRescanButton" Style="{DynamicResource PillButton}" FocusVisualStyle="{DynamicResource AccessibleFocusVisualStyle}" Content="Scan again" Padding="14,7" FontSize="11" FontWeight="SemiBold" Margin="6,0,0,0" Click="PlanRescan_Click"/>
-                                    <Button x:Name="PlanCleanButton" Style="{DynamicResource HeroCTAButton}" FocusVisualStyle="{DynamicResource AccessibleFocusVisualStyle}" Content="Clean selected" Padding="18,7.5" FontSize="12" Margin="8,0,0,0" IsEnabled="False" Click="PlanClean_Click"/>
+                                    <Button x:Name="PlanBackButton" Style="{DynamicResource PillButton}" FocusVisualStyle="{DynamicResource AccessibleFocusVisualStyle}" Content="Back" Padding="14,7" FontSize="12" FontWeight="SemiBold" Click="PlanBack_Click"/>
+                                    <Button x:Name="PlanRescanButton" Style="{DynamicResource PillButton}" FocusVisualStyle="{DynamicResource AccessibleFocusVisualStyle}" Content="Scan again" Padding="14,7" FontSize="12" FontWeight="SemiBold" Margin="6,0,0,0" Click="PlanRescan_Click"/>
+                                    <Button x:Name="PlanCleanButton" Style="{DynamicResource HeroCTAButton}" FocusVisualStyle="{DynamicResource AccessibleFocusVisualStyle}" Content="Clean selected" Padding="18,7.5" FontSize="13" Margin="8,0,0,0" IsEnabled="False" Click="PlanClean_Click"/>
                                 </StackPanel>
                             </Grid>
                         </Grid>
@@ -607,8 +602,8 @@
                             </Grid.RowDefinitions>
                             <Grid Grid.Row="0" Margin="2,0,2,10">
                                 <StackPanel>
-                                    <TextBlock x:Name="ReportHeadingText" Text="Report" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource TextHighBrush}"/>
-                                    <TextBlock x:Name="ReportSubtextText" Text="Measured results from this run" FontSize="11" Foreground="{DynamicResource TextMediumBrush}" TextWrapping="Wrap"/>
+                                    <TextBlock x:Name="ReportHeadingText" Text="Report" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource TextHighBrush}"/>
+                                    <TextBlock x:Name="ReportSubtextText" Text="Measured results from this run" FontSize="12" Foreground="{DynamicResource TextMediumBrush}" TextWrapping="Wrap"/>
                                 </StackPanel>
                                 <Border x:Name="ReportStatusBadge"
                                         HorizontalAlignment="Right"
@@ -618,7 +613,7 @@
                                         BorderThickness="1"
                                         CornerRadius="8"
                                         Padding="10,4">
-                                    <TextBlock x:Name="ReportStatusText" Text="Completed" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource TextHighBrush}"/>
+                                    <TextBlock x:Name="ReportStatusText" Text="Completed" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextHighBrush}"/>
                                 </Border>
                             </Grid>
                             <ScrollViewer Grid.Row="1" x:Name="ReportScroll" VerticalScrollBarVisibility="Auto" Margin="0,0,0,10">
@@ -631,61 +626,61 @@
                                         </Grid.ColumnDefinitions>
                                         <Border Grid.Column="0" Background="{DynamicResource SurfaceSubCardBrush}" BorderBrush="{DynamicResource HairlineBorderBrush}" BorderThickness="1" CornerRadius="10" Padding="12,10" Margin="0,0,8,0">
                                             <StackPanel>
-                                                <TextBlock x:Name="ReportVerifiedLabel" Text="Verified reclaimed" FontSize="10.5" Foreground="{DynamicResource TextMutedBrush}"/>
-                                                <TextBlock x:Name="ReportVerifiedValue" Text="0.0 B" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource SuccessTextBrightBrush}" Margin="0,2,0,0"/>
-                                                <TextBlock x:Name="ReportVerifiedCountText" Text="" FontSize="10" Foreground="{DynamicResource TextMediumBrush}" TextWrapping="Wrap"/>
+                                                <TextBlock x:Name="ReportVerifiedLabel" Text="Verified reclaimed" FontSize="12" Foreground="{DynamicResource TextMutedBrush}"/>
+                                                <TextBlock x:Name="ReportVerifiedValue" Text="0.0 B" FontSize="20" FontWeight="SemiBold" Foreground="{DynamicResource SuccessTextBrightBrush}" Margin="0,2,0,0"/>
+                                                <TextBlock x:Name="ReportVerifiedCountText" Text="" FontSize="12" Foreground="{DynamicResource TextMediumBrush}" TextWrapping="Wrap"/>
                                             </StackPanel>
                                         </Border>
                                         <Border Grid.Column="1" Background="{DynamicResource SurfaceSubCardBrush}" BorderBrush="{DynamicResource HairlineBorderBrush}" BorderThickness="1" CornerRadius="10" Padding="12,10" Margin="0,0,8,0">
                                             <StackPanel>
-                                                <TextBlock x:Name="ReportRecycledLabel" Text="Moved to Recycle Bin" FontSize="10.5" Foreground="{DynamicResource TextMutedBrush}"/>
-                                                <TextBlock x:Name="ReportRecycledValue" Text="0.0 B" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource ElectricCyanBrush}" Margin="0,2,0,0"/>
-                                                <TextBlock x:Name="ReportRecycledCountText" Text="" FontSize="10" Foreground="{DynamicResource TextMediumBrush}"/>
+                                                <TextBlock x:Name="ReportRecycledLabel" Text="Moved to Recycle Bin" FontSize="12" Foreground="{DynamicResource TextMutedBrush}"/>
+                                                <TextBlock x:Name="ReportRecycledValue" Text="0.0 B" FontSize="20" FontWeight="SemiBold" Foreground="{DynamicResource ElectricCyanBrush}" Margin="0,2,0,0"/>
+                                                <TextBlock x:Name="ReportRecycledCountText" Text="" FontSize="12" Foreground="{DynamicResource TextMediumBrush}"/>
                                                 <TextBlock x:Name="ReportRecycledNoteText" Text="Recycled items keep using drive space until the Recycle Bin is emptied." FontSize="{DynamicResource TextSizeMicro}" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap" Margin="0,4,0,0"/>
                                             </StackPanel>
                                         </Border>
                                         <Border Grid.Column="2" Background="{DynamicResource SurfaceSubCardBrush}" BorderBrush="{DynamicResource HairlineBorderBrush}" BorderThickness="1" CornerRadius="10" Padding="12,10">
                                             <StackPanel>
-                                                <TextBlock x:Name="ReportFreeDeltaLabel" Text="Volume free-space change" FontSize="10.5" Foreground="{DynamicResource TextMutedBrush}"/>
-                                                <TextBlock x:Name="ReportFreeDeltaValue" Text="0.0 B" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource TextHighBrush}" Margin="0,2,0,0"/>
+                                                <TextBlock x:Name="ReportFreeDeltaLabel" Text="Volume free-space change" FontSize="12" Foreground="{DynamicResource TextMutedBrush}"/>
+                                                <TextBlock x:Name="ReportFreeDeltaValue" Text="0.0 B" FontSize="20" FontWeight="SemiBold" Foreground="{DynamicResource TextHighBrush}" Margin="0,2,0,0"/>
                                                 <TextBlock x:Name="ReportFreeDeltaNoteText" Text="Free-space change can include unrelated system activity." FontSize="{DynamicResource TextSizeMicro}" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap" Margin="0,4,0,0"/>
                                             </StackPanel>
                                         </Border>
                                     </Grid>
                                     <Border Background="{DynamicResource SurfaceSubCardBrush}" BorderBrush="{DynamicResource HairlineBorderBrush}" BorderThickness="1" CornerRadius="10" Padding="14,10" Margin="0,0,0,8">
                                         <StackPanel>
-                                            <TextBlock x:Name="ReportVolumeText" FontSize="11" Foreground="{DynamicResource TextMediumBrush}" TextWrapping="Wrap"/>
-                                            <TextBlock x:Name="ReportFilesText" FontSize="11" Foreground="{DynamicResource TextMediumBrush}" TextWrapping="Wrap" Margin="0,4,0,0"/>
-                                            <TextBlock x:Name="ReportProtectionText" FontSize="11" Foreground="{DynamicResource TextMediumBrush}" TextWrapping="Wrap" Margin="0,4,0,0"/>
-                                            <TextBlock x:Name="ReportElapsedText" FontSize="11" Foreground="{DynamicResource TextMediumBrush}" TextWrapping="Wrap" Margin="0,4,0,0"/>
-                                            <TextBlock x:Name="ReportSourceText" FontSize="11" Foreground="{DynamicResource TextMediumBrush}" TextWrapping="Wrap" Margin="0,4,0,0"/>
-                                            <TextBlock x:Name="ReportSavedText" FontSize="10.5" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap" Margin="0,4,0,0"/>
-                                            <TextBlock x:Name="ReportErrorText" FontSize="11" Foreground="{DynamicResource RoseErrorBrush}" TextWrapping="Wrap" Margin="0,4,0,0" Visibility="Collapsed"/>
+                                            <TextBlock x:Name="ReportVolumeText" FontSize="12" Foreground="{DynamicResource TextMediumBrush}" TextWrapping="Wrap"/>
+                                            <TextBlock x:Name="ReportFilesText" FontSize="12" Foreground="{DynamicResource TextMediumBrush}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                                            <TextBlock x:Name="ReportProtectionText" FontSize="12" Foreground="{DynamicResource TextMediumBrush}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                                            <TextBlock x:Name="ReportElapsedText" FontSize="12" Foreground="{DynamicResource TextMediumBrush}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                                            <TextBlock x:Name="ReportSourceText" FontSize="12" Foreground="{DynamicResource TextMediumBrush}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                                            <TextBlock x:Name="ReportSavedText" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                                            <TextBlock x:Name="ReportErrorText" FontSize="12" Foreground="{DynamicResource RoseErrorBrush}" TextWrapping="Wrap" Margin="0,4,0,0" Visibility="Collapsed"/>
                                         </StackPanel>
                                     </Border>
                                     <Border x:Name="ReportNarrationCard" Background="{DynamicResource SurfaceSubCardBrush}" BorderBrush="{DynamicResource HairlineBorderBrush}" BorderThickness="1" CornerRadius="10" Padding="14,10" Margin="0,0,0,8" Visibility="Collapsed">
                                         <StackPanel>
-                                            <TextBlock x:Name="ReportNarrationHeadlineText" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextHighBrush}" TextWrapping="Wrap"/>
-                                            <TextBlock x:Name="ReportNarrationText" FontSize="11" Foreground="{DynamicResource TextMediumBrush}" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                                            <TextBlock x:Name="ReportNarrationHeadlineText" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextHighBrush}" TextWrapping="Wrap"/>
+                                            <TextBlock x:Name="ReportNarrationText" FontSize="12" Foreground="{DynamicResource TextMediumBrush}" TextWrapping="Wrap" Margin="0,3,0,0"/>
                                         </StackPanel>
                                     </Border>
                                     <ItemsControl x:Name="ReportScopesItemsControl">
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate>
-                                                <Border Background="{DynamicResource SurfaceCardBrush}" BorderBrush="{DynamicResource HairlineBorderBrush}" BorderThickness="1" CornerRadius="9" Padding="10,8" Margin="0,0,0,6">
+                                                <Border Background="{DynamicResource SurfaceCardBrush}" BorderBrush="{DynamicResource HairlineBorderBrush}" BorderThickness="1" CornerRadius="8" Padding="10,8" Margin="0,0,0,6">
                                                     <Grid>
                                                         <Grid.ColumnDefinitions>
                                                             <ColumnDefinition Width="*"/>
                                                             <ColumnDefinition Width="Auto"/>
                                                         </Grid.ColumnDefinitions>
                                                         <StackPanel Grid.Column="0">
-                                                            <TextBlock Text="{Binding Name}" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource TextHighBrush}"/>
-                                                            <TextBlock Text="{Binding Status}" FontSize="10" Foreground="{DynamicResource TextMutedBrush}"/>
-                                                            <TextBlock Text="{Binding Details}" FontSize="10.5" Foreground="{DynamicResource TextMediumBrush}" TextWrapping="Wrap" Margin="0,2,0,0"/>
-                                                            <TextBlock Text="{Binding Error}" FontSize="10.5" Foreground="{DynamicResource RoseErrorBrush}" TextWrapping="Wrap" Margin="0,2,0,0" Visibility="{Binding ErrorVisibility}"/>
+                                                            <TextBlock Text="{Binding Name}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextHighBrush}"/>
+                                                            <TextBlock Text="{Binding Status}" FontSize="12" Foreground="{DynamicResource TextMutedBrush}"/>
+                                                            <TextBlock Text="{Binding Details}" FontSize="12" Foreground="{DynamicResource TextMediumBrush}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                                                            <TextBlock Text="{Binding Error}" FontSize="12" Foreground="{DynamicResource RoseErrorBrush}" TextWrapping="Wrap" Margin="0,2,0,0" Visibility="{Binding ErrorVisibility}"/>
                                                         </StackPanel>
                                                         <StackPanel Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="10,0,0,0">
-                                                            <TextBlock Text="{Binding ReclaimedText}" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource TextHighBrush}" HorizontalAlignment="Right"/>
+                                                            <TextBlock Text="{Binding ReclaimedText}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextHighBrush}" HorizontalAlignment="Right"/>
                                                             <TextBlock Text="{Binding ReclaimedLabel}" FontSize="{DynamicResource TextSizeMicro}" Foreground="{DynamicResource TextMutedBrush}" HorizontalAlignment="Right"/>
                                                         </StackPanel>
                                                     </Grid>
@@ -696,10 +691,10 @@
                                 </StackPanel>
                             </ScrollViewer>
                             <Grid Grid.Row="2">
-                                <TextBlock x:Name="ReportFooterStatusText" VerticalAlignment="Center" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" TextTrimming="CharacterEllipsis" Margin="2,0,240,0" AutomationProperties.LiveSetting="Polite"/>
+                                <TextBlock x:Name="ReportFooterStatusText" VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" TextTrimming="CharacterEllipsis" Margin="2,0,240,0" AutomationProperties.LiveSetting="Polite"/>
                                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                                    <Button x:Name="ReportExportButton" Style="{DynamicResource PillButton}" FocusVisualStyle="{DynamicResource AccessibleFocusVisualStyle}" Content="Export audit" Padding="14,7" FontSize="11" FontWeight="SemiBold" Click="ReportExport_Click"/>
-                                    <Button x:Name="ReportCloseButton" Style="{DynamicResource HeroCTAButton}" FocusVisualStyle="{DynamicResource AccessibleFocusVisualStyle}" Content="Close" Padding="18,7.5" FontSize="12" Margin="8,0,0,0" Click="Close_Click"/>
+                                    <Button x:Name="ReportExportButton" Style="{DynamicResource PillButton}" FocusVisualStyle="{DynamicResource AccessibleFocusVisualStyle}" Content="Export audit" Padding="14,7" FontSize="12" FontWeight="SemiBold" Click="ReportExport_Click"/>
+                                    <Button x:Name="ReportCloseButton" Style="{DynamicResource HeroCTAButton}" FocusVisualStyle="{DynamicResource AccessibleFocusVisualStyle}" Content="Close" Padding="18,7.5" FontSize="13" Margin="8,0,0,0" Click="Close_Click"/>
                                 </StackPanel>
                             </Grid>
                         </Grid>
@@ -708,7 +703,7 @@
                     <!-- FOOTER STATUS -->
                     <TextBlock Grid.Row="3"
                                x:Name="FooterStatusText"
-                               FontSize="10.5"
+                               FontSize="12"
                                Foreground="{DynamicResource TextMutedBrush}"
                                TextTrimming="CharacterEllipsis"
                                Margin="2,10,2,0"

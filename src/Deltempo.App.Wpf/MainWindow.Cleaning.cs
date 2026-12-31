@@ -201,7 +201,9 @@ public partial class MainWindow
         ConfirmModalSizeText.Text = preview.EstimatedSizeText;
         ConfirmModalShieldText.Text = preview.ShieldText;
         ConfirmModalShieldBadge.BorderBrush = preview.IsShieldActive ? (Brush)FindResource("EmeraldGreenBrush") : (Brush)FindResource("AmberWarningBrush");
-        ConfirmModalShieldBadge.Background = preview.IsShieldActive ? new SolidColorBrush((Color)ColorConverter.ConvertFromString("#10241B")) : new SolidColorBrush((Color)ColorConverter.ConvertFromString("#2A1E16"));
+        ConfirmModalShieldBadge.Background = preview.IsShieldActive
+            ? (Brush)FindResource("SuccessSurfaceBrush")
+            : (Brush)FindResource("WarningSurfaceBrush");
 
         if (preview.IsRecycleBinMode)
         {
@@ -217,7 +219,7 @@ public partial class MainWindow
             ConfirmModalDeletionModeDesc.Text = preview.DeletionModeDescription;
             ConfirmModalDeletionModeIcon.Text = "\uE7BA";
             ConfirmModalDeletionModeIcon.Foreground = (Brush)FindResource("AmberWarningBrush");
-            ConfirmModalDeletionModeBorder.BorderBrush = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#4DF59E0B"));
+            ConfirmModalDeletionModeBorder.BorderBrush = (Brush)FindResource("WarningBorderSoftBrush");
         }
 
         ConfirmModalSummaryText.Text = preview.CategorySummary;
@@ -380,7 +382,7 @@ public partial class MainWindow
                 ElapsedTime = stopwatch.Elapsed
             };
 
-            ProgressStatusText.Text = "Cleanup complete!";
+            ProgressStatusText.Text = "Cleanup complete";
             SoundService.PlayCleanResultSound(_lastSummary);
 
             var skipDetails = new List<string>();
@@ -395,13 +397,13 @@ public partial class MainWindow
             // Show Animated Celebration Modal Dialog
             if (totalFilesSkipped > 0)
             {
-                CelebrationModalTitleText.Text = totalFilesInUse > 0 ? "Cleanup Completed (Some Files In Use)" : "Cleanup Completed";
+                CelebrationModalTitleText.Text = totalFilesInUse > 0 ? "Cleanup complete (some files in use)" : "Cleanup complete";
                 CelebrationReclaimedText.Text = $"Reclaimed {_lastSummary.FormattedFreedSize}{skipDetailStr}";
             }
             else
             {
-                CelebrationModalTitleText.Text = "Cleanup Completed!";
-                CelebrationReclaimedText.Text = $"Successfully Reclaimed {_lastSummary.FormattedFreedSize}";
+                CelebrationModalTitleText.Text = "Cleanup complete";
+                CelebrationReclaimedText.Text = $"Reclaimed {_lastSummary.FormattedFreedSize}";
             }
             CelebrationFilesText.Text = $"{totalFilesDeleted:N0}";
             CelebrationFoldersText.Text = $"{totalFoldersDeleted:N0}";
@@ -488,7 +490,7 @@ public partial class MainWindow
     /// or the progress strip: this runs no cleanup and blocks no scanner, so it must stay
     /// available while a scan or clean is in flight.
     /// </summary>
-    private void HeroAppDataReportBtn_Click(object sender, RoutedEventArgs e)
+    private void SettingsAppDataReportBtn_Click(object sender, RoutedEventArgs e)
     {
         if (AppDataFootprintModalOverlay == null) return;
 
@@ -540,7 +542,7 @@ public partial class MainWindow
                 ElapsedTime = result.Duration
             };
 
-            ProgressStatusText.Text = $"1-Click Deep Clean complete! Reclaimed {result.FormattedDiskFreed} disk, {result.FormattedRamFreed} RAM.";
+            ProgressStatusText.Text = $"Deep Clean complete. Reclaimed {result.FormattedDiskFreed} disk, {result.FormattedRamFreed} RAM.";
             HeroSubtext.Text = $"Last Clean: {result.FormattedDiskFreed} disk, {result.FormattedRamFreed} RAM freed in {result.Duration.TotalSeconds:0.1}s";
             AddLog($"1-Click Deep Clean complete: Reclaimed {result.FormattedDiskFreed} disk, {result.FormattedRamFreed} RAM ({result.FilesDeleted:N0} files deleted)", LogLevel.Success);
 
@@ -549,8 +551,8 @@ public partial class MainWindow
             UpdateMemoryTelemetry();
 
             // Display Celebration Modal
-            CelebrationModalTitleText.Text = "1-Click Deep Clean Complete";
-            CelebrationReclaimedText.Text = $"Reclaimed {result.FormattedDiskFreed} Disk & {result.FormattedRamFreed} RAM";
+            CelebrationModalTitleText.Text = "Deep Clean complete";
+            CelebrationReclaimedText.Text = $"Reclaimed {result.FormattedDiskFreed} disk and {result.FormattedRamFreed} RAM";
             CelebrationFilesText.Text = $"{result.FilesDeleted:N0}";
             CelebrationFoldersText.Text = $"{result.FoldersDeleted:N0}";
             CelebrationRamText.Text = result.FormattedRamFreed;
@@ -598,7 +600,7 @@ public partial class MainWindow
         // (DISM /ResetBase) stay unticked.
         CleaningPipelineViewModel.SelectSafeTargets(_targets);
         RecalculateTotals();
-        AddLog("Selected all 100% safe cache categories.", LogLevel.Info);
+        AddLog("Selected safe cache categories.", LogLevel.Info);
     }
 
     private void SelectAllButton_Click(object sender, RoutedEventArgs e)

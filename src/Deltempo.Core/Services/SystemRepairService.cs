@@ -103,13 +103,13 @@ public static class SystemRepairService
             {
                 result.ComponentStoreHealthy = true;
                 result.ComponentStoreDetails = "Healthy (Zero Corruption)";
-                Log("[Fast Diagnostics] ✓ DISM Component Store: Verified Healthy");
+                Log("[Fast Diagnostics] DISM Component Store: verified healthy");
             }
             else
             {
                 result.ComponentStoreHealthy = false;
                 result.ComponentStoreDetails = "Corruption Flagged";
-                Log("[Fast Diagnostics] ⚠ DISM Component Store: Corruption Detected");
+                Log("[Fast Diagnostics] DISM Component Store: corruption detected");
             }
         }
         onProgress?.Invoke(0.40);
@@ -132,13 +132,13 @@ public static class SystemRepairService
             {
                 result.FilesystemHealthy = true;
                 result.FilesystemDetails = "Volume C: Clean (Not Dirty)";
-                Log("[Fast Diagnostics] ✓ Filesystem: Volume C: is Clean");
+                Log("[Fast Diagnostics] Filesystem: volume C: is clean");
             }
             else if (dirtyResult.Output.Contains("is dirty", StringComparison.OrdinalIgnoreCase))
             {
                 result.FilesystemHealthy = false;
                 result.FilesystemDetails = "Volume C: Flagged Dirty (Needs Scan)";
-                Log("[Fast Diagnostics] ⚠ Filesystem: Volume C: marked dirty");
+                Log("[Fast Diagnostics] Filesystem: volume C: marked dirty");
             }
             else
             {
@@ -161,7 +161,7 @@ public static class SystemRepairService
             if (cbsKey != null)
             {
                 result.RebootPending = true;
-                Log("[Fast Diagnostics] ℹ Reboot pending from previous Windows Servicing");
+                Log("[Fast Diagnostics] Reboot pending from previous Windows Servicing");
             }
         }
         catch { }
@@ -182,13 +182,13 @@ public static class SystemRepairService
             {
                 result.ServicingStackHealthy = true;
                 result.ServicingStackDetails = "Services Active";
-                Log("[Fast Diagnostics] ✓ Windows Update Servicing Stack: Operational");
+                Log("[Fast Diagnostics] Windows Update servicing stack: operational");
             }
             else
             {
                 result.ServicingStackHealthy = false;
                 result.ServicingStackDetails = "Service Disabled / Unresponsive";
-                Log("[Fast Diagnostics] ⚠ Windows Update service status unresponsive");
+                Log("[Fast Diagnostics] Windows Update service status unresponsive");
             }
         }
         catch
@@ -211,7 +211,7 @@ public static class SystemRepairService
         }
         result.SystemFilesHealthy = allVitalsPresent;
         result.SystemFilesDetails = allVitalsPresent ? "Core Binaries Present" : "Missing Core Binaries";
-        Log($"[Fast Diagnostics] {(allVitalsPresent ? "✓" : "⚠")} Core OS Binaries: {result.SystemFilesDetails}");
+        Log($"[Fast Diagnostics] Core OS binaries: {result.SystemFilesDetails}");
 
         onProgress?.Invoke(1.0);
         sw.Stop();

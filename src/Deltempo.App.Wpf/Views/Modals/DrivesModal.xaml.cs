@@ -260,7 +260,7 @@ public partial class DrivesModal : UserControl
         }
     }
 
-    private static DriveRow BuildHealthRow(DriveHealthInfo drive)
+    private DriveRow BuildHealthRow(DriveHealthInfo drive)
     {
         string subtitle = string.Join("  ·  ", new[]
         {
@@ -292,13 +292,13 @@ public partial class DrivesModal : UserControl
             subtitle,
             detail,
             drive.HealthStatus,
-            ResolveBrush(drive.HealthColor),
+            ResolveResourceBrush(HealthBrushKey(drive)),
             $"Temperature: {drive.FormattedTemperature}",
             $"Wear: {drive.FormattedWear}",
             $"Free space: {drive.FormattedFreeSpace}");
     }
 
-    private static DriveSpeedRow BuildSpeedRow(DriveBenchmarkResult result)
+    private DriveSpeedRow BuildSpeedRow(DriveBenchmarkResult result)
     {
         string subtitle = result.Success
             ? $"{result.MediaType}  ·  {result.FormattedTestSize} test file  ·  tested on {result.DriveLetter}  ·  {result.ElapsedMs:N0} ms"
@@ -313,23 +313,20 @@ public partial class DrivesModal : UserControl
             subtitle,
             detail,
             result.Success ? result.FormattedReadSpeed : "Failed",
-            ResolveBrush(result.Success ? "#10B981" : "#EF4444"),
+            ResolveResourceBrush(result.Success ? "SuccessAccentBrush" : "RoseErrorBrush"),
             result.FormattedWriteSpeed);
     }
 
-    private static Brush ResolveBrush(string hex)
+    private static string HealthBrushKey(DriveHealthInfo drive) => drive.HealthScore switch
     {
-        try
-        {
-            var brush = new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex));
-            brush.Freeze();
-            return brush;
-        }
-        catch
-        {
-            return Brushes.Gray;
-        }
-    }
+        null => "TextMutedBrush",
+        >= 90 => "SuccessAccentBrush",
+        >= 70 => "AmberWarningBrush",
+        _ => "RoseErrorBrush"
+    };
+
+    private Brush ResolveResourceBrush(string key) =>
+        TryFindResource(key) as Brush ?? Brushes.Gray;
 
     /// <summary>Presentation-only row for the health report. One-way data.</summary>
     private sealed record DriveRow(

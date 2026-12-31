@@ -514,10 +514,10 @@ public static class TrayService
             // 1. Header Telemetry Card
             var headerBorder = new Border
             {
-                Background = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#111724")),
-                BorderBrush = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#1E2A3F")),
+                Background = ThemeBrush("SurfaceSubCardBrush", "#12151A"),
+                BorderBrush = ThemeBrush("HairlineBorderBrush", "#2B313A"),
                 BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(9),
+                CornerRadius = new CornerRadius(10),
                 Padding = new Thickness(10, 8, 10, 8),
                 Margin = new Thickness(2, 2, 2, 6)
             };
@@ -537,9 +537,9 @@ public static class TrayService
             {
                 Width = 20,
                 Height = 20,
-                CornerRadius = new CornerRadius(5),
-                Background = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#0A1C16")),
-                BorderBrush = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#00F2B0")),
+                CornerRadius = new CornerRadius(6),
+                Background = ThemeBrush("SuccessSurfaceBrush", "#12231F"),
+                BorderBrush = ThemeBrush("ElectricCyanBrush", "#2DD4BF"),
                 BorderThickness = new Thickness(1),
                 Margin = new Thickness(0, 0, 7, 0)
             };
@@ -547,8 +547,8 @@ public static class TrayService
             {
                 Text = "\uEA86",
                 FontFamily = Application.Current.TryFindResource("IconFont") as FontFamily,
-                FontSize = 10.5,
-                Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#00F2B0")),
+                FontSize = 12,
+                Foreground = ThemeBrush("ElectricCyanBrush", "#2DD4BF"),
                 HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center
             };
@@ -557,11 +557,11 @@ public static class TrayService
 
             var titleText = new TextBlock
             {
-                Text = "Deltempo Guardian",
+                Text = "Deltempo",
                 FontFamily = Application.Current.TryFindResource("AppFont") as FontFamily,
-                FontWeight = FontWeights.Bold,
-                FontSize = 12,
-                Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#F8FAFC")),
+                FontWeight = FontWeights.SemiBold,
+                FontSize = 13,
+                Foreground = ThemeBrush("TextHighBrush", "#F3F5F7"),
                 VerticalAlignment = VerticalAlignment.Center
             };
             Grid.SetColumn(titleText, 1);
@@ -569,18 +569,18 @@ public static class TrayService
 
             var activeBadge = new Border
             {
-                CornerRadius = new CornerRadius(4),
-                Background = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#10241B")),
-                BorderBrush = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#10B981")),
+                CornerRadius = new CornerRadius(6),
+                Background = ThemeBrush("SuccessSurfaceBrush", "#12231F"),
+                BorderBrush = ThemeBrush("SuccessBorderSoftBrush", "#2C6B5F"),
                 BorderThickness = new Thickness(1),
                 Padding = new Thickness(5, 1, 5, 1)
             };
             activeBadge.Child = new TextBlock
             {
-                Text = "ACTIVE",
-                FontSize = 8.5,
-                FontWeight = FontWeights.Bold,
-                Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#10B981"))
+                Text = "Active",
+                FontSize = 12,
+                FontWeight = FontWeights.SemiBold,
+                Foreground = ThemeBrush("SuccessTextBrightBrush", "#5EEAD4")
             };
             Grid.SetColumn(activeBadge, 2);
             titleGrid.Children.Add(activeBadge);
@@ -592,23 +592,23 @@ public static class TrayService
             ramPanel.Children.Add(new TextBlock
             {
                 Text = "RAM Pressure: ",
-                FontSize = 10.5,
-                Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#94A3B8"))
+                FontSize = 12,
+                Foreground = ThemeBrush("TextMutedBrush", "#929EAC")
             });
             ramPanel.Children.Add(new TextBlock
             {
                 Text = $"{mem.UsedPercent:0.0}%",
-                FontWeight = FontWeights.Bold,
-                FontSize = 10.5,
+                FontWeight = FontWeights.SemiBold,
+                FontSize = 12,
                 Foreground = mem.UsedPercent > 80
-                    ? new SolidColorBrush((Color)ColorConverter.ConvertFromString("#EF4444"))
-                    : new SolidColorBrush((Color)ColorConverter.ConvertFromString("#00F2B0"))
+                    ? ThemeBrush("RoseErrorBrush", "#F87171")
+                    : ThemeBrush("ElectricCyanBrush", "#2DD4BF")
             });
             ramPanel.Children.Add(new TextBlock
             {
                 Text = $" ({mem.FormattedUsed} / {mem.FormattedTotal})",
-                FontSize = 10,
-                Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#64748B")),
+                FontSize = 12,
+                Foreground = ThemeBrush("TextMutedBrush", "#929EAC"),
                 VerticalAlignment = VerticalAlignment.Center
             });
             Grid.SetRow(ramPanel, 1);
@@ -618,7 +618,7 @@ public static class TrayService
             {
                 Height = 4,
                 CornerRadius = new CornerRadius(2),
-                Background = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#16212B")),
+                Background = ThemeBrush("TrackBgBrush", "#1A2027"),
                 ClipToBounds = true
             };
             var pBar = new ProgressBar
@@ -640,23 +640,23 @@ public static class TrayService
             drivePanel.Children.Add(new TextBlock
             {
                 Text = $"Disk ({drive.DriveLetter}): ",
-                FontSize = 10.5,
-                Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#94A3B8"))
+                FontSize = 12,
+                Foreground = ThemeBrush("TextMutedBrush", "#929EAC")
             });
             drivePanel.Children.Add(new TextBlock
             {
                 Text = $"{drive.FormattedFree} free",
-                FontWeight = FontWeights.Bold,
-                FontSize = 10.5,
+                FontWeight = FontWeights.SemiBold,
+                FontSize = 12,
                 Foreground = drive.IsLowSpace
-                    ? new SolidColorBrush((Color)ColorConverter.ConvertFromString("#EF4444"))
-                    : new SolidColorBrush((Color)ColorConverter.ConvertFromString("#10B981"))
+                    ? ThemeBrush("RoseErrorBrush", "#F87171")
+                    : ThemeBrush("SuccessAccentBrush", "#2DD4BF")
             });
             drivePanel.Children.Add(new TextBlock
             {
                 Text = $" ({drive.FormattedTotal} total)",
-                FontSize = 10,
-                Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#64748B")),
+                FontSize = 12,
+                Foreground = ThemeBrush("TextMutedBrush", "#929EAC"),
                 VerticalAlignment = VerticalAlignment.Center
             });
             Grid.SetRow(drivePanel, 3);
@@ -666,7 +666,7 @@ public static class TrayService
             menu.Items.Add(headerBorder);
 
             // 2. Open Dashboard
-            var openItem = CreateMenuItem("\uE80F", "Open Deltempo Dashboard", () => RestoreMainWindow(), new SolidColorBrush((Color)ColorConverter.ConvertFromString("#00F2B0")));
+            var openItem = CreateMenuItem("\uE80F", "Open Deltempo Dashboard", () => RestoreMainWindow(), ThemeBrush("ElectricCyanBrush", "#2DD4BF"));
             menu.Items.Add(openItem);
 
             // 3. Trim working sets (evicts cached pages; not a speed boost)
@@ -678,19 +678,19 @@ public static class TrayService
                     ShowNotification("RAM Engine Optimization", $"{res.SucceededTargetCount}/{res.RequestedTargetCount} targets confirmed across {res.ProcessesOptimized} tasks in {res.ExecutionTimeMs}ms. Trimmed pages re-read from disk on demand.");
                     UpdateTooltip();
                 }
-            }, new SolidColorBrush((Color)ColorConverter.ConvertFromString("#00F2B0")));
+            }, ThemeBrush("ElectricCyanBrush", "#2DD4BF"));
             menu.Items.Add(boostItem);
 
             // 4. Purge Standby Memory (Kernel)
-            var purgeItem = CreateMenuItem("\uEA86", "Purge Standby Memory (Kernel)", PurgeStandbyFromTrayAsync, new SolidColorBrush((Color)ColorConverter.ConvertFromString("#A78BFA")));
+            var purgeItem = CreateMenuItem("\uEA86", "Purge Standby Memory (Kernel)", PurgeStandbyFromTrayAsync, ThemeBrush("ElectricCyanBrush", "#2DD4BF"));
             menu.Items.Add(purgeItem);
 
             // 5. Quick Clean Caches
-            var cleanItem = CreateMenuItem("\uE74D", "Clean 100% Safe Caches Now", () => _onCleanSafeNow?.Invoke(), new SolidColorBrush((Color)ColorConverter.ConvertFromString("#10B981")));
+            var cleanItem = CreateMenuItem("\uE74D", "Clean safe caches now", () => _onCleanSafeNow?.Invoke(), ThemeBrush("SuccessAccentBrush", "#2DD4BF"));
             menu.Items.Add(cleanItem);
 
             // 6. Check for Updates
-            var updateItem = CreateMenuItem("\uE895", "Check for Updates...", () => _onCheckUpdates?.Invoke(), new SolidColorBrush((Color)ColorConverter.ConvertFromString("#F59E0B")));
+            var updateItem = CreateMenuItem("\uE895", "Check for Updates...", () => _onCheckUpdates?.Invoke(), ThemeBrush("AmberWarningBrush", "#E0A43A"));
             menu.Items.Add(updateItem);
 
             // 7. Settings
@@ -698,7 +698,7 @@ public static class TrayService
             {
                 RestoreMainWindow();
                 _onOpenSettings?.Invoke();
-            }, new SolidColorBrush((Color)ColorConverter.ConvertFromString("#94A3B8")));
+            }, ThemeBrush("TextMutedBrush", "#929EAC"));
             menu.Items.Add(settingsItem);
 
             // Separator
@@ -725,7 +725,7 @@ public static class TrayService
                     Dispose();
                     Application.Current.Shutdown();
                 }
-            }, new SolidColorBrush((Color)ColorConverter.ConvertFromString("#F87171")));
+            }, ThemeBrush("RoseErrorBrush", "#F87171"));
             menu.Items.Add(exitItem);
 
             // Proper foreground and dismissal handling
@@ -781,10 +781,10 @@ public static class TrayService
             Header = new TextBlock
             {
                 Text = title,
-                FontSize = 11.5,
+                FontSize = 13,
                 FontFamily = Application.Current.TryFindResource("AppFont") as FontFamily,
                 FontWeight = FontWeights.SemiBold,
-                Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#F8FAFC")),
+                Foreground = ThemeBrush("TextHighBrush", "#F3F5F7"),
                 VerticalAlignment = VerticalAlignment.Center
             },
             Icon = new TextBlock
@@ -868,6 +868,15 @@ public static class TrayService
                 );
             }
         }
+    }
+
+    private static Brush ThemeBrush(string key, string fallbackHex)
+    {
+        if (Application.Current?.TryFindResource(key) is Brush brush)
+            return brush;
+        var fallback = new SolidColorBrush((Color)ColorConverter.ConvertFromString(fallbackHex));
+        fallback.Freeze();
+        return fallback;
     }
 
     public static void Dispose()

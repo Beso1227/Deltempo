@@ -264,7 +264,7 @@ public partial class AppUninstallModal : UserControl
 
         if (unclassifiedOrGeneric.Count == 0)
         {
-            MessageBox.Show("All applications have already been classified or enriched with intelligence!", "AI Analysis", MessageBoxButton.OK, MessageBoxImage.Information);
+            MessageBox.Show("All applications have already been classified.", "AI Analysis", MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
 

@@ -57,7 +57,7 @@ public partial class LockedFilesModal : UserControl
                 bool success = RestartManagerService.ScheduleRebootDeletion(item.FilePath);
                 if (success)
                 {
-                    item.StatusText = "✓ Scheduled for Reboot";
+                    item.StatusText = "Scheduled for restart";
                     LogRequested?.Invoke($"Registered '{item.FileName}' for deletion upon next system reboot", LogLevel.Success);
                 }
                 else
@@ -85,7 +85,7 @@ public partial class LockedFilesModal : UserControl
             {
                 if (RestartManagerService.ScheduleRebootDeletion(item.FilePath))
                 {
-                    item.StatusText = "✓ Scheduled for Reboot";
+                    item.StatusText = "Scheduled for restart";
                     scheduled++;
                 }
                 else

@@ -1080,7 +1080,7 @@ public partial class DiskMapWindow : Window
 
         var polyline = new System.Windows.Shapes.Polyline
         {
-            Stroke = new SolidColorBrush(Hex("#00F2B0")),
+            Stroke = (Brush)FindResource("ElectricCyanBrush"),
             StrokeThickness = 2,
             StrokeLineJoin = PenLineJoin.Round,
         };
@@ -1098,7 +1098,7 @@ public partial class DiskMapWindow : Window
             {
                 Width = 5,
                 Height = 5,
-                Fill = new SolidColorBrush(Hex("#00F2B0")),
+                Fill = (Brush)FindResource("ElectricCyanBrush"),
             };
             Canvas.SetLeft(dot, point.X - 2.5);
             Canvas.SetTop(dot, point.Y - 2.5);

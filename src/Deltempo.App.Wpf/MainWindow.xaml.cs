@@ -50,7 +50,8 @@ public partial class MainWindow : Window
         InitializeComponent();
 
         ShellMotion.AttachMicroInteractions(
-            HeroScanBtn, HeroOneClickDeepCleanBtn, HeroAppDataReportBtn, HeroAiCleanBtn, HeroGameBoostBtn,
+            HeroScanBtn, HeroOneClickDeepCleanBtn, HeroAiCleanBtn, HeroGameBoostBtn,
+            SettingsAppDataReportBtn,
             HeroWinUtilBtn, FooterOneClickBtn, CleanButton, AskAiSelectedLargeFilesBtn,
             ToolCleanerBtn, ToolLargeFilesBtn, ToolStartupBtn, ToolProcessesBtn,
             ToolMemoryBtn, ToolSystemRepairBtn, ToolAppUninstallBtn, ToolForceDeleteBtn);
@@ -763,7 +764,7 @@ public partial class MainWindow : Window
         {
             var telemetry = DriveTelemetryService.GetSystemDriveTelemetry();
             string tooltip;
-            string color = "#94A3B8";
+            string colorKey = "TextMutedBrush";
             try
             {
                 var drives = DriveHealthService.GetAllDriveHealth();
@@ -776,20 +777,26 @@ public partial class MainWindow : Window
                         ? $"{drives.Count} storage devices connected. Windows reported no health verdict."
                         : $"{drives.Count} storage devices connected. Worst: {worst.DisplayName} - {worst.HealthStatus}"
                 };
-                color = worst?.HealthColor ?? "#94A3B8";
+                colorKey = worst?.HealthScore switch
+                {
+                    null => "TextMutedBrush",
+                    >= 90 => "SuccessAccentBrush",
+                    >= 70 => "AmberWarningBrush",
+                    _ => "RoseErrorBrush"
+                };
             }
             catch
             {
                 tooltip = "Drive health information is unavailable.";
             }
-            return (telemetry, tooltip, color);
+            return (telemetry, tooltip, colorKey);
         });
 
         if (sequence != _driveTelemetrySequence) return;
 
         _ = Dispatcher.BeginInvoke(() =>
         {
-            var (telemetry, tooltip, color) = snapshot;
+            var (telemetry, tooltip, colorKey) = snapshot;
             string osLabel = LocalizationService.Get("DriveOsLabel");
             DriveTelemetryLabel.Text = osLabel.Contains("C:")
                 ? osLabel.Replace("C:", telemetry.DriveLetter.TrimEnd('\\'))
@@ -810,7 +817,7 @@ public partial class MainWindow : Window
 
             DrivesHealthBtnText.Text = LocalizationService.Get("DrivesHealth");
             DrivesHealthBtn.ToolTip = tooltip;
-            if (new BrushConverter().ConvertFromString(color) is Brush healthBrush)
+            if (TryFindResource(colorKey) is Brush healthBrush)
                 DrivesHealthBtnIcon.Foreground = healthBrush;
 
             if (additionalFreedBytes > 0)
@@ -877,7 +884,7 @@ public partial class MainWindow : Window
             if (res.IsActive)
             {
                 HeroGameBoostBtnText.Text = "Boost Active";
-                HeroGameBoostIcon.Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#10B981"));
+                HeroGameBoostIcon.Foreground = (Brush)FindResource("SuccessAccentBrush");
                 HeroGameBoostBtn.ToolTip = "Game Boost Active: Ultimate Performance profile engaged, standby RAM purged, background tasks throttled. Click to disable.";
                 AddLog($"[Game Boost] {res.Message}", LogLevel.Success);
                 SoundService.PlaySuccessSound();
@@ -885,7 +892,7 @@ public partial class MainWindow : Window
             else
             {
                 HeroGameBoostBtnText.Text = "Game Boost";
-                HeroGameBoostIcon.Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#94A3B8"));
+                HeroGameBoostIcon.Foreground = (Brush)FindResource("TextMutedBrush");
                 HeroGameBoostBtn.ToolTip = "1-Click Game Boost: sets Windows to Ultimate Performance, flushes standby RAM & throttles background updaters";
                 AddLog($"[Game Boost] {res.Message}", LogLevel.Info);
                 SoundService.PlayClickSound();

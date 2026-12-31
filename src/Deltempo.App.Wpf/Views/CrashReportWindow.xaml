@@ -19,15 +19,15 @@
 
         <!-- Header -->
         <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,12">
-            <Border Width="44" Height="44" CornerRadius="12" Margin="0,0,14,0"
+            <Border Width="44" Height="44" CornerRadius="10" Margin="0,0,14,0"
                     Background="{DynamicResource SurfaceSubCardBrush}"
                     BorderBrush="{DynamicResource DestructiveRedBrush}" BorderThickness="1">
-                <TextBlock Text="⚠" FontSize="22" HorizontalAlignment="Center" VerticalAlignment="Center"
+                <TextBlock Text="" FontSize="22" HorizontalAlignment="Center" VerticalAlignment="Center"
                            Foreground="{DynamicResource DestructiveRedBrush}"/>
             </Border>
             <StackPanel VerticalAlignment="Center">
                 <TextBlock x:Name="CrashTitleText" Text="Deltempo encountered an unexpected error"
-                           FontSize="17" FontWeight="Bold"/>
+                           FontSize="17" FontWeight="SemiBold"/>
                 <TextBlock x:Name="CrashSubtitleText" Margin="0,3,0,0" MaxWidth="500" TextWrapping="Wrap"
                            Foreground="{DynamicResource TextMediumBrush}"/>
             </StackPanel>
@@ -38,10 +38,10 @@
                 Background="{DynamicResource SurfaceSubCardBrush}"
                 BorderBrush="{DynamicResource HairlineBorderBrush}" BorderThickness="1">
             <StackPanel>
-                <TextBlock x:Name="CrashIncidentText" FontSize="12.5" FontWeight="SemiBold"/>
-                <TextBlock x:Name="CrashMessageText" Margin="0,4,0,0" FontSize="12" TextWrapping="Wrap"
+                <TextBlock x:Name="CrashIncidentText" FontSize="13" FontWeight="SemiBold"/>
+                <TextBlock x:Name="CrashMessageText" Margin="0,4,0,0" FontSize="13" TextWrapping="Wrap"
                            Foreground="{DynamicResource TextMediumBrush}"/>
-                <TextBlock Margin="0,6,0,0" FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}"
+                <TextBlock Margin="0,6,0,0" FontSize="13" Foreground="{DynamicResource TextMutedBrush}"
                            TextWrapping="Wrap"
                            Text="Nothing has been sent anywhere. The details below stay on this PC until you choose to copy or report them."/>
             </StackPanel>
@@ -54,7 +54,7 @@
                     BorderBrush="{DynamicResource HairlineBorderBrush}" BorderThickness="1">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="220">
                     <TextBox x:Name="CrashDetailsTextBox" IsReadOnly="True" TextWrapping="Wrap"
-                             FontFamily="Consolas, monospace" FontSize="11"
+                             FontFamily="Consolas, monospace" FontSize="12"
                              Background="Transparent" BorderThickness="0"
                              Foreground="{DynamicResource TextMediumBrush}"/>
                 </ScrollViewer>
@@ -63,7 +63,7 @@
 
         <!-- Status line for copy/open feedback -->
         <TextBlock x:Name="CrashStatusText" Grid.Row="3" VerticalAlignment="Top" Margin="2,0,0,0"
-                   FontSize="12" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap"/>
+                   FontSize="13" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap"/>
 
         <!-- Primary actions -->
         <WrapPanel Grid.Row="4" Margin="0,10,0,0">
@@ -85,7 +85,7 @@
                 <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
             <TextBlock x:Name="CrashRestartHintText" Grid.Column="0" VerticalAlignment="Center"
-                       FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap"/>
+                       FontSize="13" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap"/>
             <Button x:Name="CrashRestartBtn" Grid.Column="1" Margin="0,0,8,0"
                     Style="{DynamicResource PillButton}" Padding="14,8"
                     Click="CrashRestart_Click"/>

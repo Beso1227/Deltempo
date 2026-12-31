@@ -226,38 +226,36 @@ public partial class SystemRepairModal : UserControl
             UpdateSubsystemPill(ServicingStackIndicator, ServicingStackStatusText, result.ServicingStackHealthy, result.ServicingStackDetails);
 
             SubsystemsOverallRatingText.Text = result.OverallRating;
-            if (new BrushConverter().ConvertFromString(result.OverallColor) is Brush overallBrush)
+            SubsystemsOverallRatingText.Foreground = (Brush)FindResource(result.IssuesCount switch
             {
-                SubsystemsOverallRatingText.Foreground = overallBrush;
-            }
+                0 => "SuccessAccentBrush",
+                1 => "AmberWarningBrush",
+                _ => "RoseErrorBrush"
+            });
 
             // Show Executive Summary Card
             ExecutiveRemediationCard.Visibility = Visibility.Visible;
             if (result.IssuesCount == 0)
             {
-                if (new BrushConverter().ConvertFromString("#142B20") is Brush bg) ExecutiveRemediationCard.Background = bg;
-                if (new BrushConverter().ConvertFromString("#3D10B981") is Brush border) ExecutiveRemediationCard.BorderBrush = border;
+                ExecutiveRemediationCard.Background = (Brush)FindResource("SuccessSurfaceBrush");
+                ExecutiveRemediationCard.BorderBrush = (Brush)FindResource("SuccessBorderSoftBrush");
                 RemediationVerdictIcon.Text = "\uE73E";
-                if (new BrushConverter().ConvertFromString("#10B981") is Brush green)
-                {
-                    RemediationVerdictIcon.Foreground = green;
-                    RemediationVerdictTitle.Foreground = green;
-                }
-                RemediationVerdictTitle.Text = "Subsystems Verified 100% Intact";
+                var green = (Brush)FindResource("SuccessAccentBrush");
+                RemediationVerdictIcon.Foreground = green;
+                RemediationVerdictTitle.Foreground = green;
+                RemediationVerdictTitle.Text = "All subsystems healthy";
                 RemediationVerdictDetails.Text = result.Recommendation;
                 SoundService.PlaySuccessSound();
             }
             else
             {
-                if (new BrushConverter().ConvertFromString("#291E14") is Brush bg) ExecutiveRemediationCard.Background = bg;
-                if (new BrushConverter().ConvertFromString("#8CF59E0B") is Brush border) ExecutiveRemediationCard.BorderBrush = border;
+                ExecutiveRemediationCard.Background = (Brush)FindResource("WarningSurfaceBrush");
+                ExecutiveRemediationCard.BorderBrush = (Brush)FindResource("WarningBorderSoftBrush");
                 RemediationVerdictIcon.Text = "\uE7BA";
-                if (new BrushConverter().ConvertFromString("#F59E0B") is Brush amber)
-                {
-                    RemediationVerdictIcon.Foreground = amber;
-                    RemediationVerdictTitle.Foreground = amber;
-                }
-                RemediationVerdictTitle.Text = $"Integrity Anomalies Detected ({result.IssuesCount} Subsystems)";
+                var amber = (Brush)FindResource("AmberWarningBrush");
+                RemediationVerdictIcon.Foreground = amber;
+                RemediationVerdictTitle.Foreground = amber;
+                RemediationVerdictTitle.Text = $"Integrity issues found ({result.IssuesCount} subsystem{(result.IssuesCount == 1 ? string.Empty : "s")})";
                 RemediationVerdictDetails.Text = result.Recommendation;
                 SoundService.PlayWarningSound();
             }
@@ -282,15 +280,12 @@ public partial class SystemRepairModal : UserControl
         }
     }
 
-    private static void UpdateSubsystemPill(System.Windows.Shapes.Ellipse indicator, TextBlock statusText, bool healthy, string details)
+    private void UpdateSubsystemPill(System.Windows.Shapes.Ellipse indicator, TextBlock statusText, bool healthy, string details)
     {
-        string color = healthy ? "#10B981" : "#EF4444";
-        if (new BrushConverter().ConvertFromString(color) is Brush brush)
-        {
-            indicator.Fill = brush;
-            statusText.Text = details;
-            statusText.Foreground = brush;
-        }
+        var brush = (Brush)FindResource(healthy ? "SuccessAccentBrush" : "RoseErrorBrush");
+        indicator.Fill = brush;
+        statusText.Text = details;
+        statusText.Foreground = brush;
     }
 
     private async void RunSmartRepairPlan_Click(object sender, RoutedEventArgs e)
@@ -328,17 +323,15 @@ public partial class SystemRepairModal : UserControl
                     UpdateSubsystemPill(SystemFilesIndicator, SystemFilesStatusText, true, "SFC Protected");
                     UpdateSubsystemPill(FilesystemIndicator, FilesystemStatusText, true, "Filesystem Verified");
                     UpdateSubsystemPill(ServicingStackIndicator, ServicingStackStatusText, true, "Stack Active");
-                    SubsystemsOverallRatingText.Text = "Remediated (100% Healthy)";
-                    if (new BrushConverter().ConvertFromString("#10B981") is Brush green)
-                    {
-                        SubsystemsOverallRatingText.Foreground = green;
-                        RemediationVerdictIcon.Foreground = green;
-                        RemediationVerdictTitle.Foreground = green;
-                    }
+                    SubsystemsOverallRatingText.Text = "Remediation complete";
+                    var green = (Brush)FindResource("SuccessAccentBrush");
+                    SubsystemsOverallRatingText.Foreground = green;
+                    RemediationVerdictIcon.Foreground = green;
+                    RemediationVerdictTitle.Foreground = green;
 
                     ExecutiveRemediationCard.Visibility = Visibility.Visible;
-                    if (new BrushConverter().ConvertFromString("#142B20") is Brush bg) ExecutiveRemediationCard.Background = bg;
-                    if (new BrushConverter().ConvertFromString("#3D10B981") is Brush border) ExecutiveRemediationCard.BorderBrush = border;
+                    ExecutiveRemediationCard.Background = (Brush)FindResource("SuccessSurfaceBrush");
+                    ExecutiveRemediationCard.BorderBrush = (Brush)FindResource("SuccessBorderSoftBrush");
                     RemediationVerdictIcon.Text = "\uE73E";
                     RemediationVerdictTitle.Text = "Autonomous Remediation Succeeded";
                     RemediationVerdictDetails.Text = "All DISM manifests, protected system files, and volumes have been verified and restored.";

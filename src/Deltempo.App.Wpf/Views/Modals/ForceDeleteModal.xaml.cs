@@ -413,9 +413,9 @@ public partial class ForceDeleteModal : UserControl
                 foreach (var item in targets)
                 {
                     item.StatusText = succeeded.Contains(item.FilePath)
-                        ? "✓ Deleted"
+                        ? "Deleted"
                         : scheduledForReboot.Contains(item.FilePath)
-                            ? "Reboot Purge"
+                            ? "Scheduled for restart"
                             : "Failed";
                 }
 

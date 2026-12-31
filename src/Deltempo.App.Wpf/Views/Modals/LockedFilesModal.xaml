@@ -6,16 +6,9 @@
              mc:Ignorable="d" 
              d:DesignHeight="600" d:DesignWidth="800">
     <Grid Background="Transparent">
-        <Border Margin="24,14,24,14"
-                Background="{DynamicResource DoubleBezelOuterBrush}"
-                BorderBrush="{DynamicResource HairlineBorderBrush}"
-                BorderThickness="1"
-                CornerRadius="16"
-                Padding="2"
-                HorizontalAlignment="Stretch"
-                VerticalAlignment="Stretch">
-            <Border Background="{DynamicResource ModalSurfaceBrush}"
-                    CornerRadius="14"
+        <Border Margin="24,14,24,14" Background="Transparent" BorderThickness="0" CornerRadius="10" Padding="0" HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
+            <Border Background="{DynamicResource ModalSurfaceBrush}" BorderBrush="{DynamicResource HairlineBorderBrush}" BorderThickness="1"
+                    CornerRadius="10"
                     Padding="22,18">
                 <Grid>
                     <Grid.RowDefinitions>
@@ -29,7 +22,7 @@
                     <Grid Grid.Row="0" Margin="0,0,0,10">
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                             <Border Width="40" Height="40"
-                                    CornerRadius="12"
+                                    CornerRadius="10"
                                     Background="{DynamicResource SurfaceSubCardBrush}"
                                     BorderBrush="{DynamicResource AmberWarningBrush}"
                                     BorderThickness="1"
@@ -44,10 +37,10 @@
                             <StackPanel VerticalAlignment="Center">
                                 <TextBlock Text="In-Use &amp; Locked Files Inspector"
                                            FontSize="16"
-                                           FontWeight="Bold"
+                                           FontWeight="SemiBold"
                                            Foreground="{DynamicResource TextHighBrush}"/>
                                 <TextBlock Text="Files held open by active running applications during cleanup"
-                                           FontSize="11.5"
+                                           FontSize="13"
                                            Foreground="{DynamicResource TextMediumBrush}"/>
                             </StackPanel>
                         </StackPanel>
@@ -74,11 +67,11 @@
                             <StackPanel Grid.Column="0" VerticalAlignment="Center">
                                 <TextBlock x:Name="LockedSummaryText"
                                            Text="0 files currently held open"
-                                           FontSize="12"
+                                           FontSize="13"
                                            FontWeight="SemiBold"
                                            Foreground="{DynamicResource TextHighBrush}"/>
                                 <TextBlock Text="You can close the locking application, or schedule files for automatic deletion on next reboot."
-                                           FontSize="10.5"
+                                           FontSize="12"
                                            Foreground="{DynamicResource TextMutedBrush}"
                                            Margin="0,2,0,0"/>
                             </StackPanel>
@@ -87,11 +80,11 @@
                                     AutomationProperties.Name="Schedule all locked files for deletion on reboot"
                                     Style="{DynamicResource PillButton}"
                                     Padding="14,6"
-                                    FontSize="11"
+                                    FontSize="12"
                                     Click="ScheduleAllReboot_Click"
                                     ToolTip="Registers all in-use files with Windows Session Manager (MoveFileEx) for deletion upon reboot">
                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                    <TextBlock Text="&#xE777;" FontFamily="{DynamicResource IconFont}" FontSize="11" Margin="0,0,5,0" Foreground="{DynamicResource ElectricCyanBrush}"/>
+                                    <TextBlock Text="&#xE777;" FontFamily="{DynamicResource IconFont}" FontSize="12" Margin="0,0,5,0" Foreground="{DynamicResource ElectricCyanBrush}"/>
                                     <TextBlock Text="Schedule All for Reboot Purge" FontWeight="SemiBold"/>
                                 </StackPanel>
                             </Button>
@@ -103,7 +96,7 @@
                             Background="{DynamicResource SurfaceSubCardBrush}"
                             BorderBrush="{DynamicResource HairlineBorderBrush}"
                             BorderThickness="1"
-                            CornerRadius="12"
+                            CornerRadius="10"
                             Padding="12,8"
                             Margin="0,0,0,12">
                         <ScrollViewer VerticalScrollBarVisibility="Auto">
@@ -145,25 +138,25 @@
                                                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,10,0">
                                                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                                         <TextBlock Text="{Binding FileName}"
-                                                                   FontSize="12"
-                                                                   FontWeight="Bold"
+                                                                   FontSize="13"
+                                                                   FontWeight="SemiBold"
                                                                    Foreground="{DynamicResource TextHighBrush}"
                                                                    TextTrimming="CharacterEllipsis"
                                                                    MaxWidth="380"/>
-                                                        <Border Background="#2A1E16"
+                                                        <Border Background="{DynamicResource WarningSurfaceBrush}"
                                                                 BorderBrush="{DynamicResource AmberWarningBrush}"
                                                                 BorderThickness="1"
                                                                 CornerRadius="5"
                                                                 Padding="6,1.5"
                                                                 Margin="8,0,0,0">
                                                             <TextBlock Text="{Binding DisplayProcessInfo}"
-                                                                       FontSize="10.5"
+                                                                       FontSize="12"
                                                                        FontWeight="SemiBold"
                                                                        Foreground="{DynamicResource AmberWarningBrush}"/>
                                                         </Border>
                                                     </StackPanel>
                                                     <TextBlock Text="{Binding FilePath}"
-                                                               FontSize="10.5"
+                                                               FontSize="12"
                                                                FontFamily="{DynamicResource MonospaceFont}"
                                                                Foreground="{DynamicResource TextMutedBrush}"
                                                                TextTrimming="CharacterEllipsis"
@@ -181,8 +174,8 @@
                                                         Margin="0,0,10,0"
                                                         VerticalAlignment="Center">
                                                     <TextBlock Text="{Binding FormattedSize}"
-                                                               FontSize="11"
-                                                               FontWeight="Bold"
+                                                               FontSize="12"
+                                                               FontWeight="SemiBold"
                                                                Foreground="{DynamicResource ElectricCyanBrush}"/>
                                                 </Border>
 
@@ -196,7 +189,7 @@
                                                         Margin="0,0,8,0"
                                                         VerticalAlignment="Center">
                                                     <TextBlock Text="{Binding StatusText}"
-                                                               FontSize="10.5"
+                                                               FontSize="12"
                                                                FontWeight="SemiBold"
                                                                Foreground="{DynamicResource TextMediumBrush}"/>
                                                 </Border>
@@ -206,7 +199,7 @@
                                                         Content="Schedule Reboot Delete"
                                                         Style="{DynamicResource PillButton}"
                                                         Padding="10,5"
-                                                        FontSize="10.5"
+                                                        FontSize="12"
                                                         VerticalAlignment="Center"
                                                         Click="ScheduleSingleReboot_Click"/>
                                             </Grid>
@@ -221,7 +214,7 @@
                     <Grid Grid.Row="3">
                         <TextBlock x:Name="RebootFooterNotice"
                                    Text="Reboot purge utilizes native Windows MoveFileExW Session Manager registration"
-                                   FontSize="10.5"
+                                   FontSize="12"
                                    Foreground="{DynamicResource TextMutedBrush}"
                                    VerticalAlignment="Center"
                                    HorizontalAlignment="Left"/>
@@ -229,7 +222,7 @@
                                 Style="{DynamicResource HeroCTAButton}"
                                 HorizontalAlignment="Right"
                                 Padding="26,7.5"
-                                FontSize="12"
+                                FontSize="13"
                                 Click="Close_Click"/>
                     </Grid>
                 </Grid>

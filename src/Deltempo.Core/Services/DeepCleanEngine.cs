@@ -262,7 +262,7 @@ public static class DeepCleanEngine
                 if (ok)
                 {
                     result.DiskFreedBytes += dismReclaimed;
-                    result.SummaryHighlights.Add("📦 Windows Component Store (WinSxS) superseded packages purged.");
+                    result.SummaryHighlights.Add("Windows Component Store (WinSxS): superseded packages removed.");
                 }
             }
             catch (Exception ex)
@@ -288,7 +288,7 @@ public static class DeepCleanEngine
                 if (reclaimed > 0)
                 {
                     result.DiskFreedBytes += reclaimed;
-                    result.SummaryHighlights.Add($"🛡️ System Restore Points: {TargetFolderInfo.FormatBytes(reclaimed)} reclaimed.");
+                    result.SummaryHighlights.Add($"System restore points: {TargetFolderInfo.FormatBytes(reclaimed)} reclaimed.");
                 }
             }
             catch (Exception ex)
@@ -306,9 +306,9 @@ public static class DeepCleanEngine
         string failedSuffix = result.FilesFailed > 0
             ? $", {result.FilesFailed:N0} failed"
             : string.Empty;
-        result.SummaryHighlights.Insert(0, $"💾 Total Disk Space Reclaimed: {result.FormattedDiskFreed} ({result.FilesDeleted:N0} files deleted{failedSuffix})");
+        result.SummaryHighlights.Insert(0, $"Total disk space reclaimed: {result.FormattedDiskFreed} ({result.FilesDeleted:N0} files deleted{failedSuffix})");
 
-        Report("Complete", 1.0, $"1-Click Deep Clean completed! Reclaimed {result.FormattedDiskFreed} disk and {result.FormattedRamFreed} RAM.");
+        Report("Complete", 1.0, $"Deep Clean complete. Reclaimed {result.FormattedDiskFreed} disk and {result.FormattedRamFreed} RAM.");
 
         return result;
     }

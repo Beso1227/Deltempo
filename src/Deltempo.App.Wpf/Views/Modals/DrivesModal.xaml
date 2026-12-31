@@ -6,14 +6,9 @@
              mc:Ignorable="d"
              d:DesignHeight="620" d:DesignWidth="860">
     <Grid Background="Transparent">
-        <Border Margin="24,14,24,14"
-                Background="{DynamicResource DoubleBezelOuterBrush}"
-                BorderBrush="{DynamicResource HairlineBorderBrush}"
-                BorderThickness="1"
-                CornerRadius="16"
-                Padding="2">
-            <Border Background="{DynamicResource ModalSurfaceBrush}"
-                    CornerRadius="14"
+        <Border Margin="24,14,24,14" Background="Transparent" BorderThickness="0" CornerRadius="10" Padding="0">
+            <Border Background="{DynamicResource ModalSurfaceBrush}" BorderBrush="{DynamicResource HairlineBorderBrush}" BorderThickness="1"
+                    CornerRadius="10"
                     Padding="22,18">
                 <Grid>
                     <Grid.RowDefinitions>
@@ -28,7 +23,7 @@
                     <Grid Grid.Row="0" Margin="0,0,0,10">
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                             <Border Width="40" Height="40"
-                                    CornerRadius="12"
+                                    CornerRadius="10"
                                     Background="{DynamicResource SurfaceSubCardBrush}"
                                     BorderBrush="{DynamicResource ElectricCyanBrush}"
                                     BorderThickness="1"
@@ -44,11 +39,11 @@
                                 <TextBlock x:Name="TitleText"
                                            Text="Drives Health"
                                            FontSize="16"
-                                           FontWeight="Bold"
+                                           FontWeight="SemiBold"
                                            Foreground="{DynamicResource TextHighBrush}"/>
                                 <TextBlock x:Name="SubtitleText"
                                            Text="Every storage device connected to this PC"
-                                           FontSize="11.5"
+                                           FontSize="13"
                                            Foreground="{DynamicResource TextMediumBrush}"/>
                             </StackPanel>
                         </StackPanel>
@@ -70,7 +65,7 @@
                             Margin="0,0,0,10">
                         <TextBlock x:Name="SummaryText"
                                    Text="Reading storage device health from the Windows Storage provider..."
-                                   FontSize="12.5"
+                                   FontSize="13"
                                    FontWeight="SemiBold"
                                    Foreground="{DynamicResource TextHighBrush}"
                                    TextWrapping="Wrap"/>
@@ -79,7 +74,7 @@
                     <!-- 2. Status line -->
                     <TextBlock x:Name="StatusText"
                                Grid.Row="2"
-                               FontSize="11"
+                               FontSize="12"
                                Foreground="{DynamicResource TextMutedBrush}"
                                TextTrimming="CharacterEllipsis"
                                Margin="2,0,2,8"/>
@@ -89,7 +84,7 @@
                             Background="{DynamicResource SurfaceSubCardBrush}"
                             BorderBrush="{DynamicResource HairlineBorderBrush}"
                             BorderThickness="1"
-                            CornerRadius="12"
+                            CornerRadius="10"
                             Padding="12,8"
                             Margin="0,0,0,12">
                         <Grid>
@@ -118,17 +113,17 @@
 
                                                     <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,12,0">
                                                         <TextBlock Text="{Binding Title}"
-                                                                   FontSize="12.5"
-                                                                   FontWeight="Bold"
+                                                                   FontSize="13"
+                                                                   FontWeight="SemiBold"
                                                                    Foreground="{DynamicResource TextHighBrush}"
                                                                    TextTrimming="CharacterEllipsis"/>
                                                         <TextBlock Text="{Binding Subtitle}"
-                                                                   FontSize="10.5"
+                                                                   FontSize="12"
                                                                    Foreground="{DynamicResource TextMediumBrush}"
                                                                    TextTrimming="CharacterEllipsis"
                                                                    Margin="0,2,0,0"/>
                                                         <TextBlock Text="{Binding Detail}"
-                                                                   FontSize="10.5"
+                                                                   FontSize="12"
                                                                    Foreground="{DynamicResource TextMutedBrush}"
                                                                    TextWrapping="Wrap"
                                                                    Margin="0,3,0,0"/>
@@ -142,21 +137,21 @@
                                                                 Padding="7,2"
                                                                 HorizontalAlignment="Right">
                                                             <TextBlock Text="{Binding Status}"
-                                                                       FontSize="10.5"
-                                                                       FontWeight="Bold"
+                                                                       FontSize="12"
+                                                                       FontWeight="SemiBold"
                                                                        Foreground="{Binding StatusBrush}"/>
                                                         </Border>
                                                         <TextBlock Text="{Binding Metric1}"
-                                                                   FontSize="10"
+                                                                   FontSize="12"
                                                                    Foreground="{DynamicResource TextMediumBrush}"
                                                                    HorizontalAlignment="Right"
                                                                    Margin="0,4,0,0"/>
                                                         <TextBlock Text="{Binding Metric2}"
-                                                                   FontSize="10"
+                                                                   FontSize="12"
                                                                    Foreground="{DynamicResource TextMediumBrush}"
                                                                    HorizontalAlignment="Right"/>
                                                         <TextBlock Text="{Binding Metric3}"
-                                                                   FontSize="10"
+                                                                   FontSize="12"
                                                                    Foreground="{DynamicResource TextMediumBrush}"
                                                                    HorizontalAlignment="Right"/>
                                                     </StackPanel>
@@ -193,17 +188,17 @@
 
                                                     <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,12,0">
                                                         <TextBlock Text="{Binding Title}"
-                                                                   FontSize="12.5"
-                                                                   FontWeight="Bold"
+                                                                   FontSize="13"
+                                                                   FontWeight="SemiBold"
                                                                    Foreground="{DynamicResource TextHighBrush}"
                                                                    TextTrimming="CharacterEllipsis"/>
                                                         <TextBlock Text="{Binding Subtitle}"
-                                                                   FontSize="10.5"
+                                                                   FontSize="12"
                                                                    Foreground="{DynamicResource TextMediumBrush}"
                                                                    TextTrimming="CharacterEllipsis"
                                                                    Margin="0,2,0,0"/>
                                                         <TextBlock Text="{Binding Detail}"
-                                                                   FontSize="10.5"
+                                                                   FontSize="12"
                                                                    Foreground="{DynamicResource TextMutedBrush}"
                                                                    TextWrapping="Wrap"
                                                                    Margin="0,3,0,0"/>
@@ -212,7 +207,7 @@
                                                     <StackPanel Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="0,0,18,0">
                                                         <TextBlock Text="{Binding ReadSpeed}"
                                                                    FontSize="13"
-                                                                   FontWeight="Bold"
+                                                                   FontWeight="SemiBold"
                                                                    Foreground="{Binding StatusBrush}"
                                                                    HorizontalAlignment="Right"/>
                                                         <TextBlock Text="sequential read"
@@ -224,7 +219,7 @@
                                                     <StackPanel Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Right" MinWidth="92">
                                                         <TextBlock Text="{Binding WriteSpeed}"
                                                                    FontSize="13"
-                                                                   FontWeight="Bold"
+                                                                   FontWeight="SemiBold"
                                                                    Foreground="{DynamicResource TextHighBrush}"
                                                                    HorizontalAlignment="Right"/>
                                                         <TextBlock Text="sequential write"
@@ -246,7 +241,7 @@
                         <TextBlock x:Name="FooterText"
                                    Text="Health is read-only."
                                    VerticalAlignment="Center"
-                                   FontSize="11"
+                                   FontSize="12"
                                    Foreground="{DynamicResource TextMutedBrush}"
                                    TextTrimming="CharacterEllipsis"
                                    Margin="0,0,180,0"/>
@@ -255,7 +250,7 @@
                                     Content="Restart as Administrator"
                                     Style="{DynamicResource PillButton}"
                                     Padding="14,6"
-                                    FontSize="11"
+                                    FontSize="12"
                                     FontWeight="SemiBold"
                                     Margin="0,0,8,0"
                                     Visibility="Collapsed"
@@ -265,7 +260,7 @@
                                     Content="Run Speed Test"
                                     Style="{DynamicResource PillButton}"
                                     Padding="14,6"
-                                    FontSize="11"
+                                    FontSize="12"
                                     FontWeight="SemiBold"
                                     Margin="0,0,8,0"
                                     AutomationProperties.Name="Run the drive speed test"
@@ -274,7 +269,7 @@
                                     Content="Close"
                                     Style="{DynamicResource PillButton}"
                                     Padding="14,6"
-                                    FontSize="11"
+                                    FontSize="12"
                                     AutomationProperties.Name="Close the drive report"
                                     Click="Close_Click"/>
                         </StackPanel>

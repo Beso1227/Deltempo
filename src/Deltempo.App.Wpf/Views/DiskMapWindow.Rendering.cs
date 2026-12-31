@@ -89,7 +89,7 @@ public partial class DiskMapWindow
             {
                 Data = AnnularSectorGeometry(segment, centerX, centerY, scale),
                 Fill = new SolidColorBrush(Hex(background)),
-                Stroke = new SolidColorBrush(Hex(isSelected ? "#00F2B0" : borderBrush)),
+                Stroke = isSelected ? (Brush)FindResource("ElectricCyanBrush") : new SolidColorBrush(Hex(borderBrush)),
                 StrokeThickness = isSelected ? 2.5 : 1,
                 Cursor = Cursors.Hand,
                 ToolTip = BuildTooltip(node),
@@ -160,7 +160,7 @@ public partial class DiskMapWindow
                 Width = radiusPx * 2,
                 Height = radiusPx * 2,
                 Fill = new SolidColorBrush(Hex(background)),
-                Stroke = new SolidColorBrush(Hex(isSelected ? "#00F2B0" : borderBrush)),
+                Stroke = isSelected ? (Brush)FindResource("ElectricCyanBrush") : new SolidColorBrush(Hex(borderBrush)),
                 StrokeThickness = isSelected ? 2.5 : 1,
                 Cursor = Cursors.Hand,
                 ToolTip = BuildTooltip(node),
@@ -179,7 +179,7 @@ public partial class DiskMapWindow
                 var label = new TextBlock
                 {
                     Text = node.IsFoldedOther ? $"{node.Name} ({node.FoldedItemCount})" : node.Name,
-                    FontSize = 9.5,
+                    FontSize = 12,
                     FontWeight = FontWeights.SemiBold,
                     Foreground = new SolidColorBrush(Hex("#F8FAFC")),
                     TextTrimming = TextTrimming.CharacterEllipsis,
@@ -228,7 +228,7 @@ public partial class DiskMapWindow
 
             var (background, borderBrush) = TileColors(box.Node);
             bool isSelected = ReferenceEquals(box.Node, _selected);
-            string stroke = isSelected ? "#00F2B0" : borderBrush;
+            Brush stroke = isSelected ? (Brush)FindResource("ElectricCyanBrush") : new SolidColorBrush(Hex(borderBrush));
             double strokeWidth = isSelected ? 2.5 : 1;
 
             void AddFace(Point[] points, double shadeFactor)
@@ -237,7 +237,7 @@ public partial class DiskMapWindow
                 {
                     Points = new PointCollection(points),
                     Fill = new SolidColorBrush(Shade(Hex(background), shadeFactor)),
-                    Stroke = new SolidColorBrush(Hex(stroke)),
+                    Stroke = stroke,
                     StrokeThickness = strokeWidth,
                     Cursor = Cursors.Hand,
                     ToolTip = BuildTooltip(box.Node),
@@ -260,7 +260,7 @@ public partial class DiskMapWindow
                 var label = new TextBlock
                 {
                     Text = box.Node.Name,
-                    FontSize = 9.5,
+                    FontSize = 12,
                     FontWeight = FontWeights.SemiBold,
                     Foreground = new SolidColorBrush(Hex("#F8FAFC")),
                     TextTrimming = TextTrimming.CharacterEllipsis,
@@ -301,7 +301,7 @@ public partial class DiskMapWindow
             CornerRadius = new CornerRadius(5),
             BorderThickness = new Thickness(isSelected ? 2.5 : 1),
             Background = new SolidColorBrush(Hex(background)),
-            BorderBrush = new SolidColorBrush(Hex(isSelected ? "#00F2B0" : borderBrush)),
+            BorderBrush = isSelected ? (Brush)FindResource("ElectricCyanBrush") : new SolidColorBrush(Hex(borderBrush)),
             Cursor = Cursors.Hand,
             ClipToBounds = true,
             ToolTip = BuildTooltip(node),
@@ -317,7 +317,7 @@ public partial class DiskMapWindow
             panel.Children.Add(new TextBlock
             {
                 Text = node.IsFoldedOther ? $"{node.Name} ({node.FoldedItemCount})" : node.Name,
-                FontSize = tileW > 110 ? 11 : 9.5,
+                FontSize = 12,
                 FontWeight = FontWeights.SemiBold,
                 Foreground = new SolidColorBrush(Hex("#F8FAFC")),
                 TextTrimming = TextTrimming.CharacterEllipsis,
@@ -328,8 +328,8 @@ public partial class DiskMapWindow
                 panel.Children.Add(new TextBlock
                 {
                     Text = TargetFolderInfo.FormatBytes(node.SizeBytes),
-                    FontSize = 9.5,
-                    FontWeight = FontWeights.Bold,
+                    FontSize = 12,
+                    FontWeight = FontWeights.SemiBold,
                     Foreground = new SolidColorBrush(Hex("#94A3B8")),
                     Margin = new Thickness(0, 1, 0, 0),
                 });
@@ -452,7 +452,7 @@ public partial class DiskMapWindow
                 {
                     Text = "›",
                     Margin = new Thickness(4, 2, 4, 0),
-                    Foreground = new SolidColorBrush(Hex("#64748B")),
+                    Foreground = (Brush)FindResource("TextMutedBrush"),
                 });
             }
 
@@ -461,7 +461,7 @@ public partial class DiskMapWindow
                 Content = _nav[i].Name,
                 Style = (Style)FindResource("PillButton"),
                 Padding = new Thickness(9, 3, 9, 3),
-                FontSize = 11.5,
+                FontSize = 12,
             };
             button.Click += (s, ev) =>
             {

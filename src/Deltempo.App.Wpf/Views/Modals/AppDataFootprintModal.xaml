@@ -7,14 +7,9 @@
              mc:Ignorable="d"
              d:DesignHeight="620" d:DesignWidth="860">
     <Grid Background="Transparent">
-        <Border Margin="24,14,24,14"
-                Background="{DynamicResource DoubleBezelOuterBrush}"
-                BorderBrush="{DynamicResource HairlineBorderBrush}"
-                BorderThickness="1"
-                CornerRadius="16"
-                Padding="2">
-            <Border Background="{DynamicResource ModalSurfaceBrush}"
-                    CornerRadius="14"
+        <Border Margin="24,14,24,14" Background="Transparent" BorderThickness="0" CornerRadius="10" Padding="0">
+            <Border Background="{DynamicResource ModalSurfaceBrush}" BorderBrush="{DynamicResource HairlineBorderBrush}" BorderThickness="1"
+                    CornerRadius="10"
                     Padding="22,18">
                 <Grid>
                     <Grid.RowDefinitions>
@@ -28,7 +23,7 @@
                     <Grid Grid.Row="0" Margin="0,0,0,10">
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                             <Border Width="40" Height="40"
-                                    CornerRadius="12"
+                                    CornerRadius="10"
                                     Background="{DynamicResource SurfaceSubCardBrush}"
                                     BorderBrush="{DynamicResource ElectricCyanBrush}"
                                     BorderThickness="1"
@@ -43,10 +38,10 @@
                             <StackPanel VerticalAlignment="Center">
                                 <TextBlock Text="AppData Footprint"
                                            FontSize="16"
-                                           FontWeight="Bold"
+                                           FontWeight="SemiBold"
                                            Foreground="{DynamicResource TextHighBrush}"/>
                                 <TextBlock Text="Where your application data is actually stored"
-                                           FontSize="11.5"
+                                           FontSize="13"
                                            Foreground="{DynamicResource TextMediumBrush}"/>
                             </StackPanel>
                         </StackPanel>
@@ -67,11 +62,11 @@
                             Margin="0,0,0,12">
                         <StackPanel>
                             <TextBlock x:Name="FootprintSummaryText"
-                                       FontSize="12.5"
+                                       FontSize="13"
                                        FontWeight="SemiBold"
                                        Foreground="{DynamicResource TextHighBrush}"/>
                             <TextBlock Text="Report only - nothing here is selected, and nothing is deleted. Rows marked 'covered by an existing scope' can be cleaned by the matching Deltempo scope in the Cleaner."
-                                       FontSize="11"
+                                       FontSize="12"
                                        TextWrapping="Wrap"
                                        Foreground="{DynamicResource TextMutedBrush}"
                                        Margin="0,4,0,0"/>
@@ -83,7 +78,7 @@
                             Background="{DynamicResource SurfaceSubCardBrush}"
                             BorderBrush="{DynamicResource HairlineBorderBrush}"
                             BorderThickness="1"
-                            CornerRadius="12"
+                            CornerRadius="10"
                             Padding="12,8"
                             Margin="0,0,0,12">
                         <ScrollViewer VerticalScrollBarVisibility="Auto">
@@ -121,12 +116,12 @@
 
                                                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
                                                     <TextBlock Text="{Binding DisplayName}"
-                                                               FontSize="12"
-                                                               FontWeight="Bold"
+                                                               FontSize="13"
+                                                               FontWeight="SemiBold"
                                                                Foreground="{DynamicResource TextHighBrush}"
                                                                TextTrimming="CharacterEllipsis"/>
                                                     <TextBlock Text="{Binding Path}"
-                                                               FontSize="10.5"
+                                                               FontSize="12"
                                                                FontFamily="{DynamicResource MonospaceFont}"
                                                                Foreground="{DynamicResource TextMutedBrush}"
                                                                TextTrimming="CharacterEllipsis"
@@ -161,8 +156,8 @@
 
                                                 <StackPanel Grid.Column="3" VerticalAlignment="Center" HorizontalAlignment="Right">
                                                     <TextBlock Text="{Binding FormattedSize}"
-                                                               FontSize="12"
-                                                               FontWeight="Bold"
+                                                               FontSize="13"
+                                                               FontWeight="SemiBold"
                                                                Foreground="{DynamicResource TextHighBrush}"
                                                                HorizontalAlignment="Right"/>
                                                     <Border Background="{Binding BadgeBackground}"
@@ -173,7 +168,7 @@
                                                             Margin="0,3,0,0"
                                                             HorizontalAlignment="Right">
                                                         <TextBlock Text="{Binding BadgeText}"
-                                                                   FontSize="10.5"
+                                                                   FontSize="12"
                                                                    FontWeight="SemiBold"
                                                                    Foreground="{Binding BadgeForeground}"/>
                                                     </Border>
@@ -190,19 +185,19 @@
                     <Grid Grid.Row="3">
                         <TextBlock x:Name="FootprintFooterText"
                                    VerticalAlignment="Center"
-                                   FontSize="11"
+                                   FontSize="12"
                                    Foreground="{DynamicResource TextMutedBrush}"
                                    TextTrimming="CharacterEllipsis"/>
                         <Button x:Name="RefreshBtn"
                                 AutomationProperties.Name="Re-measure the AppData footprint"
                                 Style="{DynamicResource PillButton}"
                                 Padding="14,6"
-                                FontSize="11"
+                                FontSize="12"
                                 HorizontalAlignment="Right"
                                 Click="Refresh_Click"
                                 ToolTip="Rescan the three AppData trees and re-measure every folder">
                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                <TextBlock Text="&#xE72C;" FontFamily="{DynamicResource IconFont}" FontSize="11" Margin="0,0,5,0" Foreground="{DynamicResource ElectricCyanBrush}"/>
+                                <TextBlock Text="&#xE72C;" FontFamily="{DynamicResource IconFont}" FontSize="12" Margin="0,0,5,0" Foreground="{DynamicResource ElectricCyanBrush}"/>
                                 <TextBlock Text="Re-measure" FontWeight="SemiBold"/>
                             </StackPanel>
                         </Button>

@@ -1398,7 +1398,7 @@ public partial class MainWindow
             }
 
             btn.IsEnabled = false;
-            info.AiProviderLabel = "⚡ Analyzing...";
+            info.AiProviderLabel = "Analyzing...";
             try
             {
                 await LargeFileHunterService.AnalyzeItemWithAiAsync(info, _cts?.Token ?? default);

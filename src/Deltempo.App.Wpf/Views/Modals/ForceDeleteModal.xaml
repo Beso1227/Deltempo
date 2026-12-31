@@ -6,16 +6,9 @@
              mc:Ignorable="d" 
              d:DesignHeight="600" d:DesignWidth="860">
     <Grid Background="Transparent">
-        <Border Margin="24,14,24,14"
-                Background="{DynamicResource DoubleBezelOuterBrush}"
-                BorderBrush="{DynamicResource HairlineBorderBrush}"
-                BorderThickness="1"
-                CornerRadius="16"
-                Padding="2"
-                HorizontalAlignment="Stretch"
-                VerticalAlignment="Stretch">
-            <Border Background="{DynamicResource ModalSurfaceBrush}"
-                    CornerRadius="14"
+        <Border Margin="24,14,24,14" Background="Transparent" BorderThickness="0" CornerRadius="10" Padding="0" HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
+            <Border Background="{DynamicResource ModalSurfaceBrush}" BorderBrush="{DynamicResource HairlineBorderBrush}" BorderThickness="1"
+                    CornerRadius="10"
                     Padding="22,18">
                 <Grid>
                     <Grid.RowDefinitions>
@@ -30,7 +23,7 @@
                     <Grid Grid.Row="0" Margin="0,0,0,10">
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                             <Border Width="40" Height="40"
-                                    CornerRadius="12"
+                                    CornerRadius="10"
                                     Background="{DynamicResource SurfaceSubCardBrush}"
                                     BorderBrush="{DynamicResource DestructiveRedBrush}"
                                     BorderThickness="1"
@@ -45,10 +38,10 @@
                             <StackPanel VerticalAlignment="Center">
                                 <TextBlock Text="Force Delete"
                                            FontSize="16"
-                                           FontWeight="Bold"
+                                           FontWeight="SemiBold"
                                            Foreground="{DynamicResource TextHighBrush}"/>
                                 <TextBlock Text="Remove locked or stubborn files permanently. Protected Windows files are never touched."
-                                           FontSize="11.5"
+                                           FontSize="13"
                                            Foreground="{DynamicResource TextMediumBrush}"/>
                             </StackPanel>
                         </StackPanel>
@@ -79,14 +72,14 @@
                                     Grid.Column="0"
                                     Style="{DynamicResource PillButton}"
                                     Padding="14,6"
-                                    FontSize="11.5"
+                                    FontSize="13"
                                     Margin="0,0,8,0"
                                     Click="AddFiles_Click"
                                     ToolTip="Choose one or more files to permanently force delete">
                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                     <TextBlock Text="&#xE8E5;"
                                                FontFamily="{DynamicResource IconFont}"
-                                               FontSize="11"
+                                               FontSize="12"
                                                Margin="0,0,5,0"
                                                Foreground="{DynamicResource ElectricCyanBrush}"/>
                                     <TextBlock Text="Add Files" FontWeight="SemiBold"/>
@@ -98,14 +91,14 @@
                                     Grid.Column="1"
                                     Style="{DynamicResource PillButton}"
                                     Padding="14,6"
-                                    FontSize="11.5"
+                                    FontSize="13"
                                     Margin="0,0,12,0"
                                     Click="AddFolder_Click"
                                     ToolTip="Choose a folder to recursively force delete">
                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                     <TextBlock Text="&#xE8B7;"
                                                FontFamily="{DynamicResource IconFont}"
-                                               FontSize="11"
+                                               FontSize="12"
                                                Margin="0,0,5,0"
                                                Foreground="{DynamicResource ElectricCyanBrush}"/>
                                     <TextBlock Text="Add Folder" FontWeight="SemiBold"/>
@@ -115,7 +108,7 @@
                             <TextBlock Grid.Column="2"
                                        x:Name="PickerHintText"
                                        Text="Pick files or folders to purge. Add as many as you need before running."
-                                       FontSize="10.5"
+                                       FontSize="12"
                                        Foreground="{DynamicResource TextMutedBrush}"
                                        VerticalAlignment="Center"
                                        TextWrapping="Wrap"/>
@@ -124,7 +117,7 @@
                                     Grid.Column="3"
                                     Style="{DynamicResource PillButton}"
                                     Padding="12,6"
-                                    FontSize="11.5"
+                                    FontSize="13"
                                     Click="ClearAll_Click"
                                     ToolTip="Remove every staged target from the list">
                                 <TextBlock Text="Clear All"/>
@@ -149,12 +142,12 @@
                                 <StackPanel Grid.Column="0" VerticalAlignment="Center">
                                     <TextBlock x:Name="TargetSummaryText"
                                                Text="No files added yet"
-                                               FontSize="12"
+                                               FontSize="13"
                                                FontWeight="SemiBold"
                                                Foreground="{DynamicResource TextHighBrush}"/>
                                     <TextBlock x:Name="GateSummaryText"
                                                Text="Windows system files are protected and will not be deleted."
-                                               FontSize="10.5"
+                                               FontSize="12"
                                                Foreground="{DynamicResource TextMutedBrush}"
                                                Margin="0,2,0,0"/>
                                 </StackPanel>
@@ -164,13 +157,13 @@
                                               Content="Close apps using the file"
                                               IsChecked="True"
                                               Margin="0,0,16,0"
-                                              FontSize="11.5"
+                                              FontSize="13"
                                               ToolTip="Closes apps holding the file so it can be deleted. Unsaved work in those apps will be lost."/>
                                     <CheckBox x:Name="RecycleToggle"
                                               Style="{DynamicResource ModernSwitchCheckBox}"
                                               Content="Move to Recycle Bin instead"
                                               IsChecked="False"
-                                              FontSize="11.5"
+                                              FontSize="13"
                                               ToolTip="When on, items go to the Recycle Bin and can be restored. When off, deletion is permanent."/>
                                 </StackPanel>
                             </Grid>
@@ -185,7 +178,7 @@
                                     Padding="10,6"
                                     Margin="0,10,0,0">
                                 <TextBlock x:Name="ProtectedNoticeText"
-                                           FontSize="10.5"
+                                           FontSize="12"
                                            FontWeight="SemiBold"
                                            Foreground="{DynamicResource WarningBadgeTextBrush}"
                                            TextWrapping="Wrap"/>
@@ -197,7 +190,7 @@
                             Background="{DynamicResource SurfaceSubCardBrush}"
                             BorderBrush="{DynamicResource HairlineBorderBrush}"
                             BorderThickness="1"
-                            CornerRadius="12"
+                            CornerRadius="10"
                             Padding="12,8"
                             Margin="0,0,0,12">
                         <ScrollViewer VerticalScrollBarVisibility="Auto" CanContentScroll="True">
@@ -249,8 +242,8 @@
                                                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,10,0">
                                                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                                         <TextBlock Text="{Binding FileName}"
-                                                                   FontSize="12"
-                                                                   FontWeight="Bold"
+                                                                   FontSize="13"
+                                                                   FontWeight="SemiBold"
                                                                    Foreground="{DynamicResource TextHighBrush}"
                                                                    TextTrimming="CharacterEllipsis"
                                                                    MaxWidth="330"/>
@@ -261,13 +254,13 @@
                                                                 Padding="6,1.5"
                                                                 Margin="8,0,0,0">
                                                             <TextBlock Text="{Binding KindLabel}"
-                                                                       FontSize="10.5"
+                                                                       FontSize="12"
                                                                        FontWeight="SemiBold"
                                                                        Foreground="{DynamicResource TextMediumBrush}"/>
                                                         </Border>
                                                     </StackPanel>
                                                     <TextBlock Text="{Binding FilePath}"
-                                                               FontSize="10.5"
+                                                               FontSize="12"
                                                                FontFamily="{DynamicResource MonospaceFont}"
                                                                Foreground="{DynamicResource TextMutedBrush}"
                                                                TextTrimming="CharacterEllipsis"
@@ -275,12 +268,12 @@
                                                                Margin="0,2,0,0"/>
                                                     <StackPanel Orientation="Horizontal" Margin="0,3,0,0">
                                                         <TextBlock Text="{Binding IssueSummary}"
-                                                                   FontSize="10.5"
+                                                                   FontSize="12"
                                                                    Foreground="{DynamicResource AmberWarningBrush}"
                                                                    TextTrimming="CharacterEllipsis"
                                                                    MaxWidth="330"/>
                                                         <TextBlock Text="{Binding DisplayProcessInfo}"
-                                                                   FontSize="10.5"
+                                                                   FontSize="12"
                                                                    FontWeight="SemiBold"
                                                                    Foreground="{DynamicResource RoseErrorBrush}"
                                                                    Margin="8,0,0,0"/>
@@ -297,8 +290,8 @@
                                                         Margin="0,0,10,0"
                                                         VerticalAlignment="Center">
                                                     <TextBlock Text="{Binding FormattedSize}"
-                                                               FontSize="11"
-                                                               FontWeight="Bold"
+                                                               FontSize="12"
+                                                               FontWeight="SemiBold"
                                                                Foreground="{DynamicResource ElectricCyanBrush}"/>
                                                 </Border>
 
@@ -328,7 +321,7 @@
                                                             </Style.Triggers>
                                                         </Style>
                                                     </Border.Style>
-                                                    <TextBlock FontSize="10"
+                                                    <TextBlock FontSize="12"
                                                                FontWeight="SemiBold">
                                                         <TextBlock.Style>
                                                             <Style TargetType="TextBlock">
@@ -359,7 +352,7 @@
                                                         Margin="0,0,8,0"
                                                         VerticalAlignment="Center">
                                                     <TextBlock Text="{Binding StatusText}"
-                                                               FontSize="10.5"
+                                                               FontSize="12"
                                                                FontWeight="SemiBold"
                                                                Foreground="{DynamicResource TextMediumBrush}"/>
                                                 </Border>
@@ -382,7 +375,7 @@
                         <TextBlock Grid.Column="0"
                                    x:Name="FooterHintText"
                                    Text="Preview first. Nothing is deleted until you confirm."
-                                   FontSize="10.5"
+                                   FontSize="12"
                                    Foreground="{DynamicResource TextMutedBrush}"
                                    VerticalAlignment="Center"
                                    TextWrapping="Wrap"/>
@@ -392,7 +385,7 @@
                                 Content="Preview"
                                 Style="{DynamicResource PillButton}"
                                 Padding="16,6"
-                                FontSize="11.5"
+                                FontSize="13"
                                 Margin="0,0,8,0"
                                 VerticalAlignment="Center"
                                 Click="DryRun_Click"/>
@@ -402,7 +395,7 @@
                                 Content="Delete permanently"
                                 Style="{DynamicResource HeroCTAButton}"
                                 Padding="24,7.5"
-                                FontSize="12"
+                                FontSize="13"
                                 Margin="0,0,8,0"
                                 VerticalAlignment="Center"
                                 IsEnabled="False"
@@ -413,7 +406,7 @@
                                 Content="Close"
                                 Style="{DynamicResource PillButton}"
                                 Padding="18,6"
-                                FontSize="11.5"
+                                FontSize="13"
                                 VerticalAlignment="Center"
                                 Click="Close_Click"/>
                     </Grid>

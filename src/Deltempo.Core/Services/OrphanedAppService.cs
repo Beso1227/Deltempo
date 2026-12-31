@@ -1058,7 +1058,7 @@ public static class OrphanedAppService
                 Name = $"{dirName} (Residual Files)",
                 Category = category,
                 CategoryColor = "#F59E0B",
-                SafetyBadge = "🛡️ Verified Leftover (Undoable)",
+                SafetyBadge = "Verified leftover (undoable)",
                 SafetyBadgeColor = "#10B981",
                 Description = desc,
                 FolderPath = dir.FullName,

@@ -6,16 +6,9 @@
              mc:Ignorable="d" 
              d:DesignHeight="660" d:DesignWidth="840">
     <Grid Background="Transparent">
-        <Border Margin="18,8,18,6"
-                Background="{DynamicResource DoubleBezelOuterBrush}"
-                BorderBrush="{DynamicResource HairlineBorderBrush}"
-                BorderThickness="1"
-                CornerRadius="16"
-                Padding="2"
-                HorizontalAlignment="Stretch"
-                VerticalAlignment="Stretch">
-            <Border Background="{DynamicResource ModalSurfaceBrush}"
-                    CornerRadius="14"
+        <Border Margin="18,8,18,6" Background="Transparent" BorderThickness="0" CornerRadius="10" Padding="0" HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
+            <Border Background="{DynamicResource ModalSurfaceBrush}" BorderBrush="{DynamicResource HairlineBorderBrush}" BorderThickness="1"
+                    CornerRadius="10"
                     Padding="20,18">
                 <Grid>
                     <Grid.RowDefinitions>
@@ -30,7 +23,7 @@
                     <Grid Grid.Row="0" Margin="0,0,0,14">
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                             <Border Width="40" Height="40"
-                                    CornerRadius="12"
+                                    CornerRadius="10"
                                     Background="{DynamicResource SurfaceSubCardBrush}"
                                     BorderBrush="{DynamicResource ElectricCyanBrush}"
                                     BorderThickness="1"
@@ -45,13 +38,13 @@
                             <StackPanel VerticalAlignment="Center">
                                 <TextBlock Text="Windows Memory Cleaner &amp; Standby Cache"
                                            FontSize="16"
-                                           FontWeight="Bold"
+                                           FontWeight="SemiBold"
                                            Foreground="{DynamicResource TextHighBrush}"/>
                                 <TextBlock Text="Clear cached memory from idle apps and Windows. Your open apps are left alone."
-                                           FontSize="11.5"
+                                           FontSize="13"
                                            Foreground="{DynamicResource TextMediumBrush}"/>
                                 <TextBlock Text="Cleared pages are simply re-read from disk when needed — this frees RAM, it does not make your PC faster."
-                                           FontSize="10"
+                                           FontSize="12"
                                            Foreground="{DynamicResource TextMutedBrush}"
                                            Margin="0,2,0,0"/>
                             </StackPanel>
@@ -78,9 +71,9 @@
                                 BorderBrush="{DynamicResource HairlineBorderBrush}"
                                 BorderThickness="1" CornerRadius="10" Padding="12,10">
                             <StackPanel>
-                                <TextBlock Text="TOTAL PHYSICAL RAM" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource TextMutedBrush}"/>
-                                <TextBlock x:Name="ModalTotalRamText" Text="16.0 GB" FontSize="18" FontWeight="Bold" Foreground="{DynamicResource TextHighBrush}" Margin="0,2,0,0"/>
-                                <TextBlock x:Name="ModalUsedRamText" Text="7.8 GB (49%) In Use" FontSize="10.5" Foreground="{DynamicResource ElectricCyanBrush}" Margin="0,1,0,0"/>
+                                <TextBlock Text="Total physical RAM" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextMutedBrush}"/>
+                                <TextBlock x:Name="ModalTotalRamText" Text="16.0 GB" FontSize="18" FontWeight="SemiBold" Foreground="{DynamicResource TextHighBrush}" Margin="0,2,0,0"/>
+                                <TextBlock x:Name="ModalUsedRamText" Text="7.8 GB (49%) In Use" FontSize="12" Foreground="{DynamicResource ElectricCyanBrush}" Margin="0,1,0,0"/>
                             </StackPanel>
                         </Border>
 
@@ -90,9 +83,9 @@
                                 BorderBrush="{DynamicResource HairlineBorderBrush}"
                                 BorderThickness="1" CornerRadius="10" Padding="12,10">
                             <StackPanel>
-                                <TextBlock Text="RECLAIMABLE STANDBY CACHE" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource TextMutedBrush}"/>
-                                <TextBlock x:Name="ModalStandbyCacheText" Text="4.2 GB" FontSize="18" FontWeight="Bold" Foreground="{DynamicResource SuccessGlowBrush}" Margin="0,2,0,0"/>
-                                <TextBlock Text="Cached inactive pages" FontSize="10.5" Foreground="{DynamicResource SuccessGlowBrush}" Margin="0,1,0,0"/>
+                                <TextBlock Text="Reclaimable standby cache" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextMutedBrush}"/>
+                                <TextBlock x:Name="ModalStandbyCacheText" Text="4.2 GB" FontSize="18" FontWeight="SemiBold" Foreground="{DynamicResource SuccessGlowBrush}" Margin="0,2,0,0"/>
+                                <TextBlock Text="Cached inactive pages" FontSize="12" Foreground="{DynamicResource SuccessGlowBrush}" Margin="0,1,0,0"/>
                             </StackPanel>
                         </Border>
 
@@ -102,9 +95,9 @@
                                 BorderBrush="{DynamicResource HairlineBorderBrush}"
                                 BorderThickness="1" CornerRadius="10" Padding="12,10">
                             <StackPanel>
-                                <TextBlock Text="KERNEL ISOLATION SHIELD" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource TextMutedBrush}"/>
-                                <TextBlock Text="100% IMMUNE" FontSize="18" FontWeight="Bold" Foreground="{DynamicResource TextHighBrush}" Margin="0,2,0,0"/>
-                                <TextBlock Text="Windows, Explorer &amp; Security protected" FontSize="10.5" Foreground="{DynamicResource TextMutedBrush}" Margin="0,1,0,0"/>
+                                <TextBlock Text="Kernel isolation shield" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextMutedBrush}"/>
+                                <TextBlock Text="Isolated" FontSize="18" FontWeight="SemiBold" Foreground="{DynamicResource TextHighBrush}" Margin="0,2,0,0"/>
+                                <TextBlock Text="Windows, Explorer &amp; Security protected" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" Margin="0,1,0,0"/>
                             </StackPanel>
                         </Border>
                     </Grid>
@@ -116,19 +109,19 @@
                                     Style="{DynamicResource PillButton}"
                                     FocusVisualStyle="{DynamicResource AccessibleFocusVisualStyle}"
                                     Padding="8,3"
-                                    FontSize="10"
+                                    FontSize="12"
                                     Margin="0,0,6,0"
                                     Click="SelectAllMemoryZones_Click"/>
                             <Button Content="Deselect All"
                                     Style="{DynamicResource PillButton}"
                                     FocusVisualStyle="{DynamicResource AccessibleFocusVisualStyle}"
                                     Padding="8,3"
-                                    FontSize="10"
+                                    FontSize="12"
                                     Click="DeselectAllMemoryZones_Click"/>
                         </StackPanel>
                         <TextBlock x:Name="MemoryModalStatusText"
                                    Text="8 memory areas ready to clean"
-                                   FontSize="10.5"
+                                   FontSize="12"
                                    Foreground="{DynamicResource TextMutedBrush}"
                                    HorizontalAlignment="Right"
                                    VerticalAlignment="Center"/>
@@ -139,7 +132,7 @@
                             Background="{DynamicResource SurfaceSubCardBrush}"
                             BorderBrush="{DynamicResource HairlineBorderBrush}"
                             BorderThickness="1"
-                            CornerRadius="12"
+                            CornerRadius="10"
                             Padding="10,6"
                             Margin="0,0,0,12"
                             MinHeight="140">
@@ -189,11 +182,11 @@
                                                 <!-- Zone Details -->
                                                 <StackPanel Grid.Column="2" VerticalAlignment="Center">
                                                     <TextBlock Text="{Binding DisplayName}"
-                                                               FontSize="12"
+                                                               FontSize="13"
                                                                FontWeight="SemiBold"
                                                                Foreground="{DynamicResource TextHighBrush}"/>
                                                     <TextBlock Text="{Binding Description}"
-                                                               FontSize="10"
+                                                               FontSize="12"
                                                                Foreground="{DynamicResource TextMutedBrush}"
                                                                TextTrimming="CharacterEllipsis"
                                                                MaxWidth="360"
@@ -210,8 +203,8 @@
                                                         Margin="8,0"
                                                         VerticalAlignment="Center">
                                                     <TextBlock Text="{Binding SafetyBadge}"
-                                                               FontSize="10"
-                                                               FontWeight="Bold"
+                                                               FontSize="12"
+                                                               FontWeight="SemiBold"
                                                                Foreground="{DynamicResource ElectricCyanBrush}"/>
                                                 </Border>
 
@@ -226,8 +219,8 @@
                                                         VerticalAlignment="Center"
                                                         MinWidth="70">
                                                     <TextBlock Text="{Binding FormattedCurrent}"
-                                                               FontSize="10.5"
-                                                               FontWeight="Bold"
+                                                               FontSize="12"
+                                                               FontWeight="SemiBold"
                                                                Foreground="{DynamicResource TextHighBrush}"
                                                                HorizontalAlignment="Right"/>
                                                 </Border>
@@ -241,7 +234,7 @@
                                                         Style="{DynamicResource PillButton}"
                                                         FocusVisualStyle="{DynamicResource AccessibleFocusVisualStyle}"
                                                         Padding="10,4"
-                                                        FontSize="10"
+                                                        FontSize="12"
                                                         FontWeight="SemiBold"
                                                         VerticalAlignment="Center"
                                                         Click="PerAreaBoostButton_Click"/>
@@ -261,7 +254,7 @@
                                     Style="{DynamicResource PillButton}"
                                     FocusVisualStyle="{DynamicResource AccessibleFocusVisualStyle}"
                                     Padding="14,6"
-                                    FontSize="11"
+                                    FontSize="12"
                                     Margin="0,0,8,0"
                                     ToolTip="Clears cached memory and trims idle apps. No dirty-page writes, no registry flush, nothing closed."
                                     AutomationProperties.Name="Smart Clean memory"
@@ -270,7 +263,7 @@
                                     Style="{DynamicResource PillButton}"
                                     FocusVisualStyle="{DynamicResource AccessibleFocusVisualStyle}"
                                     Padding="14,6"
-                                    FontSize="11"
+                                    FontSize="12"
                                     ToolTip="Trim cached memory from background apps. Nothing is closed."
                                     AutomationProperties.Name="Quick trim background app memory"
                                     Click="QuickTrimWorkingSets_Click"/>
@@ -282,7 +275,7 @@
                                     Style="{DynamicResource HeroCTAButton}"
                                     FocusVisualStyle="{DynamicResource AccessibleFocusVisualStyle}"
                                     Padding="18,7"
-                                    FontSize="11.5"
+                                    FontSize="13"
                                     Margin="0,0,8,0"
                                     ToolTip="Run only the memory areas you selected. Cleared pages are re-read when needed."
                                     AutomationProperties.Name="Clean selected memory areas"
@@ -291,7 +284,7 @@
                                     Style="{DynamicResource PillButton}"
                                     FocusVisualStyle="{DynamicResource AccessibleFocusVisualStyle}"
                                     Padding="16,7"
-                                    FontSize="11"
+                                    FontSize="12"
                                     Click="CloseMemoryCleanerModal_Click"/>
                         </StackPanel>
                     </Grid>
