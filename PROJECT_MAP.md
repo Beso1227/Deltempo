@@ -70,6 +70,18 @@ Dependencies are flat and one-directional: both front ends and the tests referen
    outside the repository (for example in your temp directory), never into `docs/` or
    tracked paths.
 
+## Change impact
+
+Open these before editing, so a change does not miss a mirror or a gate.
+
+| If you change | Read first | Does not hit |
+| --- | --- | --- |
+| `ProtectionPolicy` or any deletion path | `src/Deltempo.Core/Safety/ProtectionPolicy.cs`, `src/Deltempo.Core/Safety/PathSecurity.cs`, `src/Deltempo.Core/Cleaning/ForceDeleteEngine.cs`, `src/Deltempo.Core/Services/CleanerService.cs`, `src/Deltempo.Core/Services/RootLeftoverPurgeService.cs`; tests in `ProtectionPolicyTests.cs`, `AppDataProtectionPolicyTests.cs` | Update pipeline, packaging manifests, docs site |
+| App version | `Directory.Build.props` only (project files must not override); `packaging/msix/AppxManifest.xml` takes its version from there, and WinGet manifests still carry their own `PackageVersion` | README/translation test counts, `docs/` |
+| Published test count | README badge + prose and its 8 translations, `SECURITY.md`, `docs/ai-catalog.json`, `docs/llms.txt`, `docs/llms-full.txt`, `docs/index.html`, changelog current card; enforced by `tests/Deltempo.Tests/DocumentationConsistencyTests.cs` | `Directory.Build.props` version, `ProtectionPolicy` |
+| `docs/` site content | `docs/` (published to `https://beso1227.github.io/Deltempo/`); keep scratch and notes out of tracked paths | Application code, test count unless the page repeats it |
+| Project references or layers | `deltempo.sln`, the `.csproj` files: both front ends and tests reference `Core` only, one-directional | Engine internals, CI scripts unless build commands change |
+
 ## Commands
 
 ```powershell
@@ -88,7 +100,7 @@ pwsh -ExecutionPolicy Bypass -File scripts\build_release_exe.ps1   # publish\Del
 | `CONTEXT.md` | canonical domain vocabulary |
 | `docs/` | the published site (source, not notes) |
 
-No generated graph, architecture diagram or local memory store is checked in or required.
+No generated graph, architecture diagram or local memory store is checked in or required. A local CodeGraph index (`.codegraph/`, gitignored, built with `codegraph init`) may exist for `codegraph_codegraph_explore`; it is disposable and never a source of truth.
 
 The site is published from `docs/` to `https://beso1227.github.io/Deltempo/`.
 This repository is the only place the site's content exists: the pages, the
@@ -118,6 +130,8 @@ the root policy, and the canonical URLs should follow the new domain.
 
 ## Querying
 
-Use `grep`/`glob` and read the source. `PROJECT_MAP.md` gives the layer map and
-`CONTEXT.md` defines domain terms. No generated graph, diagram or local memory
-store exists in this checkout, so there is no artifact to refresh or rebuild.
+Use `codegraph_codegraph_explore` first for symbols, call paths and blast radius;
+after editing source, run `codegraph sync`. `PROJECT_MAP.md` gives the layer map,
+invariants and change impact, and `CONTEXT.md` defines domain terms. The source tree
+remains the source of truth: the local `.codegraph/` index is generated, gitignored
+and rebuildable with `codegraph index`.

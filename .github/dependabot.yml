@@ -14,6 +14,13 @@ updates:
     labels:
       - "dependencies"
       - "area/ci"
+    groups:
+      # CodeQL's init/analyze/autobuild actions must share one version per run;
+      # grouping keeps Dependabot from splitting a bump into PRs that each fail
+      # the "all steps must use the same version" check alone.
+      codeql-actions:
+        patterns:
+          - "github/codeql-action*"
     commit-message:
       prefix: "ci"
       include: "scope"

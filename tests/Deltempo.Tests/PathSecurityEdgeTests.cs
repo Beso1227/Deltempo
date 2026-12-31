@@ -50,13 +50,13 @@ public class PathSecurityEdgeTests
     [Fact]
     public void NormalizeCanonicalPath_StabilizesAUrlInputWithoutThrowing()
     {
-        // Observed behavior: GetFullPath resolves a URL-shaped string to a
-        // cwd-relative location instead of throwing. The safety contract that still
-        // matters is determinism - the result must be stable and non-empty.
+        // GetFullPath resolves a URL-shaped string to a cwd-relative location containing a
+        // colon (the "https:" scheme). Canonicalization refuses colon spellings (ADS
+        // defense) and must do so deterministically rather than throwing.
         string first = PathSecurity.NormalizeCanonicalPath("https://evil.example/file");
         string second = PathSecurity.NormalizeCanonicalPath("https://evil.example/file");
 
-        Assert.False(string.IsNullOrWhiteSpace(first));
+        Assert.Equal(string.Empty, first);
         Assert.Equal(first, second, StringComparer.OrdinalIgnoreCase);
     }
 

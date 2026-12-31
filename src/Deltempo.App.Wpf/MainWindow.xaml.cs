@@ -32,6 +32,8 @@ public partial class MainWindow : Window
     private string _currentSearchText = string.Empty;
     private CancellationTokenSource? _cts;
     private bool _isBusy;
+    private bool _closePromptInProgress;
+    private bool _closePromptBypass;
     private bool _isAdmin;
     private long _sessionTotalFreed;
     private CleanSummary? _lastSummary;
@@ -48,7 +50,7 @@ public partial class MainWindow : Window
         InitializeComponent();
 
         ShellMotion.AttachMicroInteractions(
-            HeroScanBtn, HeroOneClickDeepCleanBtn, HeroAppDataReportBtn, HeroGameBoostBtn,
+            HeroScanBtn, HeroOneClickDeepCleanBtn, HeroAppDataReportBtn, HeroAiCleanBtn, HeroGameBoostBtn,
             HeroWinUtilBtn, FooterOneClickBtn, CleanButton, AskAiSelectedLargeFilesBtn,
             ToolCleanerBtn, ToolLargeFilesBtn, ToolStartupBtn, ToolProcessesBtn,
             ToolMemoryBtn, ToolSystemRepairBtn, ToolAppUninstallBtn, ToolForceDeleteBtn);
@@ -87,6 +89,9 @@ public partial class MainWindow : Window
         ForceDeleteModalOverlay.Closed += () => SwitchWorkspaceView(WorkspaceView.Cleaner);
         DrivesModalOverlay.LogRequested += AddLog;
         DrivesModalOverlay.Closed += () => SwitchWorkspaceView(WorkspaceView.Cleaner);
+        AiCleanModalOverlay.LogRequested += AddLog;
+        AiCleanModalOverlay.Closed += () => SwitchWorkspaceView(WorkspaceView.Cleaner);
+        AiCleanModalOverlay.ExternalBusyPredicate = () => _isBusy;
 
         // Keep the most recently opened overlay painted on top, regardless of the order the
         // overlays are declared in the XAML. Without this, a modal declared late (Force Delete)
@@ -96,7 +101,7 @@ public partial class MainWindow : Window
                  {
                      SettingsModalOverlay, ConfirmModalOverlay, CelebrationModalOverlay,
                      InspectorModalOverlay, AboutModalOverlay, UpdateModalOverlay, LockedFilesModalOverlay,
-                      AppDataFootprintModalOverlay, DrivesModalOverlay
+                      AppDataFootprintModalOverlay, DrivesModalOverlay, AiCleanModalOverlay
                  })
         {
             KeepNewestOverlayOnTop(overlay);
@@ -843,6 +848,20 @@ public partial class MainWindow : Window
         RaiseOverlayToFront(DrivesModalOverlay);
     }
 
+    /// <summary>
+    /// Opens AI Clean: an agent-guided whole-partition cleanup. The scan is read-only and
+    /// nothing is deleted until the user explicitly confirms the plan inside the modal.
+    /// </summary>
+    private void HeroAiCleanBtn_Click(object sender, RoutedEventArgs e)
+    {
+        if (_isBusy || AiCleanModalOverlay.IsBusy) return;
+
+        SoundService.PlayClickSound();
+        AiCleanModalOverlay.Open();
+        RaiseOverlayToFront(AiCleanModalOverlay);
+        AddLog("Opened AI Clean (read-only scan; nothing is deleted without explicit confirmation)", LogLevel.Info);
+    }
+
     private async void HeroGameBoostBtn_Click(object sender, RoutedEventArgs e)
     {
         SoundService.PlayClickSound();
@@ -932,6 +951,17 @@ public partial class MainWindow : Window
             return;
         }
 
+        if (_closePromptBypass)
+        {
+            _closePromptBypass = false;
+        }
+        else if ((_isBusy || IsAiCleanBusy) && !_closePromptInProgress)
+        {
+            e.Cancel = true;
+            _ = CloseWithBusyPromptAsync();
+            return;
+        }
+
         if (!SettingsService.Current.MemoryCloseToTray || !SettingsService.Current.MemoryShowInTray)
         {
             return;
@@ -950,8 +980,57 @@ public partial class MainWindow : Window
     /// <summary>Real exit path: clears the close interception, then shuts down.</summary>
     private void ExitApplication()
     {
+        _ = ExitApplicationAsync();
+    }
+
+    private async Task ExitApplicationAsync()
+    {
+        if (_isBusy || IsAiCleanBusy)
+        {
+            var res = MessageBox.Show("A cleanup operation is currently in progress. Do you really want to exit?",
+                "Operation in Progress", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+            if (res != MessageBoxResult.Yes) return;
+            await WaitForAiCleanShutdownAsync();
+        }
+
         _isExiting = true;
+        TrayService.Dispose();
         Application.Current.Shutdown();
+    }
+
+    private async Task CloseWithBusyPromptAsync()
+    {
+        if (_closePromptInProgress) return;
+
+        var res = MessageBox.Show("A cleanup operation is currently in progress. Do you really want to exit?",
+            "Operation in Progress", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+        if (res != MessageBoxResult.Yes) return;
+
+        _closePromptInProgress = true;
+        try
+        {
+            await WaitForAiCleanShutdownAsync();
+        }
+        finally
+        {
+            _closePromptInProgress = false;
+        }
+
+        // The user already confirmed exit; let the normal close-to-tray/exit handler run
+        // without showing the busy prompt a second time.
+        _closePromptBypass = true;
+        Close();
+    }
+
+    private async Task WaitForAiCleanShutdownAsync()
+    {
+        if (AiCleanModalOverlay is null) return;
+
+        await AiCleanModalOverlay.ShutdownAsync();
+        if (AiCleanModalOverlay.Visibility == Visibility.Visible)
+        {
+            AiCleanModalOverlay.CloseModal();
+        }
     }
 
     private void InitializeTargets()
@@ -1201,6 +1280,11 @@ public partial class MainWindow : Window
                 ForceDeleteModalOverlay.CloseModal();
                 e.Handled = true;
             }
+            else if (AiCleanModalOverlay.Visibility == Visibility.Visible)
+            {
+                AiCleanModalOverlay.CloseModal();
+                e.Handled = true;
+            }
         }
         else if (e.Key == Key.Tab)
         {
@@ -1221,6 +1305,7 @@ public partial class MainWindow : Window
             else if (AppDataFootprintModalOverlay.Visibility == Visibility.Visible) activeModal = AppDataFootprintModalOverlay;
             else if (DrivesModalOverlay.Visibility == Visibility.Visible) activeModal = DrivesModalOverlay;
             else if (ForceDeleteModalOverlay.Visibility == Visibility.Visible) activeModal = ForceDeleteModalOverlay;
+            else if (AiCleanModalOverlay.Visibility == Visibility.Visible) activeModal = AiCleanModalOverlay;
             else if (AboutModalOverlay.Visibility == Visibility.Visible) activeModal = AboutModalOverlay;
 
             if (activeModal != null)
@@ -1235,7 +1320,7 @@ public partial class MainWindow : Window
         }
         else if (e.Key == Key.F5 || (e.Key == Key.R && (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control))
         {
-            if (!_isBusy)
+            if (!_isBusy && !IsAiCleanBusy)
             {
                 ScanButton_Click(sender, e);
                 e.Handled = true;
@@ -1243,7 +1328,7 @@ public partial class MainWindow : Window
         }
         else if (e.Key == Key.Enter && (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control)
         {
-            if (!_isBusy)
+            if (!_isBusy && !IsAiCleanBusy)
             {
                 CleanButton_Click(sender, e);
                 e.Handled = true;
@@ -1263,13 +1348,30 @@ public partial class MainWindow : Window
         }
     }
 
-    private void CloseButton_Click(object sender, RoutedEventArgs e)
+    private async void CloseButton_Click(object sender, RoutedEventArgs e)
     {
-        if (_isBusy)
+        if (_closePromptInProgress) return;
+
+        if (_isBusy || IsAiCleanBusy)
         {
             var res = MessageBox.Show("A cleanup operation is currently in progress. Do you really want to exit?",
                 "Operation in Progress", MessageBoxButton.YesNo, MessageBoxImage.Warning);
             if (res != MessageBoxResult.Yes) return;
+
+            _closePromptInProgress = true;
+            try
+            {
+                await WaitForAiCleanShutdownAsync();
+            }
+            finally
+            {
+                _closePromptInProgress = false;
+            }
+
+            if (!SettingsService.Current.MinimizeToTray)
+            {
+                _closePromptBypass = true;
+            }
         }
 
         if (SettingsService.Current.MinimizeToTray)
@@ -1321,7 +1423,11 @@ public partial class MainWindow : Window
         yield return AppUninstallModalOverlay;
         yield return ForceDeleteModalOverlay;
         yield return DrivesModalOverlay;
+        yield return AiCleanModalOverlay;
     }
+
+    /// <summary>True while the AI Clean modal holds a scan or cleanup in flight.</summary>
+    private bool IsAiCleanBusy => AiCleanModalOverlay?.IsBusy == true;
 
     /// <summary>
     /// WPF paints later siblings on top, so an overlay that merely opens can end up *under*

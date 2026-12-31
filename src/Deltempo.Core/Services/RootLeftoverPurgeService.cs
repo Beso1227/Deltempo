@@ -209,6 +209,8 @@ public static class RootLeftoverPurgeService
 
         if (item.Type == LeftoverType.Directory)
         {
+            if (PathSecurity.HasReparsePointComponent(item.PathOrKey))
+                return "Path crosses or is a junction/symlink, so a recursive delete could leave the scanned tree.";
             if (!InstalledAppService.IsSafeToDeleteResidual(item.PathOrKey))
                 return "Windows marks this folder as protected application state.";
             if (ProtectionPolicy.TryGetProtectedDescendant(item.PathOrKey, out string protectedSubtree))
@@ -237,6 +239,8 @@ public static class RootLeftoverPurgeService
             var (_, subKey) = ParseRegistryHive(item.PathOrKey);
             if (string.IsNullOrWhiteSpace(subKey))
                 return "The registry path has no subkey and does not identify a deletable key.";
+            if (item.Type == LeftoverType.RegistryKey && !subKey.Contains('\\'))
+                return "Refusing to recursively delete a top-level registry hive subkey.";
         }
 
         return null;
@@ -411,7 +415,11 @@ public static class RootLeftoverPurgeService
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Trace.WriteLine($"[RootPurge] Link scan skipped '{current}': {ex.Message}");
+                // Cannot enumerate this subtree means we cannot prove it is link-free:
+                // fail closed by reporting it as a blocker rather than skipping it.
+                System.Diagnostics.Trace.WriteLine($"[RootPurge] Link scan failed for '{current}': {ex.Message}");
+                found.Add(current);
+                if (found.Count >= cap) return found;
                 continue;
             }
 
@@ -446,6 +454,13 @@ public static class RootLeftoverPurgeService
     private static void PurgeDirectory(LeftoverItem item, PurgeResult res, InstalledAppItem? app)
     {
         if (string.IsNullOrWhiteSpace(item.PathOrKey) || !Directory.Exists(item.PathOrKey)) return;
+
+        if (PathSecurity.HasReparsePointComponent(item.PathOrKey))
+        {
+            res.ErrorsCount++;
+            res.ErrorMessages.Add($"Safety shield blocked deletion of path crossing a junction/symlink: {item.PathOrKey}");
+            return;
+        }
 
         if (!InstalledAppService.IsSafeToDeleteResidual(item.PathOrKey))
         {
@@ -652,7 +667,14 @@ public static class RootLeftoverPurgeService
             {
                 if (key != null && !string.IsNullOrWhiteSpace(item.SubKeyOrValueName))
                 {
-                    key.DeleteValue(item.SubKeyOrValueName, throwOnMissingValue: false);
+                    if (!key.GetValueNames().Contains(item.SubKeyOrValueName, StringComparer.OrdinalIgnoreCase))
+                    {
+                        res.ErrorsCount++;
+                        res.ErrorMessages.Add($"Registry value not found: {item.PathOrKey}\\{item.SubKeyOrValueName}");
+                        return;
+                    }
+
+                    key.DeleteValue(item.SubKeyOrValueName, throwOnMissingValue: true);
                     res.ItemsPurgedCount++;
                 }
             }
@@ -674,23 +696,36 @@ public static class RootLeftoverPurgeService
             using (rootKey)
             {
                 int lastSlash = subKey.LastIndexOf('\\');
-                if (lastSlash > 0)
+                if (lastSlash <= 0)
                 {
-                    string parentPath = subKey.Substring(0, lastSlash);
-                    string keyToDelete = subKey.Substring(lastSlash + 1);
+                    res.ErrorsCount++;
+                    res.ErrorMessages.Add($"Refusing to delete top-level registry key: {item.PathOrKey}");
+                    return;
+                }
 
-                    using var parentKey = rootKey.OpenSubKey(parentPath, writable: true);
-                    if (parentKey != null)
+                string parentPath = subKey.Substring(0, lastSlash);
+                string keyToDelete = subKey.Substring(lastSlash + 1);
+
+                using var parentKey = rootKey.OpenSubKey(parentPath, writable: true);
+                if (parentKey == null)
+                {
+                    res.ErrorsCount++;
+                    res.ErrorMessages.Add($"Registry key not found: {item.PathOrKey}");
+                    return;
+                }
+
+                using (var existing = parentKey.OpenSubKey(keyToDelete))
+                {
+                    if (existing == null)
                     {
-                        parentKey.DeleteSubKeyTree(keyToDelete, throwOnMissingSubKey: false);
-                        res.ItemsPurgedCount++;
+                        res.ErrorsCount++;
+                        res.ErrorMessages.Add($"Registry key not found: {item.PathOrKey}");
+                        return;
                     }
                 }
-                else
-                {
-                    rootKey.DeleteSubKeyTree(subKey, throwOnMissingSubKey: false);
-                    res.ItemsPurgedCount++;
-                }
+
+                parentKey.DeleteSubKeyTree(keyToDelete, throwOnMissingSubKey: true);
+                res.ItemsPurgedCount++;
             }
         }
         catch (Exception ex)
@@ -756,6 +791,11 @@ public static class RootLeftoverPurgeService
             {
                 res.ItemsPurgedCount++;
             }
+            else
+            {
+                res.ErrorsCount++;
+                res.ErrorMessages.Add($"Failed to delete scheduled task: {taskName} (exit code {procRes})");
+            }
         }
         catch (Exception ex)
         {
@@ -781,13 +821,29 @@ public static class RootLeftoverPurgeService
                 if (string.IsNullOrWhiteSpace(currentPath)) return;
 
                 string target = item.TargetPath.Trim().TrimEnd('\\');
-                var segments = currentPath.Split(';', StringSplitOptions.RemoveEmptyEntries)
-                                          .Select(s => s.Trim())
-                                          .Where(s => !string.Equals(s.TrimEnd('\\'), target, StringComparison.OrdinalIgnoreCase))
-                                          .ToList();
+                bool removed = false;
+                var segments = new List<string>();
+                foreach (string rawSegment in currentPath.Split(';', StringSplitOptions.RemoveEmptyEntries))
+                {
+                    string segment = rawSegment.Trim();
+                    if (string.Equals(segment.TrimEnd('\\'), target, StringComparison.OrdinalIgnoreCase))
+                    {
+                        removed = true;
+                        continue;
+                    }
+                    segments.Add(segment);
+                }
 
+                if (!removed)
+                {
+                    res.ErrorsCount++;
+                    res.ErrorMessages.Add($"Environment PATH does not contain the target entry: {item.TargetPath}");
+                    return;
+                }
+
+                RegistryValueKind kind = key.GetValueKind(valName);
                 string updatedPath = string.Join(";", segments);
-                key.SetValue(valName, updatedPath, RegistryValueKind.ExpandString);
+                key.SetValue(valName, updatedPath, kind);
                 res.ItemsPurgedCount++;
             }
         }

@@ -124,29 +124,50 @@ public partial class CleanerService
         logAction($"Scanned {categoryTitle}: {TargetFolderInfo.FormatBytes(totalBytes)} cleanable of {TargetFolderInfo.FormatBytes(totalBytes + protectedBytes + reviewBytes)} ({fileCount:N0} files)", LogLevel.Info);
     }
 
-    public static (long sizeBytes, int fileCount) QueryRecycleBinInfo()
+    public static bool TryQueryRecycleBinInfo(out long sizeBytes, out int fileCount)
     {
+        sizeBytes = 0;
+        fileCount = 0;
         try
         {
             var rbInfo = new SHQUERYRBINFO { cbSize = Marshal.SizeOf(typeof(SHQUERYRBINFO)) };
             int hresult = SHQueryRecycleBin(null, ref rbInfo);
             if (hresult == 0)
             {
-                return (rbInfo.i64Size, (int)rbInfo.i64NumItems);
+                sizeBytes = rbInfo.i64Size;
+                fileCount = (int)rbInfo.i64NumItems;
+                return true;
             }
+
+            System.Diagnostics.Trace.WriteLine($"[Deltempo] QueryRecycleBinInfo failed: HRESULT 0x{hresult:X8}");
         }
         catch (Exception ex)
         {
             System.Diagnostics.Trace.WriteLine($"[Deltempo] QueryRecycleBinInfo failed: {ex.Message}");
         }
-        return (0, 0);
+
+        return false;
+    }
+
+    public static (long sizeBytes, int fileCount) QueryRecycleBinInfo()
+    {
+        TryQueryRecycleBinInfo(out long size, out int count);
+        return (size, count);
     }
 
     private static void ScanRecycleBin(TargetFolderInfo folder, Action<string, LogLevel> logAction)
     {
         try
         {
-            var (size, count) = QueryRecycleBinInfo();
+            if (!TryQueryRecycleBinInfo(out long size, out int count))
+            {
+                UiInvoke(() => folder.StatusMessage = "Scan Error");
+                UiInvoke(() => folder.HasError = true);
+                UiInvoke(() => folder.ErrorMessage = "Could not query the Recycle Bin.");
+                logAction("Error querying Recycle Bin: shell query failed.", LogLevel.Warning);
+                return;
+            }
+
             if (size > 0 || count > 0)
             {
                 UiInvoke(() => folder.SizeBytes = size);
@@ -175,7 +196,16 @@ public partial class CleanerService
     {
         try
         {
-            var (usedBytes, snapshotCount) = QueryShadowStorageInfo();
+            var (usedBytes, snapshotCount, ok) = QueryShadowStorageInfoCore();
+            if (!ok)
+            {
+                UiInvoke(() => folder.StatusMessage = "Scan Error");
+                UiInvoke(() => folder.HasError = true);
+                UiInvoke(() => folder.ErrorMessage = "Could not query Volume Shadow Copy storage.");
+                logAction("Error querying restore points: vssadmin query failed.", LogLevel.Warning);
+                return;
+            }
+
             UiInvoke(() => folder.SizeBytes = usedBytes);
             UiInvoke(() => folder.FileCount = snapshotCount);
             UiInvoke(() => folder.FolderCount = 0);

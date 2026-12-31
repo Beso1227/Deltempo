@@ -139,7 +139,15 @@ public class CleanupTransactionResult
     {
         get
         {
-            if (WasCancelled && TotalItemsFreed == 0) return CleanupCompletionStatus.Cancelled;
+            if (WasCancelled)
+            {
+                // A cancelled run is never "Clean", even if some items were already
+                // deleted before the cancellation landed.
+                return TotalItemsFreed == 0
+                    ? CleanupCompletionStatus.Cancelled
+                    : CleanupCompletionStatus.PartiallyCompleted;
+            }
+
             if (FailedCount == 0 && ErrorMessages.Count == 0) return CleanupCompletionStatus.Clean;
             if (TotalItemsFreed > 0 && FailedCount > 0) return CleanupCompletionStatus.CompletedWithWarnings;
             if (TotalItemsFreed > 0 && FailedCount == 0) return CleanupCompletionStatus.Clean;

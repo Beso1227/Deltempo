@@ -35,8 +35,20 @@ public static class PathSecurity
             {
                 trimmed = trimmed[4..];
             }
+            else if (HasUnsupportedDevicePrefix(trimmed))
+            {
+                // Device-namespace paths (\\?\Volume{...}, \\?\GLOBALROOT\..., \\.\...,
+                // \??\...) address a real object through a spelling the lexical policy
+                // checks do not recognize (they never match a drive root, Windows root or
+                // protected tree). Refuse them instead of letting them normalize into a
+                // shape that fails open.
+                return string.Empty;
+            }
 
             string full = Path.GetFullPath(trimmed);
+
+            if (HasUnsupportedDevicePrefix(full))
+                return string.Empty;
 
             // GetFullPath emits device paths when the input used forward slashes; fold those
             // into the same canonical form as the strips above so a second pass is a no-op.
@@ -73,10 +85,18 @@ public static class PathSecurity
             }
 
             // Win32 strips trailing dots/spaces from every component during DOS path
-            // conversion, which can resurrect ".." from a segment like ".. " or collapse
-            // "..." into an empty segment - either would defeat the containment checks
-            // downstream. Reject any canonical form carrying such a segment.
+            // conversion, which can resurrect ".." from a segment like ".. ", collapse
+            // "..." into an empty segment, or turn "Windows." into "Windows" / "file.txt."
+            // into "file.txt". Any such segment could spell a protected tree or another
+            // extension to the lexical checks downstream. Reject them all.
             if (HasDotOrSpaceSegment(full))
+                return string.Empty;
+
+            // Alternate data streams ("file.txt:hidden", "pagefile.sys:stream") carry a
+            // colon after the drive prefix. Exact-name and extension checks see the stream
+            // spelling rather than the base file, so refuse every ADS spelling here.
+            int colonSearchStart = full.Length >= 2 && full[1] == ':' ? 2 : 0;
+            if (full.IndexOf(':', colonSearchStart) >= 0)
                 return string.Empty;
 
             return full;
@@ -127,14 +147,9 @@ public static class PathSecurity
 
                 if (contentEnd != i)
                 {
-                    // Trailing dots/spaces were stripped. The stripped form is empty or
-                    // is "..", both of which Win32 would reinterpret - reject.
-                    int strippedLength = contentEnd - segmentStart;
-                    if (strippedLength == 0)
-                        return true;
-
-                    if (strippedLength == 2 && path[segmentStart] == '.' && path[segmentStart + 1] == '.')
-                        return true;
+                    // Win32 strips trailing dots/spaces from the component, so the on-disk
+                    // name differs from the spelling every lexical check sees. Reject it.
+                    return true;
                 }
             }
 
@@ -149,6 +164,11 @@ public static class PathSecurity
         && path.StartsWith(@"\\?\", StringComparison.Ordinal)
         && char.IsLetter(path[4])
         && path[5] == ':';
+
+    private static bool HasUnsupportedDevicePrefix(string path) =>
+        path.StartsWith(@"\\?\", StringComparison.Ordinal) ||
+        path.StartsWith(@"\\.\", StringComparison.Ordinal) ||
+        path.StartsWith(@"\??\", StringComparison.Ordinal);
 
     /// <summary>
     /// Verifies that candidatePath is strictly contained inside allowedRoot.
@@ -283,11 +303,30 @@ public static class PathSecurity
         {
             var buffer = new StringBuilder(1024);
             uint length = GetFinalPathNameByHandleW(handle, buffer, (uint)buffer.Capacity, 0);
-            if (length == 0 || length > buffer.Capacity) return canonical;
+            if (length == 0) return canonical;
+
+            // GetFinalPathNameByHandleW returns the required capacity (including the null
+            // terminator) when the buffer is too small; grow once instead of silently
+            // falling back to the lexical spelling.
+            if (length >= buffer.Capacity)
+            {
+                buffer = new StringBuilder((int)length + 1);
+                length = GetFinalPathNameByHandleW(handle, buffer, (uint)buffer.Capacity, 0);
+                if (length == 0 || length >= buffer.Capacity) return canonical;
+            }
 
             string final = buffer.ToString();
-            if (final.StartsWith(@"\\?\", StringComparison.Ordinal)) final = final[4..];
-            return NormalizeCanonicalPath(final);
+            if (final.StartsWith(@"\\?\UNC\", StringComparison.OrdinalIgnoreCase))
+            {
+                final = @"\\" + final[8..];
+            }
+            else if (final.StartsWith(@"\\?\", StringComparison.Ordinal))
+            {
+                final = final[4..];
+            }
+
+            string normalizedFinal = NormalizeCanonicalPath(final);
+            return string.IsNullOrEmpty(normalizedFinal) ? canonical : normalizedFinal;
         }
         catch
         {

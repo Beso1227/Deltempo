@@ -77,6 +77,31 @@ public static class ForceDeleteGate
             return new ForceDeleteGateDecision(ForceDeleteTier.AbsoluteBlock, string.Empty, "Failed to normalize canonical path.");
         }
 
+        ForceDeleteGateDecision lexicalDecision = EvaluateCanonical(normalized);
+        if (lexicalDecision.Tier == ForceDeleteTier.AbsoluteBlock)
+        {
+            return lexicalDecision;
+        }
+
+        // Lexical checks cannot see an 8.3 short-name alias (C:\PROGRA~1\...) or a path
+        // that reaches a protected tree through a differently-spelled final path. Resolve
+        // the real on-disk form and enforce the stricter of the two verdicts.
+        string resolved = PathSecurity.TryGetFinalPath(normalized);
+        if (!string.IsNullOrEmpty(resolved) &&
+            !string.Equals(resolved, normalized, StringComparison.OrdinalIgnoreCase))
+        {
+            ForceDeleteGateDecision resolvedDecision = EvaluateCanonical(resolved);
+            if (resolvedDecision.Tier > lexicalDecision.Tier)
+            {
+                return resolvedDecision;
+            }
+        }
+
+        return lexicalDecision;
+    }
+
+    private static ForceDeleteGateDecision EvaluateCanonical(string normalized)
+    {
         string lower = normalized.ToLowerInvariant().Replace('/', '\\');
 
         // 1. Protect drive root (e.g., C:\ or D:\)
@@ -172,8 +197,12 @@ public static class ForceDeleteGate
                 return new ForceDeleteGateDecision(ForceDeleteTier.AbsoluteBlock, normalized, $"'{rootDir}' is an OS application root and can never be deleted.");
             }
 
-            if (lower.StartsWith(rootDir + "\\") && !ProtectionPolicy.IsPackageOrScriptCachePath(lower))
+            if (lower.StartsWith(rootDir + "\\"))
             {
+                // Every descendant needs explicit confirmation. The old exemption used
+                // substring markers ("\logs\", "\temp\", "\cache\") which matched arbitrary
+                // installed application trees (Program Files\Vendor\App\logs\app.exe) and
+                // silently downgraded them to Allowed.
                 return new ForceDeleteGateDecision(ForceDeleteTier.OverrideRequired, normalized, "Application directory requires explicit confirmation to delete.");
             }
         }

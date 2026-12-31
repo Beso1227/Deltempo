@@ -224,6 +224,9 @@ ci_*.json
 .megamemory/
 mcp_config.json
 
+# CodeGraph generated index (codegraph init)
+.codegraph/
+
 # Web & Package Manager Scratch
 node_modules/
 npm-debug.log*

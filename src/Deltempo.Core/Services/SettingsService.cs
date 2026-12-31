@@ -94,6 +94,13 @@ public class AppSettings
     public bool EnableOnlineAiSafety { get; set; } = false;
 
     /// <summary>
+    /// Explicit opt-in for AI Clean's optional online narration/ranking. Kept separate
+    /// from <see cref="EnableOnlineAiSafety"/> so using AI Clean locally never enables
+    /// online AI for file intelligence or the reverse. Defaults to off.
+    /// </summary>
+    public bool AiCleanConsentGranted { get; set; } = false;
+
+    /// <summary>
     /// Automatically drop stored AI file reports older than this. 30 days is the default:
     /// older verdicts describe a file that has usually changed, while shorter windows waste
     /// paid/restricted API calls and longer windows keep stale safety answers.
@@ -189,30 +196,70 @@ public class AppSettings
 
 public static class SettingsService
 {
-    private static readonly string SettingsFile = Path.Combine(
+    private static readonly string DefaultSettingsFile = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "Deltempo", "settings.json");
 
+    private static string _settingsFile = DefaultSettingsFile;
     private static AppSettings _current = new();
-    public static AppSettings Current => _current;
+    private static bool _loaded;
 
-    static SettingsService()
+    public static AppSettings Current
     {
-        LoadSettings();
+        get
+        {
+            EnsureLoaded();
+            return _current;
+        }
+    }
+
+    private static void EnsureLoaded()
+    {
+        if (_loaded) return;
+        _loaded = true;
+        LoadSettingsCore();
+    }
+
+    /// <summary>Absolute path of the settings file currently in use (test seam guard).</summary>
+    internal static string ActiveSettingsFilePath => _settingsFile;
+
+    /// <summary>
+    /// Redirects the settings store to an isolated file for the test process. The suite
+    /// calls this from a module initializer before any test touches SettingsService, so no
+    /// test ever reads or writes the developer's real settings.json.
+    /// </summary>
+    internal static void InitializeForTests(string settingsFilePath)
+    {
+        if (string.IsNullOrWhiteSpace(settingsFilePath))
+        {
+            throw new ArgumentException("A settings file path is required.", nameof(settingsFilePath));
+        }
+
+        _settingsFile = Path.GetFullPath(settingsFilePath);
+        _current = new AppSettings();
+        _loaded = true;
+        LoadSettingsCore();
     }
 
     public static void Update(Action<AppSettings> apply)
     {
         if (apply == null) return;
+        EnsureLoaded();
         apply(_current);
         SaveSettings();
     }
 
     public static void LoadSettings()
     {
+        _loaded = true;
+        LoadSettingsCore();
+    }
+
+    private static void LoadSettingsCore()
+    {
         try
         {
-            AppSettings? loaded = SettingsFileStore.Load(SettingsFile);
+            AppSettings? loaded = SettingsFileStore.Load(_settingsFile);
 
             if (loaded != null)
             {
@@ -260,6 +307,7 @@ public static class SettingsService
 
     public static void SaveSettings()
     {
+        EnsureLoaded();
         try
         {
             Normalize(_current);
@@ -283,7 +331,7 @@ public static class SettingsService
             persisted.AiApiKeys = ProtectAiKeys(persisted.AiApiKeys);
 
             string json = JsonSerializer.Serialize(persisted, new JsonSerializerOptions { WriteIndented = true });
-            SettingsFileStore.SaveAtomic(SettingsFile, json);
+            SettingsFileStore.SaveAtomic(_settingsFile, json);
 
             // Non-secret settings identity only: never write a key into diagnostics.
             LiveDiagnostics.Event("settings", "saved", new

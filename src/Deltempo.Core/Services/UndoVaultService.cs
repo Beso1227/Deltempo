@@ -140,12 +140,12 @@ public static class UndoVaultService
         string runId = DateTime.UtcNow.ToString("yyyyMMddHHmmssfff", CultureInfo.InvariantCulture)
             + "-" + Guid.NewGuid().ToString("N")[..8];
         string runDir = Path.Combine(vaultDirectory, runId);
-        Directory.CreateDirectory(runDir);
 
         var run = new UndoVaultRun { RunId = runId, CreatedUtc = DateTime.UtcNow };
         long runTotal = 0;
         try
         {
+            Directory.CreateDirectory(runDir);
             int index = 0;
             foreach (string file in files)
             {
@@ -206,7 +206,12 @@ public static class UndoVaultService
                 Detail = $"{run.Entries.Count} file(s) protected and verified.",
             };
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (OperationCanceledException)
+        {
+            DeleteRunDirectory(runDir);
+            throw;
+        }
+        catch (Exception ex)
         {
             DeleteRunDirectory(runDir);
             return fail(ex.Message);
@@ -401,7 +406,13 @@ public static class UndoVaultService
             }
 
             long runBytes = run.Entries.Sum(e => e.SizeBytes);
-            DeleteRunDirectory(runDir);
+            if (!DeleteRunDirectory(runDir))
+            {
+                // Failed deletion must not be reported as reclaimed or subtracted from the
+                // vault total; otherwise the cap loop stops while still over cap.
+                continue;
+            }
+
             total -= runBytes;
             freed += runBytes;
             deleted++;
@@ -440,7 +451,7 @@ public static class UndoVaultService
         return fullChild.StartsWith(fullParent + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
     }
 
-    private static void DeleteRunDirectory(string runDir)
+    private static bool DeleteRunDirectory(string runDir)
     {
         try
         {
@@ -448,11 +459,14 @@ public static class UndoVaultService
             {
                 Directory.Delete(runDir, recursive: true);
             }
+
+            return !Directory.Exists(runDir);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             // Rollback cleanup is best effort; a leftover run with no
             // manifest is invisible to LoadRuns.
+            return false;
         }
     }
 

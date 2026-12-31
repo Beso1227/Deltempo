@@ -289,8 +289,20 @@ public partial class CleanerService
                 }
             }, ct);
         }
+        catch (OperationCanceledException)
+        {
+            UiInvoke(() =>
+            {
+                folder.IsScanning = false;
+                folder.StatusMessage = "Scan Cancelled";
+            });
+            throw;
+        }
         finally
         {
+            // Task.Run(ct) can skip its delegate entirely when the token is already
+            // cancelled; reset the UI flag on every exit path.
+            UiInvoke(() => folder.IsScanning = false);
             LiveDiagnostics.Event("scan", "end", new
             {
                 id = folder.Id,
@@ -350,14 +362,48 @@ public partial class CleanerService
 
 
 
-    public async Task<(long freedBytes, int filesDeleted, int foldersDeleted, int filesSkipped, int filesFailed)> CleanFolderAsync(
+    public Task<(long freedBytes, int filesDeleted, int foldersDeleted, int filesSkipped, int filesFailed)> CleanFolderAsync(
         TargetFolderInfo folder,
         bool safeMode24Hours,
         Action<string, LogLevel> logAction,
         Action<double> progressReport,
         CancellationToken ct)
     {
+        return CleanFolderAsync(folder, safeMode24Hours, logAction, progressReport, ct, volumeRoot: null);
+    }
+
+    /// <summary>
+    /// Volume-scoped overload used by AI Clean. When <paramref name="volumeRoot"/> is
+    /// non-null every resolved directory and every planned path must stay on that drive,
+    /// and non-folder/service scopes (Recycle Bin, restore points, DISM component store,
+    /// driver packages, orphaned app folders, non-shield scopes) are refused outright.
+    /// Existing callers keep the unscoped overload above unchanged.
+    /// </summary>
+    public async Task<(long freedBytes, int filesDeleted, int foldersDeleted, int filesSkipped, int filesFailed)> CleanFolderAsync(
+        TargetFolderInfo folder,
+        bool safeMode24Hours,
+        Action<string, LogLevel> logAction,
+        Action<double> progressReport,
+        CancellationToken ct,
+        string? volumeRoot,
+        IReadOnlySet<string>? confirmedFilePaths = null,
+        bool? sendToRecycleBinOverride = null,
+        IReadOnlyDictionary<string, PlannedFileAction>? confirmedActions = null)
+    {
         ArgumentNullException.ThrowIfNull(folder);
+
+        string? scopedVolumeRoot = null;
+        if (volumeRoot is not null)
+        {
+            if (!VolumeScopePolicy.TryNormalizeVolumeRoot(volumeRoot, out scopedVolumeRoot) ||
+                CleaningScopePolicy.IsNonVolumeFolderScope(folder) ||
+                !folder.IsSafeModeEligible)
+            {
+                logAction?.Invoke($"Volume-scoped cleanup refused for '{folder.Id}': scope is not eligible for a single-volume run.", LogLevel.Warning);
+                folder.StatusMessage = "Not eligible for volume-scoped cleanup";
+                return (0, 0, 0, 0, 0);
+            }
+        }
 
         folder.IsCleaning = true;
         folder.StatusMessage = "Cleaning...";
@@ -400,21 +446,53 @@ public partial class CleanerService
                         {
                             // Measure what actually left: files still held open by a
                             // running app survive an "empty" and keep their blocks, so
-                            // the pre-clean size is a claim, not a result.
-                            ScanRecycleBin(folder, (m, l) => { });
-                            freedBytes = Math.Max(0, initialSize - folder.SizeBytes);
-                            filesDeleted = Math.Max(0, initialCount - folder.FileCount);
-                            UiInvoke(() => folder.StatusMessage = freedBytes > 0 ? "Emptied successfully" : "Empty");
-                            logAction($"Emptied Recycle Bin: {TargetFolderInfo.FormatBytes(freedBytes)} reclaimed", LogLevel.Success);
+                            // the pre-clean size is a claim, not a result. A failed
+                            // verification must never be reported as the full initial size.
+                            if (TryQueryRecycleBinInfo(out long remainingSize, out int remainingCount))
+                            {
+                                freedBytes = Math.Max(0, initialSize - remainingSize);
+                                filesDeleted = Math.Max(0, initialCount - remainingCount);
+                                UiInvoke(() =>
+                                {
+                                    folder.SizeBytes = remainingSize;
+                                    folder.FileCount = remainingCount;
+                                    folder.FolderCount = 0;
+                                    folder.StatusMessage = freedBytes > 0 ? "Emptied successfully" : "Empty";
+                                });
+                                logAction($"Emptied Recycle Bin: {TargetFolderInfo.FormatBytes(freedBytes)} reclaimed", LogLevel.Success);
+                            }
+                            else
+                            {
+                                UiInvoke(() =>
+                                {
+                                    folder.StatusMessage = "Emptied (could not verify)";
+                                    folder.HasError = true;
+                                    folder.ErrorMessage = "Recycle Bin emptied but its size could not be verified.";
+                                });
+                                logAction("Emptied Recycle Bin but could not verify the result.", LogLevel.Warning);
+                            }
                         }
                         else
                         {
-                            UiInvoke(() => folder.StatusMessage = "Empty");
+                            filesFailed++;
+                            UiInvoke(() =>
+                            {
+                                folder.StatusMessage = "Error emptying";
+                                folder.HasError = true;
+                                folder.ErrorMessage = $"SHEmptyRecycleBin failed (0x{hresult:X8}).";
+                            });
+                            logAction($"Error emptying Recycle Bin: SHEmptyRecycleBin returned 0x{hresult:X8}", LogLevel.Error);
                         }
                     }
                     catch (Exception ex)
                     {
-                        UiInvoke(() => folder.StatusMessage = "Error emptying");
+                        filesFailed++;
+                        UiInvoke(() =>
+                        {
+                            folder.StatusMessage = "Error emptying";
+                            folder.HasError = true;
+                            folder.ErrorMessage = ex.Message;
+                        });
                         logAction($"Error emptying Recycle Bin: {ex.Message}", LogLevel.Error);
                     }
                     finally
@@ -437,9 +515,20 @@ public partial class CleanerService
                             UiInvoke(() => folder.FileCount = 0);
                             UiInvoke(() => folder.StatusMessage = $"Reclaimed: {TargetFolderInfo.FormatBytes(reclaimed)}");
                         }
-                        else
+                        else if (ok)
                         {
                             UiInvoke(() => folder.StatusMessage = "Preserved Latest / Clean");
+                        }
+                        else
+                        {
+                            filesFailed++;
+                            UiInvoke(() =>
+                            {
+                                folder.StatusMessage = "Error";
+                                folder.HasError = true;
+                                folder.ErrorMessage = msg;
+                            });
+                            logAction($"Error cleaning restore points: {msg}", LogLevel.Warning);
                         }
                     }
                     catch (Exception ex)
@@ -619,10 +708,15 @@ public partial class CleanerService
                 }
 
                 var directoriesToClean = ResolveDirectoriesForFolder(folder);
+                if (scopedVolumeRoot is not null)
+                {
+                    directoriesToClean = VolumeScopePolicy
+                        .FilterDirectoriesForVolume(directoriesToClean, scopedVolumeRoot);
+                }
 
                 // Use the authoritative CleanupPlanner → CleanupExecutor path
                 bool applyShield = safeMode24Hours && folder.IsSafeModeEligible;
-                bool sendToRecycle = SettingsService.Current.SendToRecycleBin;
+                bool sendToRecycle = sendToRecycleBinOverride ?? SettingsService.Current.SendToRecycleBin;
 
                 // Phase timing. A cleanup that takes minutes must be able to say WHERE the
                 // minutes went - without this, a slow run is indistinguishable from a
@@ -640,7 +734,10 @@ public partial class CleanerService
                     category: folder.Category,
                     apply24HourShield: applyShield,
                     sendToRecycleBin: sendToRecycle,
-                    ct: ct);
+                    ct: ct,
+                    volumeRoot: scopedVolumeRoot,
+                    allowedFilePaths: confirmedFilePaths,
+                    confirmedActions: confirmedActions);
                 planMs = phaseWatch.Elapsed.TotalMilliseconds;
 
                 // Explain a zero-byte result instead of leaving it as a silent dead end.
@@ -676,6 +773,10 @@ public partial class CleanerService
                 double purgeStart = phaseWatch.Elapsed.TotalMilliseconds;
                 var candidateDirs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                 bool aggressivePrune = SettingsService.Current.AggressiveEmptyFolderPrune;
+                var canonicalTargetRoots = directoriesToClean
+                    .Select(PathSecurity.NormalizeCanonicalPath)
+                    .Where(p => !string.IsNullOrEmpty(p))
+                    .ToList();
 
                 if (txResult.AffectedParentDirectories.Count > 0 && !aggressivePrune)
                 {
@@ -684,20 +785,16 @@ public partial class CleanerService
                         var current = parentDir;
                         while (!string.IsNullOrEmpty(current))
                         {
-                            bool isInsideTarget = false;
-                            foreach (var targetPath in directoriesToClean)
-                            {
-                                if (current.StartsWith(targetPath, StringComparison.OrdinalIgnoreCase) &&
-                                    !current.Equals(targetPath.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase))
-                                {
-                                    isInsideTarget = true;
-                                    break;
-                                }
-                            }
+                            string canonicalCurrent = PathSecurity.NormalizeCanonicalPath(current);
+                            if (string.IsNullOrEmpty(canonicalCurrent)) break;
+
+                            bool isInsideTarget = canonicalTargetRoots.Any(root =>
+                                PathSecurity.IsSubpathOfCanonical(canonicalCurrent, root) &&
+                                !string.Equals(canonicalCurrent, root, StringComparison.OrdinalIgnoreCase));
 
                             if (!isInsideTarget) break;
 
-                            candidateDirs.Add(current);
+                            candidateDirs.Add(canonicalCurrent);
 
                             try
                             {
@@ -760,11 +857,26 @@ public partial class CleanerService
                 // would break that order: a parent tried before its child still exists is
                 // not empty, so it would be skipped and never revisited - and the folder
                 // count the user sees would silently drop.
-                foreach (var dirPath in candidateDirs.OrderByDescending(p => p.Length))
+                foreach (var rawDirPath in candidateDirs.OrderByDescending(p => p.Length))
                 {
                     if (ct.IsCancellationRequested) break;
                     try
                     {
+                        string dirPath = PathSecurity.NormalizeCanonicalPath(rawDirPath);
+                        if (string.IsNullOrEmpty(dirPath)) continue;
+
+                        // Never trust the lexical candidate: it must still be contained
+                        // under an approved target root and have no junction/symlink on
+                        // any component right before the unlink.
+                        if (!canonicalTargetRoots.Any(root =>
+                                PathSecurity.IsSubpathOfCanonical(dirPath, root) &&
+                                !string.Equals(dirPath, root, StringComparison.OrdinalIgnoreCase)))
+                        {
+                            continue;
+                        }
+
+                        if (PathSecurity.HasReparsePointComponent(dirPath)) continue;
+
                         var dirInfo = new DirectoryInfo(dirPath);
                         if (!dirInfo.Exists) continue;
 
@@ -889,8 +1001,20 @@ public partial class CleanerService
                 UiInvoke(() => folder.IsCleaning = false);
             }, ct);
         }
+        catch (OperationCanceledException)
+        {
+            UiInvoke(() =>
+            {
+                folder.IsCleaning = false;
+                folder.StatusMessage = "Cancelled";
+            });
+            throw;
+        }
         finally
         {
+            // Task.Run(ct) can skip its delegate (or the delegate can throw) before any
+            // branch clears the flag; never leave the folder shown as "Cleaning...".
+            UiInvoke(() => folder.IsCleaning = false);
             LiveDiagnostics.Event("clean", "end", new
             {
                 id = folder.Id,
@@ -951,6 +1075,12 @@ public partial class CleanerService
             if (WinTempCleaner.Core.Safety.PathSecurity.HasPathTraversalSequences(root))
             {
                 System.Diagnostics.Trace.WriteLine($"[Deltempo] Rulepack root rejected (traversal): '{root}'");
+                continue;
+            }
+
+            if (WinTempCleaner.Core.Safety.PathSecurity.HasReparsePointComponent(canonical))
+            {
+                System.Diagnostics.Trace.WriteLine($"[Deltempo] Rulepack root rejected (crosses a junction/symlink): '{root}'");
                 continue;
             }
 

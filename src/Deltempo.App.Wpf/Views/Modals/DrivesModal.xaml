@@ -1,4 +1,4 @@
-<UserControl x:Class="WinTempCleaner.Views.Modals.DrivesModal"
+﻿<UserControl x:Class="WinTempCleaner.Views.Modals.DrivesModal"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
@@ -216,7 +216,7 @@
                                                                    Foreground="{Binding StatusBrush}"
                                                                    HorizontalAlignment="Right"/>
                                                         <TextBlock Text="sequential read"
-                                                                   FontSize="9.5"
+                                                                   FontSize="{DynamicResource TextSizeMicro}"
                                                                    Foreground="{DynamicResource TextMutedBrush}"
                                                                    HorizontalAlignment="Right"/>
                                                     </StackPanel>
@@ -228,7 +228,7 @@
                                                                    Foreground="{DynamicResource TextHighBrush}"
                                                                    HorizontalAlignment="Right"/>
                                                         <TextBlock Text="sequential write"
-                                                                   FontSize="9.5"
+                                                                   FontSize="{DynamicResource TextSizeMicro}"
                                                                    Foreground="{DynamicResource TextMutedBrush}"
                                                                    HorizontalAlignment="Right"/>
                                                     </StackPanel>

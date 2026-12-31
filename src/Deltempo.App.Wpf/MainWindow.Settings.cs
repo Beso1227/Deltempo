@@ -412,6 +412,7 @@ public partial class MainWindow
             s.MemoryAutoOptimizeIntervalHours = defaults.MemoryAutoOptimizeIntervalHours;
             s.MemoryAutoOptimizeFreeRamThresholdPercent = defaults.MemoryAutoOptimizeFreeRamThresholdPercent;
             s.EnableOnlineAiSafety = defaults.EnableOnlineAiSafety;
+            s.AiCleanConsentGranted = defaults.AiCleanConsentGranted;
             s.AutoQueryAiForLargeFiles = defaults.AutoQueryAiForLargeFiles;
             s.AiProvider = defaults.AiProvider;
             s.AiApiKey = defaults.AiApiKey;
@@ -449,7 +450,7 @@ public partial class MainWindow
 
     private async Task CleanSafeFromTrayAsync()
     {
-        if (_isBusy) return;
+        if (_isBusy || IsAiCleanBusy) return;
         SelectSafeOnlyButton_Click(this, new RoutedEventArgs());
         await ExecuteCleanupAsync();
     }
@@ -525,6 +526,7 @@ public partial class MainWindow
         string aiModel = SelectedAiModelId();
         bool aiEnabled = SettingsEnableAiCheckBox?.IsChecked == true;
         bool autoQueryAi = SettingsAutoQueryAiCheckBox?.IsChecked == true;
+        bool aiCleanConsent = SettingsAiCleanConsentCheckBox?.IsChecked == true;
 
         var aiIssues = AiSettingsValidator.Validate(
             aiProvider,
@@ -620,6 +622,7 @@ public partial class MainWindow
 
             s.EnableOnlineAiSafety = aiEnabled;
             s.AutoQueryAiForLargeFiles = aiEnabled && autoQueryAi;
+            s.AiCleanConsentGranted = aiCleanConsent;
             s.AiProvider = aiProvider;
             s.AiModelName = aiModel;
             s.AiOllamaEndpoint = aiOllamaEndpoint;
@@ -1171,6 +1174,12 @@ public partial class MainWindow
                     settings.AutoQueryAiForLargeFiles && settings.EnableOnlineAiSafety;
             }
 
+            if (SettingsAiCleanConsentCheckBox != null)
+            {
+                // Separate opt-in from the online file-intelligence switch.
+                SettingsAiCleanConsentCheckBox.IsChecked = settings.AiCleanConsentGranted;
+            }
+
             SelectAiProvider(string.IsNullOrWhiteSpace(settings.AiProvider) ? "BuiltIn" : settings.AiProvider);
             _lastAiProvider = SelectedAiProviderId();
 
@@ -1260,6 +1269,14 @@ public partial class MainWindow
             SettingsAutoQueryAiCheckBox.ToolTip = enabled
                 ? "Ask the selected provider about unverified large files after a scan"
                 : "Turn on online file intelligence first";
+        }
+        if (SettingsAiCleanConsentCheckBox != null)
+        {
+            // AI Clean narration is also gated on the master switch (and on this consent).
+            SettingsAiCleanConsentCheckBox.IsEnabled = enabled;
+            SettingsAiCleanConsentCheckBox.ToolTip = enabled
+                ? LocalizationService.Get("AiCleanSettingsConsentHint")
+                : LocalizationService.Get("AiCleanSettingsConsentNeedsOnline");
         }
 
         if (SettingsAiApiKeyPasswordBox != null) SettingsAiApiKeyPasswordBox.IsEnabled = enabled;

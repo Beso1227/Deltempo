@@ -18,6 +18,7 @@ public class DeepCleanResult
     public int FilesDeleted { get; set; }
     public int FoldersDeleted { get; set; }
     public int FilesSkipped { get; set; }
+    public int FilesFailed { get; set; }
     public int CategoriesProcessed { get; set; }
     public bool DismCleaned { get; set; }
     public bool RestorePointsCleaned { get; set; }
@@ -243,6 +244,7 @@ public static class DeepCleanEngine
             result.FilesDeleted += files;
             result.FoldersDeleted += folders;
             result.FilesSkipped += skipped;
+            result.FilesFailed += failed;
         }
 
         if (ct.IsCancellationRequested) return result;
@@ -301,7 +303,10 @@ public static class DeepCleanEngine
         sw.Stop();
         result.Duration = sw.Elapsed;
 
-        result.SummaryHighlights.Insert(0, $"💾 Total Disk Space Reclaimed: {result.FormattedDiskFreed} ({result.FilesDeleted:N0} files deleted)");
+        string failedSuffix = result.FilesFailed > 0
+            ? $", {result.FilesFailed:N0} failed"
+            : string.Empty;
+        result.SummaryHighlights.Insert(0, $"💾 Total Disk Space Reclaimed: {result.FormattedDiskFreed} ({result.FilesDeleted:N0} files deleted{failedSuffix})");
 
         Report("Complete", 1.0, $"1-Click Deep Clean completed! Reclaimed {result.FormattedDiskFreed} disk and {result.FormattedRamFreed} RAM.");
 

@@ -2,6 +2,7 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Threading.Channels;
 using Microsoft.Win32.SafeHandles;
+using WinTempCleaner.Core.Safety;
 
 namespace WinTempCleaner.Core.Scanning;
 
@@ -120,6 +121,13 @@ public static class NativeFileScanner
         if (string.IsNullOrWhiteSpace(rootDirectory))
             return;
 
+        // Never follow a reparse point anywhere on the root path (root itself or an
+        // ancestor). Enumeration-time skips only cover discovered children, so a junction
+        // root would otherwise make the scanner emit target files under the link's lexical
+        // path - which passes every downstream containment check.
+        if (PathSecurity.HasReparsePointComponent(rootDirectory))
+            return;
+
         if (!Directory.Exists(rootDirectory))
         {
             // Single-file root (e.g. C:\Windows\MEMORY.DMP, targeted by the dumps
@@ -128,15 +136,12 @@ public static class NativeFileScanner
             if (File.Exists(rootDirectory))
             {
                 var fi = new FileInfo(rootDirectory);
-                if ((fi.Attributes & FileAttributes.ReparsePoint) == 0)
-                {
-                    fileCallback(new DiscoveredFileItem(
-                        FullPath: fi.FullName,
-                        FileName: fi.Name,
-                        SizeBytes: fi.Length,
-                        LastWriteTimeUtc: fi.LastWriteTimeUtc,
-                        Attributes: fi.Attributes));
-                }
+                fileCallback(new DiscoveredFileItem(
+                    FullPath: fi.FullName,
+                    FileName: fi.Name,
+                    SizeBytes: fi.Length,
+                    LastWriteTimeUtc: fi.LastWriteTimeUtc,
+                    Attributes: fi.Attributes));
             }
             return;
         }
@@ -227,11 +232,16 @@ public static class NativeFileScanner
             {
                 ScanDirectory(rootDirectory, item =>
                 {
-                    // Synchronously write with wait to respect backpressure
+                    // Synchronously write with wait to respect backpressure. A closed
+                    // reader makes WaitToWriteAsync return false, which must stop the
+                    // producer instead of spinning forever on TryWrite.
                     while (!channel.Writer.TryWrite(item))
                     {
-                        if (ct.IsCancellationRequested) break;
-                        channel.Writer.WaitToWriteAsync(ct).AsTask().GetAwaiter().GetResult();
+                        if (ct.IsCancellationRequested) return;
+                        if (!channel.Writer.WaitToWriteAsync(ct).AsTask().GetAwaiter().GetResult())
+                        {
+                            throw new OperationCanceledException("Enumeration consumer is no longer reading.");
+                        }
                     }
                 }, ct, recurse);
             }
@@ -260,7 +270,8 @@ public static class NativeFileScanner
     {
         long totalBytes = 0;
         int fileCount = 0;
-        var topList = new List<DiscoveredFileItem>(topFileCount + 1);
+        int topLimit = Math.Max(0, topFileCount);
+        var topList = new List<DiscoveredFileItem>(topLimit + 1);
 
         ScanDirectory(rootDirectory, item =>
         {
@@ -270,11 +281,14 @@ public static class NativeFileScanner
             totalBytes += item.SizeBytes;
             fileCount++;
 
+            if (topLimit == 0)
+                return;
+
             // Maintain top file list
-            if (topList.Count < topFileCount)
+            if (topList.Count < topLimit)
             {
                 topList.Add(item);
-                if (topList.Count == topFileCount)
+                if (topList.Count == topLimit)
                 {
                     topList.Sort((a, b) => b.SizeBytes.CompareTo(a.SizeBytes));
                 }

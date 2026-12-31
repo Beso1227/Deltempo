@@ -2,54 +2,28 @@
 
 ## Read this first
 
-`PROJECT_MAP.md` (repository root) is the map: the four projects, the seven layers,
-the entry points, the invariants that must not be broken, and the gate commands.
-Read it before your first grep.
+- `PROJECT_MAP.md` — the map: projects, layers, entry points, invariants, gate commands, and the change-impact table. Read it before your first grep.
+- `CONTEXT.md` — canonical domain vocabulary.
+- `codegraph_codegraph_explore` (MCP) — first stop for structural questions: locate code, symbols, call paths, blast radius. After editing source, run `codegraph sync` (CLI is in the opencode config). If CodeGraph is unavailable, grep/glob and read the source.
 
-## Structural questions: read the source
-
-This checkout contains only tracked source. There is no generated knowledge graph,
-architecture HTML or local memory store to query, so do not rely on one.
+## Routing
 
 | Question | Use |
 | --- | --- |
-| Where is X, what is in file Y, which layer owns it | `grep`/`glob`, then the layer table in `PROJECT_MAP.md` |
-| What does this symbol/file connect to | `grep` for the symbol and read the connected files |
-| What a domain word means here | `CONTEXT.md` |
+| Where is X, what is in file Y, what connects to it, what breaks if I change it | `codegraph_codegraph_explore` |
+| Which project/layer owns X, entry points, gate commands, invariants | `PROJECT_MAP.md` |
+| What does a domain word mean here | `CONTEXT.md` |
+| Will my staged files pass the commit hook | `scripts/check_gitignore_hygiene.js` |
 
-`PROJECT_MAP.md` names the projects, layers, entry points and invariants. For anything
-else, read the file you are about to edit.
+For anything else, read the file you are about to edit.
 
 ## Non-negotiables
 
-- **Never weaken the safety layer.** `ProtectionPolicy` is a denylist: every change
-  adds a refusal, never an exception. Recursive deletes consult
-  `TryGetProtectedDescendant` first.
-- **Bump the published test count everywhere at once** (README badge + prose, its 8
-  translations, `SECURITY.md`, `docs/ai-catalog.json`, `docs/llms.txt`,
-  `docs/llms-full.txt`, `docs/index.html`, changelog current card).
-  `DocumentationConsistencyTests` fails on any drift.
-- **Gate order:** `dotnet build deltempo.sln -c Release` → `dotnet format
-  deltempo.sln --verify-no-changes --no-restore` → build the test project and run
-  `Deltempo.Tests.exe` (never `dotnet test`).
-- **Gitignore hygiene before every commit and push.** The pre-commit hook runs
-  `scripts/check_gitignore_hygiene.js`: staged files matching junk patterns
-  (build output, logs, keys, binaries, temp detritus — the list lives in that
-  script) block the commit, and untracked junk that is not yet gitignored
-  prints a warning naming the `.gitignore` hole. CI re-checks every tracked
-  file. Never bypass it with `--no-verify` to smuggle junk past; if it blocks,
-  fix `.gitignore` or remove the files. New junk classes get a pattern in the
-  script (single source of truth), never an ad-hoc ignore.
-- **`docs/` is published to the site.** Keep notes, drafts and scratch outside the
-  repository (for example in your temp directory); never put them in `docs/` or in
-  tracked paths.
-- Do not commit or push anything unless the user asks for it. Do not rewrite
-  published history, version numbers or release claims as a side effect of another
-  task.
-- **Every plan appears in Plannotator.** In plan mode, use `submit_plan` if the
-  tool is offered; otherwise call the `plannotator` tool with `action: "last"`
-  after presenting the plan. For a plan saved to a file, use `action: "annotate"`
-  with that path. End the turn after opening and wait for the reviewer's feedback.
+- **Obey the invariants.** The safety layer, version location, published test count, format scope, test runner and `docs/` rule live in `PROJECT_MAP.md#invariants`; read them before changing code or docs.
+- **Gitignore hygiene before every commit and push.** The pre-commit hook runs `scripts/check_gitignore_hygiene.js`: staged files matching junk patterns block the commit, and untracked junk that is not yet gitignored prints a warning naming the `.gitignore` hole. CI re-checks every tracked file. Never bypass it with `--no-verify`; if it blocks, fix `.gitignore` or remove the files. New junk classes get a pattern in the script (single source of truth), never an ad-hoc ignore.
+- **`docs/` is published to the site.** Keep notes, drafts and scratch outside the repository (for example in your temp directory); never put them in `docs/` or in tracked paths.
+- Do not commit or push anything unless the user asks for it. Do not rewrite published history, version numbers or release claims as a side effect of another task.
+- **Every plan appears in Plannotator.** If the `submit_plan` tool is offered in plan mode, use it; otherwise call the `plannotator` tool with `action: "last"` after presenting the plan. For a plan saved to a file, use `action: "annotate"` with that path. End the turn after opening and wait for the reviewer's feedback.
 
 <!-- lean-ctx -->
 ## lean-ctx

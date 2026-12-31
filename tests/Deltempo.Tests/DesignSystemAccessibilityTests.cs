@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
@@ -10,12 +11,13 @@ namespace Deltempo.Tests;
 /// Guards the UI quality bar the design tokens and shell XAML are supposed to hold:
 /// readable contrast, a type scale with a legibility floor, and accessible hit targets.
 ///
-/// These assert against the real resource files and the real MainWindow.xaml, so a future
-/// palette tweak or an ad-hoc FontSize cannot silently regress accessibility.
+/// These assert against the real resource files and every WPF XAML view/modal discovered
+/// on disk, so a future palette tweak, new modal or ad-hoc FontSize cannot silently
+/// regress accessibility.
 /// </summary>
 public class DesignSystemAccessibilityTests
 {
-    private static string ReadRepoFile(string relative)
+    private static string RepoRoot()
     {
         // Walk up from the test assembly to the repository root.
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
@@ -23,7 +25,36 @@ public class DesignSystemAccessibilityTests
             dir = dir.Parent;
 
         Assert.NotNull(dir);
-        return File.ReadAllText(Path.Combine(dir!.FullName, relative));
+        return dir!.FullName;
+    }
+
+    private static string ReadRepoFile(string relative) =>
+        File.ReadAllText(Path.Combine(RepoRoot(), relative));
+
+    /// <summary>
+    /// The shell resources plus every modal XAML file discovered on disk. Used as
+    /// [MemberData] so a newly added modal is covered automatically instead of relying on
+    /// a hand-maintained InlineData list. Separate windows (CrashReportWindow, DiskMapWindow)
+    /// assign their button text from code-behind and are not part of the modal surface.
+    /// </summary>
+    public static IEnumerable<object[]> UiXamlFiles()
+    {
+        string root = RepoRoot();
+        string appDir = Path.Combine(root, "src", "Deltempo.App.Wpf");
+        string modalsDir = Path.Combine(appDir, "Views", "Modals");
+
+        var files = new List<string>
+        {
+            Path.Combine(appDir, "App.xaml"),
+            Path.Combine(appDir, "MainWindow.xaml")
+        };
+        files.AddRange(Directory.EnumerateFiles(modalsDir, "*.xaml", SearchOption.TopDirectoryOnly));
+        files.Sort(StringComparer.OrdinalIgnoreCase);
+
+        foreach (string path in files)
+        {
+            yield return new object[] { Path.GetRelativePath(root, path).Replace('\\', '/') };
+        }
     }
 
     // ------------------------------------------------------------------
@@ -143,15 +174,33 @@ public class DesignSystemAccessibilityTests
         Assert.True(Value("TextSizeCaption") >= 11);
     }
 
+    [Fact]
+    public void UiXamlFiles_DiscoversEveryModalIncludingAiClean()
+    {
+        string[] files = UiXamlFiles().Select(row => (string)row[0]).ToArray();
+
+        Assert.NotEmpty(files);
+        Assert.Contains("src/Deltempo.App.Wpf/MainWindow.xaml", files);
+        Assert.Contains("src/Deltempo.App.Wpf/App.xaml", files);
+        Assert.Contains("src/Deltempo.App.Wpf/Views/Modals/AiCleanModal.xaml", files);
+        Assert.Contains("src/Deltempo.App.Wpf/Views/Modals/DrivesModal.xaml", files);
+        Assert.Contains("src/Deltempo.App.Wpf/Views/Modals/SystemRepairModal.xaml", files);
+        Assert.DoesNotContain(files, f => f.Contains("/bin/", StringComparison.OrdinalIgnoreCase) ||
+                                          f.Contains("/obj/", StringComparison.OrdinalIgnoreCase));
+
+        string[] discoveredModals = files
+            .Where(f => f.StartsWith("src/Deltempo.App.Wpf/Views/Modals/", StringComparison.Ordinal))
+            .ToArray();
+        string[] onDiskModals = Directory
+            .EnumerateFiles(Path.Combine(RepoRoot(), "src", "Deltempo.App.Wpf", "Views", "Modals"), "*.xaml")
+            .Select(p => "src/Deltempo.App.Wpf/Views/Modals/" + Path.GetFileName(p))
+            .OrderBy(p => p, StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+        Assert.Equal(onDiskModals, discoveredModals);
+    }
+
     [Theory]
-    [InlineData("src/Deltempo.App.Wpf/MainWindow.xaml")]
-    [InlineData("src/Deltempo.App.Wpf/App.xaml")]
-    [InlineData(@"src\Deltempo.App.Wpf\Views\Modals\SystemRepairModal.xaml")]
-    [InlineData(@"src\Deltempo.App.Wpf\Views\Modals\AppUninstallModal.xaml")]
-    [InlineData(@"src\Deltempo.App.Wpf\Views\Modals\ForceDeleteModal.xaml")]
-    [InlineData(@"src\Deltempo.App.Wpf\Views\Modals\MemoryOptimizerModal.xaml")]
-    [InlineData(@"src\Deltempo.App.Wpf\Views\Modals\LockedFilesModal.xaml")]
-    [InlineData(@"src\Deltempo.App.Wpf\Views\Modals\AppDataFootprintModal.xaml")]
+    [MemberData(nameof(UiXamlFiles))]
     public void NoUiFile_UsesIllegibleFontSizes(string file)
     {
         string xaml = ReadRepoFile(file);
@@ -173,14 +222,14 @@ public class DesignSystemAccessibilityTests
     // ------------------------------------------------------------------
 
     [Theory]
-    [InlineData("src/Deltempo.App.Wpf/MainWindow.xaml")]
-    [InlineData(@"src\Deltempo.App.Wpf\Views\Modals\AppUninstallModal.xaml")]
-    [InlineData(@"src\Deltempo.App.Wpf\Views\Modals\ForceDeleteModal.xaml")]
-    [InlineData(@"src\Deltempo.App.Wpf\Views\Modals\LockedFilesModal.xaml")]
-    [InlineData(@"src\Deltempo.App.Wpf\Views\Modals\AppDataFootprintModal.xaml")]
+    [MemberData(nameof(UiXamlFiles))]
     public void EveryButton_HasTextOrAccessibleName(string file)
     {
         string xaml = ReadRepoFile(file);
+        // A localized screen-reader name may be set from code-behind in ApplyLocalization
+        // instead of a hardcoded XAML literal; treat that as a real accessible name too.
+        string codeBehindPath = Path.Combine(RepoRoot(), file + ".cs");
+        string codeBehind = File.Exists(codeBehindPath) ? File.ReadAllText(codeBehindPath) : string.Empty;
 
         var unnamed = Regex.Matches(xaml, @"<Button\b.*?(?:/>|</Button>)", RegexOptions.Singleline)
             .Select(m => m.Value)
@@ -190,7 +239,15 @@ public class DesignSystemAccessibilityTests
                 bool hasName = b.Contains("AutomationProperties.Name", StringComparison.Ordinal);
                 bool hasText = Regex.IsMatch(b, "<TextBlock[^>]*\\sText=\"[A-Za-z0-9]") ||
                                Regex.IsMatch(b, "Content=\"[A-Za-z0-9]");
-                return !hasName && !hasText;
+                if (hasName || hasText)
+                {
+                    return false;
+                }
+
+                string name = Regex.Match(b, "x:Name=\"([A-Za-z0-9_]+)\"").Groups[1].Value;
+                return !Regex.IsMatch(
+                    codeBehind,
+                    $@"AutomationProperties\.SetName\(\s*{Regex.Escape(name)}\s*,");
             })
             .Select(b => Regex.Match(b, "x:Name=\"([A-Za-z0-9_]+)\"").Groups[1].Value)
             .ToList();

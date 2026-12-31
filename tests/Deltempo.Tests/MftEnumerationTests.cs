@@ -38,7 +38,7 @@ public class MftEnumerationTests : IDisposable
     {
         string missing = Path.Combine(_sandboxDir, "nope");
 
-        bool ok = MftEnumerationService.TryScanFolder(missing, out var snapshot, out string reason);
+        bool ok = MftEnumerationService.TryScanFolder(missing, out var snapshot, out string reason, TestContext.Current.CancellationToken);
 
         Assert.False(ok);
         Assert.Null(snapshot);
@@ -51,7 +51,7 @@ public class MftEnumerationTests : IDisposable
         string file = Path.Combine(_sandboxDir, "x.bin");
         File.WriteAllBytes(file, new byte[10]);
 
-        bool ok = MftEnumerationService.TryScanFolder(_sandboxDir, out _, out string reason);
+        bool ok = MftEnumerationService.TryScanFolder(_sandboxDir, out _, out string reason, TestContext.Current.CancellationToken);
 
         if (ElevationService.IsRunAsAdmin())
         {
@@ -79,7 +79,7 @@ public class MftEnumerationTests : IDisposable
         File.WriteAllBytes(Path.Combine(sub, "b.bin"), new byte[222]);
 
         var classic = await FolderScanHistoryService.ScanFolderAsync(_sandboxDir, cancellationToken: TestContext.Current.CancellationToken);
-        bool ok = MftEnumerationService.TryScanFolder(_sandboxDir, out var turbo, out string reason);
+        bool ok = MftEnumerationService.TryScanFolder(_sandboxDir, out var turbo, out string reason, TestContext.Current.CancellationToken);
 
         if (!ok)
         {

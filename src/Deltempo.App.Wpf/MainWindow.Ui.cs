@@ -5,6 +5,7 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Input;
@@ -147,7 +148,19 @@ public partial class MainWindow
         HeroSubtext.Text = LocalizationService.Get("HeroScanSubtext");
         HeroScanBtnText.Text = LocalizationService.Get("HeroScanNow");
         HeroOneClickBtnText.Text = LocalizationService.Get("HeroOneClick");
+        HeroAiCleanBtnText.Text = LocalizationService.Get("AiCleanButton");
         HeroGameBoostBtnText.Text = LocalizationService.Get("HeroGameBoost");
+        SettingsAiCleanConsentLabel.Text = LocalizationService.Get("AiCleanSettingsConsentLabel");
+        SettingsAiCleanConsentHint.Text = LocalizationService.Get("AiCleanSettingsConsentHint");
+        if (SettingsAiCleanConsentCheckBox != null)
+        {
+            AutomationProperties.SetName(
+                SettingsAiCleanConsentCheckBox,
+                LocalizationService.Get("AiCleanSettingsConsentLabel"));
+            SettingsAiCleanConsentCheckBox.ToolTip = SettingsAiCleanConsentCheckBox.IsEnabled
+                ? LocalizationService.Get("AiCleanSettingsConsentHint")
+                : LocalizationService.Get("AiCleanSettingsConsentNeedsOnline");
+        }
         HeroWinUtilBtnText.Text = LocalizationService.Get("HeroWinUtil");
         DriveTelemetryLargeFilesText.Text = LocalizationService.Get("DriveLargeFiles");
         DrivesHealthBtnText.Text = LocalizationService.Get("DrivesHealth");

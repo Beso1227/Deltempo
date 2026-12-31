@@ -759,7 +759,7 @@ public static class SystemRepairService
                     Success = false,
                     ExitCode = -1,
                     Output = outputBuilder.ToString(),
-                    ErrorMessage = "Operation cancelled by user.",
+                    ErrorMessage = "Operation cancelled.",
                     ExecutionTimeMs = sw.ElapsedMilliseconds,
                     Tool = tool
                 };
@@ -791,7 +791,7 @@ public static class SystemRepairService
                     catch { }
 
                     sw.Stop();
-                    string reason = ct.IsCancellationRequested ? "Operation cancelled by user." : $"Operation timed out after {timeout?.TotalMinutes ?? 0:F0} minutes.";
+                    string reason = ct.IsCancellationRequested ? "Operation cancelled." : $"Operation timed out after {timeout?.TotalMinutes ?? 0:F0} minutes.";
                     return new RepairExecutionResult
                     {
                         Success = false,

@@ -18,9 +18,28 @@ public static class CleanupPlanner
         string category = "General",
         bool apply24HourShield = true,
         bool sendToRecycleBin = false,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        string? volumeRoot = null,
+        IReadOnlySet<string>? allowedFilePaths = null,
+        IReadOnlyDictionary<string, PlannedFileAction>? confirmedActions = null)
     {
         ArgumentNullException.ThrowIfNull(directories);
+
+        // Optional drive-volume containment for volume-scoped runs (AI Clean). An invalid
+        // root fails closed: the planner emits an empty plan instead of scanning any path.
+        string? scopedVolumeRoot = null;
+        if (volumeRoot is not null)
+        {
+            if (!VolumeScopePolicy.TryNormalizeVolumeRoot(volumeRoot, out scopedVolumeRoot))
+            {
+                return new CleanupPlan
+                {
+                    ScopeId = scopeId,
+                    ScopeName = scopeName,
+                    Actions = new List<PlannedFileAction>()
+                };
+            }
+        }
 
         using var operation = LiveDiagnostics.BeginOperation("plan");
 
@@ -41,6 +60,12 @@ public static class CleanupPlanner
 
             string canonicalDir = PathSecurity.NormalizeCanonicalPath(dir);
             if (string.IsNullOrEmpty(canonicalDir)) continue;
+
+            if (scopedVolumeRoot is not null &&
+                !VolumeScopePolicy.IsPathOnVolume(canonicalDir, scopedVolumeRoot))
+            {
+                continue;
+            }
 
             // A reparse check on the whole path only sees the leaf: a real
             // subfolder reached through an intermediate junction carries no
@@ -65,6 +90,47 @@ public static class CleanupPlanner
 
                     try
                     {
+                        string? canonicalFile = null;
+                        if (allowedFilePaths is not null || confirmedActions is not null)
+                        {
+                            canonicalFile = PathSecurity.NormalizeCanonicalPath(file.FullPath);
+                            if (string.IsNullOrEmpty(canonicalFile))
+                            {
+                                return;
+                            }
+                        }
+
+                        if (allowedFilePaths is not null && !allowedFilePaths.Contains(canonicalFile!))
+                        {
+                            return;
+                        }
+
+                        if (confirmedActions is not null)
+                        {
+                            // A plan the user already confirmed is executed as confirmed:
+                            // time-sensitive reclassification (e.g. a ReviewRequired file
+                            // whose 24h shield elapsed) must not turn a skipped file into a
+                            // deletion. Only files present in the confirmed plan are acted on.
+                            if (confirmedActions.TryGetValue(canonicalFile!, out PlannedFileAction? confirmed))
+                            {
+                                actions.Add(new PlannedFileAction
+                                {
+                                    FilePath = file.FullPath,
+                                    FileName = file.FileName,
+                                    SizeBytes = confirmed.SizeBytes,
+                                    Category = category,
+                                    SafetyTier = confirmed.SafetyTier,
+                                    Reason = confirmed.Reason,
+                                    MatchedRule = confirmed.MatchedRule,
+                                    Action = confirmed.Action,
+                                    LastModified = confirmed.LastModified,
+                                    PlannedSizeBytes = confirmed.PlannedSizeBytes
+                                });
+                            }
+
+                            return;
+                        }
+
                         var safetyResult = FileSafetyEngine.Analyze(
                             filePath: file.FullPath,
                             fileName: file.FileName,

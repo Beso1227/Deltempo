@@ -8,16 +8,6 @@ public static class AutoCleanService
 {
     private static System.Timers.Timer? _timer;
     private static System.Timers.Timer? _idleTimer;
-    /// <summary>
-    /// Re-entrancy guard for the background auto-clean.
-    /// </summary>
-    /// <remarks>
-    /// This was a plain non-volatile bool with no lock. Two independent timers - the
-    /// interval timer and the idle timer - could both read it false and both enter
-    /// ExecuteSilentAutoCleanAsync, running two concurrent clean sweeps over the same
-    /// targets. CompareExchange makes the check-and-set atomic.
-    /// </remarks>
-    private static int _isCleaning;
 
     /// <summary>The CTS of the in-flight background run, so it can actually be cancelled.</summary>
     private static CancellationTokenSource? _currentRunCts;
@@ -27,9 +17,11 @@ public static class AutoCleanService
     private static CleanerService CleanerInstance => _cleanerInstance ??= new CleanerService();
 
     /// <summary>
-    /// True while a background auto-clean is in progress.
+    /// True while a background auto-clean is in progress. Reads the shared
+    /// <see cref="CleanupRunCoordinator"/> slot, which is also the mutual-exclusion gate
+    /// against AI Clean and re-entrant timer runs.
     /// </summary>
-    public static bool IsCleaning => Volatile.Read(ref _isCleaning) != 0;
+    public static bool IsCleaning => CleanupRunCoordinator.IsRunning(CleanupRunKind.AutoClean);
 
     [StructLayout(LayoutKind.Sequential)]
     private struct LASTINPUTINFO
@@ -108,8 +100,9 @@ public static class AutoCleanService
 
     public static async Task ExecuteSilentAutoCleanAsync()
     {
-        // Atomic test-and-set: two timers must not both enter.
-        if (Interlocked.CompareExchange(ref _isCleaning, 1, 0) != 0) return;
+        // One atomic gate for every cleanup run: two timers must not both enter, and an
+        // unattended sweep must never overlap an interactive AI Clean scan/execution.
+        if (!CleanupRunCoordinator.TryEnter(CleanupRunKind.AutoClean, out CleanupRunLease lease)) return;
 
         try
         {
@@ -250,8 +243,8 @@ public static class AutoCleanService
         }
         finally
         {
-            Volatile.Write(ref _isCleaning, 0);
             Interlocked.Exchange(ref _currentRunCts, null);
+            lease.Dispose();
         }
     }
 

@@ -26,7 +26,7 @@ public partial class MainWindow
 
     private async void ScanButton_Click(object sender, RoutedEventArgs e)
     {
-        if (_isBusy) return;
+        if (_isBusy || IsAiCleanBusy) return;
         await RunScanAllAsync();
     }
 
@@ -153,7 +153,7 @@ public partial class MainWindow
 
     private void CleanButton_Click(object sender, RoutedEventArgs e)
     {
-        if (_isBusy) return;
+        if (_isBusy || IsAiCleanBusy) return;
 
         var selectedTargets = _targets.Where(t => t.IsSelected).ToList();
         if (selectedTargets.Count == 0)
@@ -498,7 +498,7 @@ public partial class MainWindow
 
     private async void HeroOneClickDeepCleanBtn_Click(object sender, RoutedEventArgs e)
     {
-        if (_isBusy) return;
+        if (_isBusy || IsAiCleanBusy) return;
 
         SoundService.PlayClickSound();
         _isBusy = true;
@@ -586,7 +586,7 @@ public partial class MainWindow
 
     private async void SmartCleanButton_Click(object sender, RoutedEventArgs e)
     {
-        if (_isBusy) return;
+        if (_isBusy || IsAiCleanBusy) return;
         SelectSafeOnlyButton_Click(sender, e);
         await ExecuteCleanupAsync();
     }

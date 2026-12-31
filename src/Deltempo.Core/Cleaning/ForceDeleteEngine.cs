@@ -312,7 +312,14 @@ public static class ForceDeleteEngine
             bool recycled = CleanupExecutor.SendFileToRecycleBin(normalized);
             if (recycled && !ExistsLong(normalized))
             {
-                result.FilesDeleted++;
+                if (isDirectory)
+                {
+                    result.DirectoriesDeleted++;
+                }
+                else
+                {
+                    result.FilesDeleted++;
+                }
                 result.Attempts.Add(new ForceDeleteAttempt(normalized, ForceDeleteStage.Delete, true, 0, "Moved to Recycle Bin."));
                 log?.Invoke($"Recycled: {normalized}", LogLevel.Success);
             }
@@ -332,8 +339,60 @@ public static class ForceDeleteEngine
         }
         else
         {
-            DeleteFileWithEscalation(normalized, options, result, log);
+            DeleteFileWithEscalation(normalized, normalized, options, result, log);
         }
+    }
+
+    /// <summary>
+    /// Re-checks the security gates immediately before a destructive call. Between planning
+    /// and the actual delete a path can be replaced by a junction/symlink whose target is a
+    /// protected location; canonicalization + containment + reparse + gate re-evaluation
+    /// closes that TOCTOU window. Returns the canonical path that must be passed to the
+    /// destructive API.
+    /// </summary>
+    private static bool TryRevalidateForceTarget(
+        string candidatePath,
+        string approvedRoot,
+        ForceDeleteOptions options,
+        ForceDeleteResult result,
+        Action<string, LogLevel>? log,
+        out string canonical)
+    {
+        canonical = PathSecurity.NormalizeCanonicalPath(candidatePath);
+        string reason;
+        if (string.IsNullOrEmpty(canonical))
+        {
+            reason = "Path could not be canonicalized.";
+        }
+        else if (!PathSecurity.IsSubpathOfCanonical(canonical, approvedRoot))
+        {
+            reason = "Target escaped the approved root.";
+        }
+        else if (PathSecurity.IsReparsePointOrLink(canonical) || PathSecurity.HasReparseAncestorComponent(canonical))
+        {
+            reason = "Target is or became a junction/symlink.";
+        }
+        else
+        {
+            var decision = ForceDeleteGate.Evaluate(canonical);
+            if (decision.Tier == ForceDeleteTier.AbsoluteBlock)
+            {
+                reason = decision.Rationale;
+            }
+            else if (decision.Tier == ForceDeleteTier.OverrideRequired && !options.ExplicitOverrideConfirmed)
+            {
+                reason = "Explicit override confirmation required.";
+            }
+            else
+            {
+                return true;
+            }
+        }
+
+        result.ShieldedCount++;
+        result.Attempts.Add(new ForceDeleteAttempt(canonical, ForceDeleteStage.Shielded, false, 0, reason));
+        log?.Invoke($"[Shield] Refused deletion of {candidatePath}: {reason}", LogLevel.Warning);
+        return false;
     }
 
     private static void DeleteReparsePointLink(
@@ -371,10 +430,16 @@ public static class ForceDeleteEngine
 
     private static void DeleteFileWithEscalation(
         string filePath,
+        string approvedRoot,
         ForceDeleteOptions options,
         ForceDeleteResult result,
         Action<string, LogLevel>? log)
     {
+        if (!TryRevalidateForceTarget(filePath, approvedRoot, options, result, log, out filePath))
+        {
+            return;
+        }
+
         long fileSize = 0;
         try { fileSize = new FileInfo(filePath).Length; }
         catch (Exception ex)
@@ -410,11 +475,23 @@ public static class ForceDeleteEngine
             }
         }
 
+        // Re-evaluate immediately before the destructive call; attribute/ACL/lock escalation
+        // above takes time, during which the leaf could be swapped for a link to a protected file.
+        if (!TryRevalidateForceTarget(filePath, approvedRoot, options, result, log, out filePath))
+        {
+            return;
+        }
+
         bool deleted = CleanupExecutor.DeletePermanently(filePath, out int win32Err, out string? failDetail);
 
         for (int pass = 1; !deleted && pass <= options.DeleteRetryPasses; pass++)
         {
             Thread.Sleep(60 * pass);
+            if (!TryRevalidateForceTarget(filePath, approvedRoot, options, result, log, out filePath))
+            {
+                return;
+            }
+
             StripAttributes(filePath);
             deleted = CleanupExecutor.DeletePermanently(filePath, out win32Err, out failDetail);
         }
@@ -509,6 +586,27 @@ public static class ForceDeleteEngine
             return;
         }
 
+        // Re-check the root component right before acting: the caller's earlier reparse check
+        // races with a swap to a junction, which would redirect enumeration/deletion outside
+        // the approved tree. A leaf link is unlinked as a link; an ancestor link is refused.
+        if (PathSecurity.HasReparsePointComponent(dirPath) || PathSecurity.IsReparsePointOrLink(dirPath))
+        {
+            string canonicalDir = PathSecurity.NormalizeCanonicalPath(dirPath);
+            if (!string.IsNullOrEmpty(canonicalDir) &&
+                PathSecurity.IsSubpathOfCanonical(canonicalDir, approvedRoot) &&
+                PathSecurity.IsReparsePointOrLink(dirPath))
+            {
+                DeleteReparsePointLink(dirPath, isDirectory: true, result, log);
+            }
+            else
+            {
+                result.ShieldedCount++;
+                result.Attempts.Add(new ForceDeleteAttempt(dirPath, ForceDeleteStage.Shielded, false, 0, "Path crosses a junction/symlink."));
+                log?.Invoke($"[Shield] Refused directory deletion (junction/symlink on path): {dirPath}", LogLevel.Warning);
+            }
+            return;
+        }
+
         try
         {
             if (options.TakeOwnershipAndResetAcl)
@@ -518,6 +616,14 @@ public static class ForceDeleteEngine
             if (options.StripReadOnlySystemHidden)
             {
                 StripAttributes(dirPath);
+            }
+
+            if (PathSecurity.HasReparseAncestorComponent(dirPath) || PathSecurity.IsReparsePointOrLink(dirPath))
+            {
+                result.FailedCount++;
+                result.Attempts.Add(new ForceDeleteAttempt(dirPath, ForceDeleteStage.Delete, false, 0, "Path became a junction/symlink before enumeration."));
+                log?.Invoke($"[ForceDelete] Aborted directory deletion (path became a link): {dirPath}", LogLevel.Warning);
+                return;
             }
 
             var di = new DirectoryInfo(dirPath);
@@ -548,7 +654,7 @@ public static class ForceDeleteEngine
                 {
                     if (IsDescendantApproved(fi.FullName, approvedRoot, options, result, log))
                     {
-                        DeleteFileWithEscalation(fi.FullName, options, result, log);
+                        DeleteFileWithEscalation(fi.FullName, approvedRoot, options, result, log);
                     }
                 }
             }
@@ -563,6 +669,14 @@ public static class ForceDeleteEngine
                 {
                     DeleteDirectoryRecursive(sub.FullName, approvedRoot, options, result, log);
                 }
+            }
+
+            if (PathSecurity.HasReparseAncestorComponent(dirPath) || PathSecurity.IsReparsePointOrLink(dirPath))
+            {
+                result.FailedCount++;
+                result.Attempts.Add(new ForceDeleteAttempt(dirPath, ForceDeleteStage.Delete, false, 0, "Path became a junction/symlink before removal."));
+                log?.Invoke($"[ForceDelete] Aborted directory removal (path became a link): {dirPath}", LogLevel.Warning);
+                return;
             }
 
             bool dirRemoved = false;

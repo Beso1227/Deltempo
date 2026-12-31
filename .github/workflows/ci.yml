@@ -121,6 +121,12 @@ jobs:
           $build = dotnet build deltempo.sln -c Release --no-restore `
             /p:AnalysisMode=All /p:AnalysisLevel=latest-all /p:GenerateDocumentationFile=true `
             /p:TreatWarningsAsErrors=false 2>&1 | Out-String
+          $buildExit = $LASTEXITCODE
+          if ($buildExit -ne 0) {
+            Write-Host $build
+            Write-Error "::error::Advisory analyzer build failed (exit $buildExit). Analyzer diagnostics could not be evaluated; treating this inconclusive run as a failure, not a clean report."
+            exit 1
+          }
 
           $all = [regex]::Matches($build, ': warning ([A-Z]+)(\d+):')
           Write-Host ("Total analyzer diagnostics (advisory): {0}" -f $all.Count)

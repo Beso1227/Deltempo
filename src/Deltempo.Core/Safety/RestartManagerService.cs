@@ -269,7 +269,12 @@ public static class RestartManagerService
 
             // First call to query count of affected processes
             res = RmGetList(handle, out procInfoNeeded, ref procInfoCount, null, out rebootReasons);
-            if (res == 234 /* ERROR_MORE_DATA */ && procInfoNeeded > 0)
+            if (res == 0)
+            {
+                // A clean zero-count answer: nothing holds the file.
+                queryCompleted = true;
+            }
+            else if (res == 234 /* ERROR_MORE_DATA */ && procInfoNeeded > 0)
             {
                 var processInfo = new RM_PROCESS_INFO[procInfoNeeded];
                 procInfoCount = procInfoNeeded;
@@ -295,12 +300,10 @@ public static class RestartManagerService
 
                         result.Add(new LockingProcessInfo(pid, resolvedProcName, appName));
                     }
+
+                    queryCompleted = true;
                 }
             }
-
-            // The query itself succeeded, whether or not anything holds the file. Both an
-            // empty list and a populated list are real answers worth memoizing.
-            queryCompleted = true;
         }
         catch (Exception ex)
         {
@@ -356,6 +359,16 @@ public static class RestartManagerService
         if (ProtectionPolicy.IsProtected(canonicalPath, out string protectedReason))
         {
             Trace.WriteLine($"[RestartManager] Refusing reboot deletion of protected path '{canonicalPath}': {protectedReason}");
+            return false;
+        }
+
+        // The same absolute-block gate the force-delete path enforces: drive roots,
+        // Windows core directories, network/device spellings and alias/final-path escapes
+        // must never be armed for a Session Manager delete that nothing revalidates.
+        ForceDeleteGateDecision gate = ForceDeleteGate.Evaluate(canonicalPath);
+        if (gate.Tier == ForceDeleteTier.AbsoluteBlock)
+        {
+            Trace.WriteLine($"[RestartManager] Refusing reboot deletion of '{canonicalPath}': {gate.Rationale}");
             return false;
         }
 

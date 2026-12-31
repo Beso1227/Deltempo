@@ -23,7 +23,6 @@ public static class MftEnumerationService
     private const uint FSCTL_ENUM_USN_DATA = 0x000900B3;
     private const uint FILE_ATTRIBUTE_DIRECTORY = 0x00000010;
     private const uint FILE_ATTRIBUTE_REPARSE_POINT = 0x00000400;
-    private const uint UsnReasonRenameOldName = 0x00002000;
 
     [StructLayout(LayoutKind.Sequential)]
     private struct MFT_ENUM_DATA_V0
@@ -78,7 +77,9 @@ public static class MftEnumerationService
         while (offset + 60 <= chunk.Length)
         {
             uint recordLength = BinaryPrimitives.ReadUInt32LittleEndian(chunk.Slice(offset));
-            if (recordLength < 60 || offset + (int)recordLength > chunk.Length)
+            // Compare in ulong: a corrupt recordLength above int.MaxValue would overflow
+            // offset + (int)recordLength to negative and bypass the bounds check.
+            if (recordLength < 60 || (ulong)offset + recordLength > (ulong)chunk.Length)
             {
                 break;
             }
@@ -150,7 +151,11 @@ public static class MftEnumerationService
         }
     }
 
-    public static bool TryScanFolder(string rootPath, out FolderScanSnapshot? snapshot, out string unavailableReason)
+    public static bool TryScanFolder(
+        string rootPath,
+        out FolderScanSnapshot? snapshot,
+        out string unavailableReason,
+        CancellationToken cancellationToken = default)
     {
         snapshot = null;
         unavailableReason = string.Empty;
@@ -196,7 +201,7 @@ public static class MftEnumerationService
 
         try
         {
-            snapshot = ScanVolumeViaUsn(fullRoot, volumeRoot);
+            snapshot = ScanVolumeViaUsn(fullRoot, volumeRoot, cancellationToken);
             return true;
         }
         catch (OperationCanceledException)
@@ -218,7 +223,7 @@ public static class MftEnumerationService
     {
         return await Task.Run(() =>
         {
-            if (TryScanFolder(rootPath, out var snapshot, out string reason))
+            if (TryScanFolder(rootPath, out var snapshot, out string reason, cancellationToken))
             {
                 return snapshot!;
             }
@@ -233,7 +238,7 @@ public static class MftEnumerationService
         }, cancellationToken).ConfigureAwait(false);
     }
 
-    private static FolderScanSnapshot ScanVolumeViaUsn(string fullRoot, string volumeRoot)
+    private static FolderScanSnapshot ScanVolumeViaUsn(string fullRoot, string volumeRoot, CancellationToken ct = default)
     {
         var stopwatch = System.Diagnostics.Stopwatch.StartNew();
         string volumeHandlePath = volumeRoot.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
@@ -257,6 +262,7 @@ public static class MftEnumerationService
 
         while (true)
         {
+            ct.ThrowIfCancellationRequested();
             IntPtr dataPtr = Marshal.AllocHGlobal(dataSize);
             try
             {
@@ -289,19 +295,20 @@ public static class MftEnumerationService
                 var (nextStart, parsedRecords) = ParseUsnChunk(recordBuffer.AsSpan(0, (int)bytesReturned));
                 foreach (var record in parsedRecords)
                 {
-                    if ((record.Reason & UsnReasonRenameOldName) == 0)
+                    ct.ThrowIfCancellationRequested();
+                    // FSCTL_ENUM_USN_DATA returns one current record per file. Do not filter
+                    // on USN Reason bits (the previous constant was actually RENAME_NEW_NAME);
+                    // later records for the same FRN simply overwrite earlier ones.
+                    all[record.FileReferenceNumber] = new RawEntry
                     {
-                        all[record.FileReferenceNumber] = new RawEntry
-                        {
-                            Id = record.FileReferenceNumber,
-                            ParentId = record.ParentFileReferenceNumber,
-                            Name = record.Name,
-                            Size = 0,
-                            LastWriteUtc = DateTime.FromFileTimeUtc(record.TimeStamp),
-                            IsDirectory = (record.FileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0,
-                            IsReparse = (record.FileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0,
-                        };
-                    }
+                        Id = record.FileReferenceNumber,
+                        ParentId = record.ParentFileReferenceNumber,
+                        Name = record.Name,
+                        Size = 0,
+                        LastWriteUtc = DateTime.FromFileTimeUtc(record.TimeStamp),
+                        IsDirectory = (record.FileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0,
+                        IsReparse = (record.FileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0,
+                    };
                 }
 
                 if (nextStart == enumData.StartFileReferenceNumber)
@@ -327,6 +334,7 @@ public static class MftEnumerationService
 
         foreach (var entry in all.Values)
         {
+            ct.ThrowIfCancellationRequested();
             if (entry.IsDirectory)
             {
                 continue;
@@ -365,11 +373,15 @@ public static class MftEnumerationService
             try
             {
                 var info = new FileInfo(fullPath);
-                if (info.Exists)
+                if (!info.Exists)
                 {
-                    size = info.Length;
-                    lastAccess = info.LastAccessTimeUtc;
+                    // Removed between the MFT snapshot and the stat: do not record a
+                    // phantom zero-byte entry.
+                    continue;
                 }
+
+                size = info.Length;
+                lastAccess = info.LastAccessTimeUtc;
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
@@ -415,7 +427,10 @@ public static class MftEnumerationService
             parts.Add(current.Name);
             if (!all.TryGetValue(current.ParentId, out var parent))
             {
-                break;
+                // A missing parent means the chain is incomplete and the relative path would
+                // be truncated onto the volume root (e.g. C:\file). Never return a guess that
+                // could point at a different real file.
+                return null;
             }
 
             if (parent.ParentId == parent.Id)

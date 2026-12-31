@@ -593,22 +593,22 @@ public static class CleanupExecutor
                 {
                     // Merge lock-free success bookkeeping even if a callback threw after
                     // some files were already deleted: those deletions must still be in the
-                    // audit trail. Totals and audit counts are still immutable here (the
-                    // result memoizes them on first read).
+                    // audit trail and the counters must reflect them. Totals and audit
+                    // counts are still immutable here (the result memoizes them on first read).
                     foreach (var parent in affectedParents)
                         result.AffectedParentDirectories.Add(parent);
                     foreach (var audit in successAudits)
                         result.AuditRecords.Add(audit);
-                }
 
-                result.DeletedCount += deletedCount;
-                result.DeletedBytes += deletedBytes;
-                result.RecycledCount += recycledCount;
-                result.RecycledBytes += recycledBytes;
-                result.FailedCount += failedCount;
-                result.FailedBytes += failedBytes;
-                result.SkippedCount += skippedCount;
-                result.SkippedBytes += skippedBytes;
+                    result.DeletedCount += deletedCount;
+                    result.DeletedBytes += deletedBytes;
+                    result.RecycledCount += recycledCount;
+                    result.RecycledBytes += recycledBytes;
+                    result.FailedCount += failedCount;
+                    result.FailedBytes += failedBytes;
+                    result.SkippedCount += skippedCount;
+                    result.SkippedBytes += skippedBytes;
+                }
 
                 result.EndTimeUtc = DateTime.UtcNow;
 

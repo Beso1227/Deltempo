@@ -154,11 +154,14 @@ public static class OrphanEvidenceClassifier
             // absence: refuse to call anything orphaned while the index is implausibly small.
             // Known-incomplete index (harvest budget exceeded): absence of evidence
             // is not evidence of absence, so nothing may be called orphaned.
+            // Materialize the lazy index BEFORE re-checking the truncation flag: building
+            // it is what sets s_referencesTruncated.
+            HashSet<string> references = References;
             if (s_referencesTruncated) return true;
 
-            if (References.Count < MinimumPlausibleReferenceCount) return true;
+            if (references.Count < MinimumPlausibleReferenceCount) return true;
 
-            foreach (string reference in References)
+            foreach (string reference in references)
             {
                 if (reference.Length == 0) continue;
 
@@ -496,16 +499,27 @@ public static class OrphanEvidenceClassifier
 
         string trimmed = command.Trim();
 
-        int comma = trimmed.IndexOf(',');
-        if (comma > 0) trimmed = trimmed.Substring(0, comma); // DisplayIcon: "path",index
-
-        trimmed = trimmed.Trim();
+        // Parse quotes first: a quoted path may legitimately contain a comma
+        // ("C:\Apps\Foo, Inc\app.exe") or spaces.
         if (trimmed.StartsWith('"'))
         {
             int close = trimmed.IndexOf('"', 1);
             return close > 1 ? trimmed.Substring(1, close - 1) : string.Empty;
         }
 
+        // Unquoted paths may contain spaces ("C:\Program Files\App\app.exe" --arg) and
+        // DisplayIcon values append a ",index". Anchor on the executable extension before
+        // falling back to the old comma/space split.
+        int exeIndex = trimmed.IndexOf(".exe", StringComparison.OrdinalIgnoreCase);
+        if (exeIndex >= 0)
+        {
+            return trimmed.Substring(0, exeIndex + 4).Trim();
+        }
+
+        int comma = trimmed.IndexOf(',');
+        if (comma > 0) trimmed = trimmed.Substring(0, comma); // DisplayIcon: path,index
+
+        trimmed = trimmed.Trim();
         int space = trimmed.IndexOf(' ');
         if (space > 0) trimmed = trimmed.Substring(0, space);
 

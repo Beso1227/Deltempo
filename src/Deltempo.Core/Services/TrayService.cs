@@ -714,13 +714,15 @@ public static class TrayService
             // clear its own exit flag first or the app would refuse to close.
             var exitItem = CreateMenuItem("\uE711", "Exit Deltempo", () =>
             {
-                Dispose();
                 if (_onExit != null)
                 {
+                    // The shell owns disposal/shutdown so it can wait for an in-flight
+                    // AI Clean cancellation and report persistence before tearing down.
                     _onExit();
                 }
                 else
                 {
+                    Dispose();
                     Application.Current.Shutdown();
                 }
             }, new SolidColorBrush((Color)ColorConverter.ConvertFromString("#F87171")));

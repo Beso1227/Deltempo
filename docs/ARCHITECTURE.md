@@ -187,3 +187,37 @@ evidence**, not by guessing from the directory name.
 Validated against 104 real `Packages` folders: 96 matched, 7 non-package directories skipped, 1
 candidate rejected — **zero false positives**. Yield is machine-dependent by design; the
 feature's value is correctness, not guaranteed reclaimable bytes.
+
+### 4.6 AI Clean is advisory, volume-scoped, and confirmed by construction
+
+`src/Deltempo.Core/AiClean/` implements the agent-guided whole-partition cleanup surface
+(`AiCleanModal` in the WPF shell). The deterministic engine still owns every measurement and
+every deletion:
+
+* **Read-only scan.** `AiCleanService.ScanAsync` enumerates eligible scopes via the existing
+  resolvers and `NativeFileScanner`, producing an immutable `AiCleanScanResult`. `VolumeScopeFilter`
+  normalises device/volume-root forms and accepts only scopes rooted on the chosen local volume;
+  service-managed scopes (`RecycleBin`, `SystemRestorePoints`, `WinUpdateCleanup`,
+  `DeviceDriverPackages`), orphan scopes and non-safe-mode scopes are excluded.
+* **Plan confirmation is mandatory.** `AiCleanService.ConfirmPlan` accepts only scope ids present
+  in the scan and records the user's explicit selection. `ExecuteAsync` revalidates the
+  confirmed plan, refuses overlapping runs, and routes execution through the existing
+  `CleanerService.CleanFolderAsync` volume-scoped overload, `CleanupPlanner`,
+  `CleanupExecutor`, `ProtectionPolicy` and TOCTOU revalidation. `CleanupRunCoordinator` is
+  the single atomic gate shared with `AutoCleanService` (its `IsRunning`/`IsCleaning` read the
+  same slot), and the shell's busy predicate still blocks interactive overlaps; optional
+  narration/greeting calls take a best-effort interactive lease and skip the provider when a
+  cleanup sweep owns the slot. `ProtectionPolicy`, the 24-hour safety shield, Recycle Bin mode
+  and cleanup-in-progress guards are never bypassed.
+* **AI only explains.** Provider output is parsed through a strict grounded JSON allowlist
+  (`AiCleanResponseParser`) and used only for narration, priority ranking and the welcome
+  greeting. A provider failure, timeout or missing consent falls back to deterministic local
+  text. AI cannot add paths or targets.
+* **Separate privacy consent.** Online AI narration is gated by `AiCleanConsentGranted`, a
+  separate opt-in from `EnableOnlineAiSafety` (default off). The digest sent to a provider
+  contains aggregate scope display names and measured byte/count totals only — never paths or
+  file names. `AiCleanPromptBuilder`/`AiCleanDigestBuilder` enforce that boundary.
+* **Truthful persisted report.** `AiCleanReportStore` writes the completed report under
+  `%LOCALAPPDATA%\Deltempo\ai-clean-reports`; `AiCleanReport` keeps verified reclaimed bytes,
+  recycled bytes and the measured volume free-space delta (or an explicit unavailable reason)
+  separate. `AiCleanReportBuilder.BuildAuditText` exports the same numbers as plain text.

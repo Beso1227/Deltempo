@@ -4,9 +4,9 @@
 
 Because Deltempo is a Windows maintenance and deletion utility operating near sensitive system files and user documents, the test suite adheres to strict non-negotiable principles:
 
-1. **Zero Real User Profile Scanning**: Unit and integration tests must **never** scan or mutate real `%USERPROFILE%` documents, desktop items, or production system drives.
+1. **Zero Real User Profile Scanning**: Unit and integration tests must **never** scan or mutate real `%USERPROFILE%` documents, desktop items, or production system drives. Settings tests run against a per-process temp `settings.json` installed by a test module initializer; no test reads or writes the real `%LOCALAPPDATA%\Deltempo\settings.json`.
 2. **Ephemeral Sandboxes**: All filesystem tests allocate unique temporary sandboxes (e.g. `%TEMP%\Deltempo_Test_<GUID>`) and clean them up deterministically on `Dispose()`.
-3. **Zero Test Skips**: Tests must never be decorated with arbitrary `[Fact(Skip = "...")]` or silenced to make CI pass.
+3. **No Attribute-Declared Skips**: Tests must never be disabled with `[Fact(Skip = "...")]`, `[Theory(Skip = "...")]`, or conditional attribute skips to make CI pass; `NoTest_IsDisabledWithAttributeSkip` enforces this by reflection. Runtime `Assert.Skip(...)` is reserved for documented environment prerequisites (symlink creation, elevated MFT access, missing Package Cache) and is reported truthfully as a skip by the runner instead of being hidden at compile time.
 4. **Separation of Benchmarks**: Throughput benchmarks (`Category=Benchmark`) are decoupled from standard CI gates to prevent timing-based flakiness across virtualized CI runners.
 
 ---
@@ -25,6 +25,7 @@ Because Deltempo is a Windows maintenance and deletion utility operating near se
 | **UpdaterTests.cs** | Supply chain & release security | SHA-256 validation, corrupted payload rejection, and manifest-signature rejection (empty, null, malformed and tampered manifests must all fail closed). The positive path lives in `ManifestKeyProvisioningTests.cs`, which runs a full verify round-trip against a test-only ECDSA P-256 key pair; `ManifestSignatureBindingTests.cs` additionally proves an artifact-substitution attack is rejected. Live verification stays blocked until an operator provisions a real trusted key (`docs/THREAT_MODEL.md` §2.5) |
 | **ArchitectureAndViewModelTests.cs** | Layer separation & MVVM | Null safety, property change notifications, Core layer isolation from WPF |
 | **CliRunnerTests.cs** | Headless CLI automation | Exit codes, argument parsing, dry-run simulation, JSON formatting |
+| **AiCleanTests.cs** | AI Clean safety boundaries | Volume scoping and service-scope exclusion, planner refusal, read-only scan, consent gate, strict JSON parser, local fallbacks and timeouts, plan tamper rejection, truthful report/reclaim separation, cancellation/concurrency, settings default and localization keys |
 | **CleanEngineBenchmarks.cs** | High-throughput stress testing | Parallel directory traversal and deletion throughput |
 | **MemoryOptimizerBenchmarks.cs** | Memory engine performance | NT Kernel working set sweeps and physical memory telemetry |
 
@@ -139,7 +140,8 @@ it fails the run rather than publishing a wrong claim:
 - **`Installer_TrustAnchor_IsNotADecorativeFallback`** — fails if a stale
   `docs/checksums.sha256` reappears or the installer regains a Pages-hosted fallback.
 
-> The reflection-based count is exact only while the suite uses no `MemberData`,
-> `ClassData` or `TheoryData`. Every case is currently a `[Fact]` or a `[Theory]` with
-> inline rows. Introducing a dynamic data source would make the count an undercount
-> rather than a loud failure, and this method must be revisited when that happens.
+> The reflection-based count expands `[InlineData]` rows and invokes `[MemberData]`
+> sources exactly as xunit does, so dynamic member data is counted accurately. A
+> `[ClassData]` source or an unresolvable `[MemberData]` source fails the count test
+> closed instead of silently undercounting; teach `CountRunnableTestCases` to expand it
+> before introducing one.

@@ -119,7 +119,8 @@ public static class ScanGovernor
         {
             if (GetSystemPowerStatus(out var status))
             {
-                return status.BatteryLifePercent <= 10;
+                // 255 means "unknown"; only a real low reading is critical.
+                return status.BatteryLifePercent != 255 && status.BatteryLifePercent <= 10;
             }
         }
         catch (Exception)

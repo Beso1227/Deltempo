@@ -305,10 +305,10 @@ public class DocumentationConsistencyTests
     /// drifted from the real suite, which is exactly the rot its own name promises to prevent.
     ///
     /// This compares the published count against the suite as it actually exists in this
-    /// assembly. Feasible because the suite uses no MemberData/ClassData/TheoryData: every case
-    /// is a [Fact] or a [Theory] with inline rows, so the case count is derivable by reflection.
-    /// If a dynamic data source is ever introduced, this must be revisited - it would
-    /// undercount rather than fail loudly.
+    /// assembly. The case count is derived by reflection: one case per [Fact], one per
+    /// [InlineData] row, and one per row of a [MemberData] source (expanded by invoking the
+    /// source exactly as xunit does). [ClassData] and unresolvable [MemberData] sources fail
+    /// closed instead of silently undercounting; see <see cref="CountRunnableTestCases"/>.
     ///
     /// Benchmarks are excluded because the published number describes the
     /// --filter "Category!=Benchmark&Category!=FuzzDeep" run, which is what CI executes.
@@ -328,6 +328,52 @@ public class DocumentationConsistencyTests
         Assert.True(published == actual,
             $"README.md advertises {published} automated tests but the suite contains {actual}. " +
             "Update the badge slug and the prose in all READMEs plus SECURITY.md to the real count.");
+    }
+
+    /// <summary>
+    /// Prevents a test from being silently disabled with an attribute-declared skip
+    /// ([Fact(Skip = ...)], [Theory(Skip = ...)], or a conditional SkipUnless/SkipWhen).
+    /// Runtime <c>Assert.Skip</c> remains allowed for documented environment prerequisites
+    /// (symlink creation, elevated MFT access, missing Package Cache); those are reported
+    /// truthfully by the runner instead of being hidden at compile time.
+    /// </summary>
+    [Fact]
+    public void NoTest_IsDisabledWithAttributeSkip()
+    {
+        const BindingFlags flags = BindingFlags.Public | BindingFlags.NonPublic |
+                                   BindingFlags.Instance | BindingFlags.Static |
+                                   BindingFlags.DeclaredOnly;
+        string[] skipProperties = { "Skip", "SkipUnless", "SkipWhen" };
+        var offenders = new List<string>();
+
+        foreach (Type type in typeof(DocumentationConsistencyTests).Assembly.GetTypes())
+        {
+            foreach (MethodInfo method in type.GetMethods(flags))
+            {
+                foreach (Attribute attribute in method.GetCustomAttributes(inherit: true))
+                {
+                    if (attribute is not FactAttribute)
+                    {
+                        continue;
+                    }
+
+                    foreach (string propertyName in skipProperties)
+                    {
+                        PropertyInfo? property = attribute.GetType().GetProperty(propertyName);
+                        object? value = property?.GetValue(attribute);
+                        if (value is string text && !string.IsNullOrWhiteSpace(text))
+                        {
+                            offenders.Add($"{type.Name}.{method.Name} [{propertyName} = \"{text}\"]");
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+
+        Assert.True(offenders.Count == 0,
+            "Tests must not be disabled with attribute-declared skips; use a runtime Assert.Skip " +
+            "with a documented environment prerequisite instead: " + string.Join("; ", offenders));
     }
 
     /// <summary>

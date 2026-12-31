@@ -154,10 +154,23 @@ public partial class CleanerService
 
     public static (long UsedBytes, int SnapshotCount) QueryShadowStorageInfo()
     {
-        if (!ElevationService.IsRunAsAdmin()) return (0, 0);
+        var (usedBytes, snapshotCount, _) = QueryShadowStorageInfoCore();
+        return (usedBytes, snapshotCount);
+    }
+
+    /// <summary>
+    /// Runs both vssadmin queries and reports whether they actually succeeded.
+    /// Callers that treat (0, 0) as "nothing to clean" must use the Ok flag: a failed
+    /// query is not an empty shadow store.
+    /// </summary>
+    internal static (long UsedBytes, int SnapshotCount, bool Ok) QueryShadowStorageInfoCore()
+    {
+        if (!ElevationService.IsRunAsAdmin()) return (0, 0, false);
 
         long usedBytes = 0;
         int count = 0;
+        bool storageOk = false;
+        bool shadowsOk = false;
 
         try
         {
@@ -174,7 +187,8 @@ public partial class CleanerService
             using var proc = Process.Start(psi);
             if (proc != null)
             {
-                string output = SystemProcessRunner.DrainOutput(proc, TimeSpan.FromSeconds(10));
+                string output = SystemProcessRunner.DrainOutputTracked(proc, TimeSpan.FromSeconds(10), out bool timedOut);
+                storageOk = !timedOut && proc.HasExited && proc.ExitCode == 0;
 
                 foreach (var line in output.Split('\n'))
                 {
@@ -211,12 +225,14 @@ public partial class CleanerService
             using var proc = Process.Start(psi);
             if (proc != null)
             {
-                string output = SystemProcessRunner.DrainOutput(proc, TimeSpan.FromSeconds(10));
+                string output = SystemProcessRunner.DrainOutputTracked(proc, TimeSpan.FromSeconds(10), out bool timedOut);
+                shadowsOk = !timedOut && proc.HasExited && proc.ExitCode == 0;
 
                 foreach (var line in output.Split('\n'))
                 {
-                    if (line.Contains("Shadow Copy ID:", StringComparison.OrdinalIgnoreCase) ||
-                        line.Contains("Shadow Copy Set ID:", StringComparison.OrdinalIgnoreCase))
+                    // "Shadow Copy Set ID:" also contains "Shadow Copy " but not the exact
+                    // "Shadow Copy ID:" marker; count only individual copies.
+                    if (line.Contains("Shadow Copy ID:", StringComparison.OrdinalIgnoreCase))
                     {
                         count++;
                     }
@@ -228,7 +244,7 @@ public partial class CleanerService
             Debug.WriteLine($"[Deltempo.Cleaner] Vssadmin query shadows failed: {ex.Message}");
         }
 
-        return (usedBytes, Math.Max(count, usedBytes > 0 ? 1 : 0));
+        return (usedBytes, Math.Max(count, usedBytes > 0 ? 1 : 0), storageOk && shadowsOk);
     }
 
     public static long ParseSizeStringToBytes(string sizeStr)
@@ -276,7 +292,13 @@ public partial class CleanerService
         {
             try
             {
-                var before = QueryShadowStorageInfo();
+                var before = QueryShadowStorageInfoCore();
+                if (!before.Ok)
+                {
+                    logAction?.Invoke("Could not query shadow storage; refusing to claim restore points were cleaned.", LogLevel.Warning);
+                    return (false, 0, "Could not query Volume Shadow Copy storage.");
+                }
+
                 if (before.UsedBytes == 0 && before.SnapshotCount == 0)
                 {
                     logAction?.Invoke("Checked System Restore Points: No shadow copies found (0 bytes).", LogLevel.Info);
@@ -287,9 +309,12 @@ public partial class CleanerService
                     ? "Purging all Volume Shadow Copies & System Restore Points..."
                     : "Purging older System Restore Points (safely preserving newest restore point)...", LogLevel.Info);
 
+                string systemDrive = Path.GetPathRoot(
+                    Environment.GetFolderPath(Environment.SpecialFolder.Windows)) ?? "C:\\";
+                string driveLetter = systemDrive.TrimEnd('\\');
                 string args = purgeAll
                     ? "delete shadows /all /quiet"
-                    : "delete shadows /for=C: /oldest /quiet";
+                    : $"delete shadows /for={driveLetter} /oldest /quiet";
 
                 var psi = new ProcessStartInfo
                 {
@@ -321,18 +346,25 @@ public partial class CleanerService
                     return (false, 0, "vssadmin timed out and was stopped.");
                 }
 
-                var after = QueryShadowStorageInfo();
+                var after = QueryShadowStorageInfoCore();
                 // Report only the measured shadow-storage delta. The previous fallback
                 // claimed the entire pre-clean usage whenever the delta measured zero
                 // (the same phantom-by-estimate pattern as the DISM component cleanup):
                 // if vssadmin deleted nothing, the volume's free space did not move,
                 // and the report must say so.
-                long reclaimed = Math.Max(0, before.UsedBytes - after.UsedBytes);
+                long reclaimed = after.Ok ? Math.Max(0, before.UsedBytes - after.UsedBytes) : 0;
                 if (proc.ExitCode != 0)
                 {
                     logAction?.Invoke(
-                        $"vssadmin exited with code {proc.ExitCode}; reporting the measured shadow-storage delta only ({TargetFolderInfo.FormatBytes(reclaimed)}).",
+                        $"vssadmin exited with code {proc.ExitCode}; restore point cleanup did not succeed.",
                         LogLevel.Warning);
+                    return (false, reclaimed, $"vssadmin failed with exit code {proc.ExitCode}.");
+                }
+
+                if (!after.Ok)
+                {
+                    logAction?.Invoke("vssadmin finished but shadow storage could not be re-queried; not claiming reclaimed space.", LogLevel.Warning);
+                    return (false, 0, "Could not verify shadow storage after cleanup.");
                 }
 
                 logAction?.Invoke($"Restore points cleanup finished: {TargetFolderInfo.FormatBytes(reclaimed)} reclaimed.", LogLevel.Success);
