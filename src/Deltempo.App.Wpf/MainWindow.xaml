@@ -51,7 +51,7 @@
             </Border.OpacityMask>
             <Grid>
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="216"/>
+                    <ColumnDefinition Width="232"/>
                     <ColumnDefinition Width="*"/>
                 </Grid.ColumnDefinitions>
                 <Grid.RowDefinitions>
@@ -75,6 +75,16 @@
                         <ColumnDefinition Width="*"/>
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
+
+                    <!-- Center-left: current workspace title (where you are) -->
+                    <TextBlock x:Name="WorkspaceTitleText"
+                               Grid.Column="1"
+                               Text="Junk Cleaner"
+                               FontSize="13"
+                               FontWeight="SemiBold"
+                               Foreground="{DynamicResource TextMediumBrush}"
+                               VerticalAlignment="Center"
+                               Margin="20,0,0,0"/>
 
                     <!-- Left: Brand Identity -->
                     <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,14,0">
@@ -285,22 +295,31 @@
                     BorderThickness="0,1,1,0"
                     Padding="12,12,12,16">
                 <DockPanel>
-                    <StackPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
-                        <Button x:Name="OpenSecurityScanSidebarBtn"
-                                Content="Security Scan"
-                                Style="{DynamicResource PillButton}"
-                                FocusVisualStyle="{DynamicResource AccessibleFocusVisualStyle}"
-                                HorizontalAlignment="Stretch"
-                                Padding="12,7" FontSize="12" FontWeight="SemiBold"
-                                AutomationProperties.Name="Open Security Scan"
-                                Click="OpenSecurityScanSidebar_Click"/>
-                        <TextBlock Text="Miners, persistence &amp; telemetry"
-                                   FontSize="11"
-                                   Foreground="{DynamicResource TextMutedBrush}"
-                                   HorizontalAlignment="Center"
-                                   Margin="0,6,0,0"/>
-                    </StackPanel>
+                    <Border DockPanel.Dock="Bottom"
+                            Background="{DynamicResource SurfaceSubCardBrush}"
+                            BorderBrush="{DynamicResource HairlineBorderBrush}"
+                            BorderThickness="1"
+                            CornerRadius="12"
+                            Padding="12,10"
+                            Margin="0,12,0,0">
+                        <StackPanel>
+                            <Button x:Name="OpenSecurityScanSidebarBtn"
+                                    Content="Security Scan"
+                                    Style="{DynamicResource PillButton}"
+                                    FocusVisualStyle="{DynamicResource AccessibleFocusVisualStyle}"
+                                    HorizontalAlignment="Stretch"
+                                    Padding="12,7" FontSize="12" FontWeight="SemiBold"
+                                    AutomationProperties.Name="Open Security Scan"
+                                    Click="OpenSecurityScanSidebar_Click"/>
+                            <TextBlock Text="Miners, persistence &amp; telemetry"
+                                       FontSize="11"
+                                       Foreground="{DynamicResource TextMutedBrush}"
+                                       HorizontalAlignment="Center"
+                                       Margin="0,6,0,0"/>
+                        </StackPanel>
+                    </Border>
                     <StackPanel>
+                            <TextBlock Text="Clean" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextMutedBrush}" Margin="12,2,0,4"/>
                             <!-- Clean Group: Cleaner (workspace home) -->
                             <Button x:Name="ToolCleanerBtn"
                                     Style="{DynamicResource SidebarNavButton}"
@@ -355,7 +374,7 @@
                             </Button>
 
                             <Border Height="1" Background="{DynamicResource HairlineBorderBrush}" Margin="12,10,12,6"/>
-                                    <TextBlock Text="Clean" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextMutedBrush}" Margin="12,2,0,4"/>
+                                    <TextBlock Text="Optimize" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextMutedBrush}" Margin="12,2,0,4"/>
 
 
                             <!-- Optimize Group: Processes & Memory -->
@@ -393,7 +412,7 @@
                             </Button>
 
                             <Border Height="1" Background="{DynamicResource HairlineBorderBrush}" Margin="12,10,12,6"/>
-                                    <TextBlock Text="Optimize" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextMutedBrush}" Margin="12,2,0,4"/>
+                                    <TextBlock Text="Repair" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextMutedBrush}" Margin="12,2,0,4"/>
 
 
                             <!-- Repair Group: System Repair -->
@@ -433,7 +452,7 @@
                             </Button>
 
                             <Border Height="1" Background="{DynamicResource HairlineBorderBrush}" Margin="12,10,12,6"/>
-                                    <TextBlock Text="Repair" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextMutedBrush}" Margin="12,2,0,4"/>
+                                    <TextBlock Text="Danger" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextMutedBrush}" Margin="12,2,0,4"/>
 
 
                             <!-- Danger Group: Force Delete Stubborn Files -->
@@ -1807,7 +1826,7 @@
             </Border>
 
             <!-- 6. TOP FILES INSPECTOR OVERLAY MODAL -->
-            <Grid Grid.RowSpan="6"
+            <Grid Grid.ColumnSpan="2" Grid.RowSpan="6"
                   x:Name="InspectorModalOverlay"
                   Background="{DynamicResource ModalBackdropBrush}"
                   Visibility="Collapsed"
@@ -1924,7 +1943,7 @@
             </Grid>
 
             <!-- 7. GORGEOUS CONFIRMATION OVERLAY MODAL -->
-            <Grid Grid.RowSpan="6"
+            <Grid Grid.ColumnSpan="2" Grid.RowSpan="6"
                   x:Name="ConfirmModalOverlay"
                   Background="{DynamicResource ModalBackdropBrush}"
                   Visibility="Collapsed"
@@ -2090,7 +2109,7 @@
             </Grid>
 
             <!-- 8. CELEBRATION / SUCCESS MODAL -->
-            <Grid Grid.RowSpan="6"
+            <Grid Grid.ColumnSpan="2" Grid.RowSpan="6"
                   x:Name="CelebrationModalOverlay"
                   Background="{DynamicResource ModalBackdropBrush}"
                   Visibility="Collapsed"
@@ -2241,7 +2260,7 @@
             </Grid>
 
             <!-- 8. ABOUT / TRUST MODAL -->
-            <Grid Grid.RowSpan="6"
+            <Grid Grid.ColumnSpan="2" Grid.RowSpan="6"
                   x:Name="AboutModalOverlay"
                   Background="{DynamicResource ModalBackdropBrush}"
                   Visibility="Collapsed"
@@ -2369,7 +2388,7 @@
             </Grid>
 
             <!-- 9. PREFERENCES & GUARDIAN SETTINGS MODAL -->
-            <Grid Grid.RowSpan="6"
+            <Grid Grid.ColumnSpan="2" Grid.RowSpan="6"
                   x:Name="SettingsModalOverlay"
                   Background="{DynamicResource ModalBackdropBrush}"
                   Visibility="Collapsed"
@@ -4203,7 +4222,7 @@
             </Grid>
 
             <!-- 10. G-HELPER STYLE IN-APP UPDATE MODAL -->
-            <Grid Grid.RowSpan="6"
+            <Grid Grid.ColumnSpan="2" Grid.RowSpan="6"
                   x:Name="UpdateModalOverlay"
                   Background="{DynamicResource ModalBackdropBrush}"
                   Visibility="Collapsed"
@@ -4345,7 +4364,7 @@
             </Grid>
 
             <!-- 11. STARTUP APPS BOOT ACCELERATOR MODAL -->
-            <Grid Grid.Row="1" Grid.RowSpan="4"
+            <Grid Grid.ColumnSpan="2" Grid.Row="1" Grid.RowSpan="4"
                   x:Name="StartupModalOverlay"
                   Background="Transparent"
                   Visibility="Collapsed"
@@ -4895,7 +4914,7 @@
             </Grid>
 
             <!-- 12. LARGE FILES & DISK HOG HUNTER MODAL -->
-            <Grid Grid.Row="1" Grid.RowSpan="4"
+            <Grid Grid.ColumnSpan="2" Grid.Row="1" Grid.RowSpan="4"
                   x:Name="LargeFilesModalOverlay"
                   Background="Transparent"
                   Visibility="Collapsed"
@@ -5555,7 +5574,7 @@
             </Grid>
 
             <!-- 13. BACKGROUND PROCESS & MEMORY OPTIMIZER MODAL -->
-            <Grid Grid.Row="1" Grid.RowSpan="4"
+            <Grid Grid.ColumnSpan="2" Grid.Row="1" Grid.RowSpan="4"
                   x:Name="ProcessModalOverlay"
                   Background="Transparent"
                   Visibility="Collapsed"

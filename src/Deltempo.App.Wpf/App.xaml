@@ -133,9 +133,8 @@
                 <Setter.Value>
                     <ControlTemplate>
                         <Rectangle Stroke="{DynamicResource ElectricCyanBrush}"
-                                   StrokeThickness="2"
-                                   StrokeDashArray="2 1"
-                                   RadiusX="6" RadiusY="6"
+                                   StrokeThickness="1.5"
+                                   RadiusX="8" RadiusY="8"
                                    Margin="-3"/>
                     </ControlTemplate>
                 </Setter.Value>

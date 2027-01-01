@@ -109,6 +109,18 @@ public partial class App : System.Windows.Application
             return;
         }
 
+        // MODE 2b: LIVE PREVIEW — persistent offscreen window driven over the
+        // deltempo-live-preview named pipe (see LivePreviewHost). Developer tool:
+        // renders preview.png + preview.json on each command, no desktop capture.
+        // Must stay ahead of MODE 4 (CLI) and MODE 5 (single-instance GUI), and must
+        // NOT call Shutdown — the pipe host runs until it receives 'quit'.
+        if (args.Length >= 1 && args[0] == "--live-preview")
+        {
+            string previewDir = args.Length >= 2 ? args[1] : Path.Combine(Path.GetTempPath(), "deltempo-preview");
+            LivePreviewHost.Run(previewDir);
+            return;
+        }
+
         AppDomain.CurrentDomain.UnhandledException += (_, e) =>
         {
             if (e.ExceptionObject is Exception ex)

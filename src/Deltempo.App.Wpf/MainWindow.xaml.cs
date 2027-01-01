@@ -1451,6 +1451,21 @@ public partial class MainWindow : Window
 
         UpdateWorkspaceNavButtons(view);
 
+        if (WorkspaceTitleText != null)
+        {
+            WorkspaceTitleText.Text = view switch
+            {
+                WorkspaceView.LargeFiles => "Large Files",
+                WorkspaceView.Startup => "Startup",
+                WorkspaceView.Processes => "Processes",
+                WorkspaceView.Memory => "Memory",
+                WorkspaceView.SystemRepair => "System Repair",
+                WorkspaceView.Apps => "Apps",
+                WorkspaceView.ForceDelete => "Force Delete",
+                _ => "Junk Cleaner",
+            };
+        }
+
         switch (view)
         {
             case WorkspaceView.Cleaner:
