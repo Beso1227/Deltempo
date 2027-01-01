@@ -288,6 +288,8 @@ public static partial class CliRunner
         var sortedTargets = targets.OrderByDescending(t => t.SizeBytes).ToList();
         long totalBytes = sortedTargets.Sum(t => t.SizeBytes);
         int totalFiles = sortedTargets.Sum(t => t.FileCount);
+        long totalProtectedBytes = sortedTargets.Sum(t => t.ProtectedBytes);
+        long totalReviewRequiredBytes = sortedTargets.Sum(t => t.ReviewRequiredBytes);
 
         if (isJson)
         {
@@ -297,6 +299,9 @@ public static partial class CliRunner
                 totalReclaimableBytes = totalBytes,
                 formattedTotal = TargetFolderInfo.FormatBytes(totalBytes),
                 totalFiles = totalFiles,
+                totalProtectedBytes = totalProtectedBytes,
+                totalReviewRequiredBytes = totalReviewRequiredBytes,
+                totalDiscoveredBytes = totalBytes + totalProtectedBytes + totalReviewRequiredBytes,
                 filterApplied = filter,
                 storeAppOrphanDetection = orphanDetectionStatus.ToString(),
                 categories = sortedTargets.Select(t => new
@@ -306,7 +311,10 @@ public static partial class CliRunner
                     category = t.Category,
                     sizeBytes = t.SizeBytes,
                     formattedSize = t.FormattedSize,
-                    fileCount = t.FileCount
+                    fileCount = t.FileCount,
+                    folderCount = t.FolderCount,
+                    protectedBytes = t.ProtectedBytes,
+                    reviewRequiredBytes = t.ReviewRequiredBytes
                 })
             };
             Console.WriteLine(JsonSerializer.Serialize(jsonObj, new JsonSerializerOptions { WriteIndented = true }));
@@ -340,6 +348,12 @@ public static partial class CliRunner
             Console.ForegroundColor = ConsoleColor.Green;
             Console.WriteLine($"  ✓ Total Reclaimable Space: {TargetFolderInfo.FormatBytes(totalBytes)} ({totalFiles:N0} files ready for cleanup)");
             Console.ResetColor();
+            if (totalProtectedBytes > 0 || totalReviewRequiredBytes > 0)
+            {
+                Console.ForegroundColor = ConsoleColor.DarkYellow;
+                Console.WriteLine($"  ⦸ Held back by safety policy: {TargetFolderInfo.FormatBytes(totalProtectedBytes)} protected + {TargetFolderInfo.FormatBytes(totalReviewRequiredBytes)} review-required (not counted as reclaimable)");
+                Console.ResetColor();
+            }
 
             if (safeMode)
             {
@@ -642,6 +656,11 @@ public static partial class CliRunner
         int totalFoldersDeleted = 0;
         int totalFilesSkipped = 0;
         int totalFilesFailed = 0;
+        int totalFilesInUse = 0;
+        int totalFilesShielded = 0;
+        int totalFilesPolicy = 0;
+        long totalRecycledBytes = 0;
+        int totalRecycledFiles = 0;
         int failedCategories = 0;
 
         int currentIdx = 0;
@@ -673,6 +692,14 @@ public static partial class CliRunner
             totalFoldersDeleted += foldersDel;
             totalFilesSkipped += filesSkip;
             totalFilesFailed += filesFailed;
+            if (target.LastTransactionResult != null)
+            {
+                totalFilesInUse += target.LastTransactionResult.InUseLockedCount;
+                totalFilesShielded += target.LastTransactionResult.RecentShieldedCount;
+                totalFilesPolicy += target.LastTransactionResult.PolicyProtectedCount;
+                totalRecycledBytes += target.LastTransactionResult.RecycledBytes;
+                totalRecycledFiles += target.LastTransactionResult.RecycledCount;
+            }
             if (filesFailed > 0 || target.HasError)
             {
                 failedCategories++;
@@ -697,6 +724,12 @@ public static partial class CliRunner
             TotalFilesDeleted = totalFilesDeleted,
             TotalFoldersDeleted = totalFoldersDeleted,
             TotalFilesSkipped = totalFilesSkipped,
+            TotalFilesInUse = totalFilesInUse,
+            TotalFilesRecentShielded = totalFilesShielded,
+            TotalFilesPolicyProtected = totalFilesPolicy,
+            TotalFilesFailed = totalFilesFailed,
+            TotalRecycledBytes = totalRecycledBytes,
+            TotalRecycledFiles = totalRecycledFiles,
             ElapsedTime = TimeSpan.Zero
         };
 
@@ -719,7 +752,12 @@ public static partial class CliRunner
                 totalFilesDeleted = totalFilesDeleted,
                 totalFoldersDeleted = totalFoldersDeleted,
                 totalFilesSkipped = totalFilesSkipped,
+                totalFilesInUse = totalFilesInUse,
+                totalFilesRecentShielded = totalFilesShielded,
+                totalFilesPolicyProtected = totalFilesPolicy,
                 totalFilesFailed = totalFilesFailed,
+                totalRecycledBytes = totalRecycledBytes,
+                totalRecycledFiles = totalRecycledFiles,
                 failedCategories = failedCategories,
                 safetyShield = safeMode
             }, new JsonSerializerOptions { WriteIndented = true }));
@@ -737,7 +775,7 @@ public static partial class CliRunner
                 Console.WriteLine($"  ✨ CLEANUP COMPLETE: Successfully reclaimed {summary.FormattedFreedSize}!");
                 Console.WriteLine($"     • Files purged:    {totalFilesDeleted:N0}");
                 Console.WriteLine($"     • Folders removed: {totalFoldersDeleted:N0}");
-                Console.WriteLine($"     • Files protected: {totalFilesSkipped:N0} (Shield <24h)");
+                Console.WriteLine($"     • Files held back by safety policy: {totalFilesSkipped:N0}");
             }
             else
             {
@@ -747,7 +785,7 @@ public static partial class CliRunner
                     : $"  ❌ CLEANUP FAILED: no files could be removed.");
                 Console.WriteLine($"     • Files purged:    {totalFilesDeleted:N0}");
                 Console.WriteLine($"     • Folders removed: {totalFoldersDeleted:N0}");
-                Console.WriteLine($"     • Files protected: {totalFilesSkipped:N0} (Shield <24h)");
+                Console.WriteLine($"     • Files held back by safety policy: {totalFilesSkipped:N0}");
                 Console.WriteLine($"     • Files FAILED:    {totalFilesFailed:N0} across {failedCategories:N0} categories");
             }
             Console.ResetColor();

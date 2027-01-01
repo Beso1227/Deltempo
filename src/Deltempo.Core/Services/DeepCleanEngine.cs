@@ -19,6 +19,12 @@ public class DeepCleanResult
     public int FoldersDeleted { get; set; }
     public int FilesSkipped { get; set; }
     public int FilesFailed { get; set; }
+
+    /// <summary>Bytes moved to the Recycle Bin: removed from their scopes but not yet
+    /// freed on the volume. Kept separate from DiskFreedBytes so a recycle-mode run
+    /// never claims space the drive did not receive.</summary>
+    public long RecycledBytes { get; set; }
+    public int RecycledCount { get; set; }
     public int CategoriesProcessed { get; set; }
     public bool DismCleaned { get; set; }
     public bool RestorePointsCleaned { get; set; }
@@ -97,13 +103,23 @@ public static class DeepCleanEngine
                     sendToRecycleBin: SettingsService.Current.SendToRecycleBin,
                     ct: ct);
 
+                // Projection must use the same accounting as a live run: only permanent
+                // deletions free disk space. Recycle-Bin moves are reported separately,
+                // and every skip class counts as skipped (the old projection counted
+                // SkipRecent/SkipError as freed and never counted skips at all).
                 result.DiskFreedBytes += plan.Actions
-                    .Where(a => a.Action != IntendedCleanupAction.SkipProtected &&
-                                a.Action != IntendedCleanupAction.SkipReviewRequired)
+                    .Where(a => a.Action == IntendedCleanupAction.DeletePermanently)
                     .Sum(a => a.SizeBytes);
+                result.RecycledBytes += plan.Actions
+                    .Where(a => a.Action == IntendedCleanupAction.MoveToRecycleBin)
+                    .Sum(a => a.SizeBytes);
+                result.RecycledCount += plan.Actions.Count(a =>
+                    a.Action == IntendedCleanupAction.MoveToRecycleBin);
                 result.FilesDeleted += plan.Actions.Count(a =>
-                    a.Action != IntendedCleanupAction.SkipProtected &&
-                    a.Action != IntendedCleanupAction.SkipReviewRequired);
+                    a.Action is IntendedCleanupAction.DeletePermanently or IntendedCleanupAction.MoveToRecycleBin);
+                result.FilesSkipped += plan.Actions.Count(a =>
+                    a.Action is IntendedCleanupAction.SkipProtected or IntendedCleanupAction.SkipReviewRequired
+                        or IntendedCleanupAction.SkipRecent or IntendedCleanupAction.SkipError);
             }
 
             // pnputil package removals are real deletions but not filesystem actions,
@@ -245,6 +261,11 @@ public static class DeepCleanEngine
             result.FoldersDeleted += folders;
             result.FilesSkipped += skipped;
             result.FilesFailed += failed;
+            if (target.LastTransactionResult != null)
+            {
+                result.RecycledBytes += target.LastTransactionResult.RecycledBytes;
+                result.RecycledCount += target.LastTransactionResult.RecycledCount;
+            }
         }
 
         if (ct.IsCancellationRequested) return result;

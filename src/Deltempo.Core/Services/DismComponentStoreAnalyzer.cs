@@ -53,6 +53,13 @@ public static class DismComponentStoreAnalyzer
 
     internal static Func<CancellationToken, Task<ComponentStoreAnalysis?>>? AnalysisOverride { get; set; }
 
+    /// <summary>
+    /// Why the most recent live analysis produced no data (DISM exit code, its first
+    /// error line, timeout, ...). The scan card used to say only "returned no data",
+    /// which left a servicing lock indistinguishable from a broken parser.
+    /// </summary>
+    internal static string LastAnalysisError { get; private set; } = string.Empty;
+
     public static void InvalidateCache()
     {
         lock (CacheGate)
@@ -114,7 +121,11 @@ public static class DismComponentStoreAnalyzer
             else
             {
                 string dismPath = GetDismPath();
-                if (!File.Exists(dismPath)) return null;
+                if (!File.Exists(dismPath))
+                {
+                    LastAnalysisError = "DISM executable was not found.";
+                    return null;
+                }
 
                 var result = await SystemProcessRunner.Instance.RunAsync(
                     dismPath,
@@ -124,13 +135,26 @@ public static class DismComponentStoreAnalyzer
 
                 // DISM sometimes reports the store as healthy yet returns a non-zero code
                 // for a servicing lock. Only a successful run is trustworthy.
-                if (result.TimedOut || result.ExitCode != 0) return null;
+                if (result.TimedOut || result.ExitCode != 0)
+                {
+                    LastAnalysisError = result.TimedOut
+                        ? "DISM analysis timed out."
+                        : FirstErrorLine(result.StandardOutput + "\n" + result.StandardError)
+                            ?? $"DISM exited with code {result.ExitCode}.";
+                    return null;
+                }
 
                 parsed = Parse(result.StandardOutput + "\n" + result.StandardError);
+                if (parsed == null)
+                {
+                    LastAnalysisError = FirstErrorLine(result.StandardOutput + "\n" + result.StandardError)
+                        ?? "DISM output contained no recognizable component-store fields.";
+                }
             }
 
             if (parsed != null)
             {
+                LastAnalysisError = string.Empty;
                 lock (CacheGate)
                 {
                     _cached = parsed;
@@ -145,6 +169,7 @@ public static class DismComponentStoreAnalyzer
         }
         catch (Exception ex)
         {
+            LastAnalysisError = ex.Message;
             System.Diagnostics.Trace.WriteLine($"[Deltempo] AnalyzeComponentStore failed: {ex.Message}");
             return null;
         }
@@ -152,6 +177,16 @@ public static class DismComponentStoreAnalyzer
         {
             lock (CacheGate) _pending = null;
         }
+    }
+
+    private static string? FirstErrorLine(string output)
+    {
+        foreach (string rawLine in output.Split('\n'))
+        {
+            string line = rawLine.Trim();
+            if (line.StartsWith("Error", StringComparison.OrdinalIgnoreCase)) return line;
+        }
+        return null;
     }
 
     /// <summary>

@@ -90,6 +90,12 @@ public partial class MainWindow : Window
         ForceDeleteModalOverlay.Closed += () => SwitchWorkspaceView(WorkspaceView.Cleaner);
         DrivesModalOverlay.LogRequested += AddLog;
         DrivesModalOverlay.Closed += () => SwitchWorkspaceView(WorkspaceView.Cleaner);
+        SecurityScanModalOverlay.LogRequested += AddLog;
+        SystemRepairModalOverlay.OpenSecurityScanRequested += () =>
+        {
+            SecurityScanModalOverlay.Open();
+            RaiseOverlayToFront(SecurityScanModalOverlay);
+        };
 
         // Keep the most recently opened overlay painted on top, regardless of the order the
         // overlays are declared in the XAML. Without this, a modal declared late (Force Delete)
@@ -736,7 +742,7 @@ public partial class MainWindow : Window
     {
         if (!ElevationService.IsRunAsAdmin())
         {
-            var result = MessageBox.Show(
+            var result = AppDialog.Show(
                 "Relaunch Deltempo with Administrator privileges?\n\nThis grants access to clean Windows Update cache, System Temp, Prefetch, and Driver packages.",
                 "Elevate to Administrator",
                 MessageBoxButton.YesNo,
@@ -901,7 +907,7 @@ public partial class MainWindow : Window
         // Confirmation gate: this downloads and immediately executes a
         // third-party script with administrator rights (irm | iex). The user
         // must see the URL and the execution consequence before any launch.
-        var confirm = System.Windows.MessageBox.Show(
+        var confirm = AppDialog.Show(
             $"This downloads the Chris Titus Tech Windows Utility from {SystemRepairService.ChrisTitusWinUtilUrl} " +
             "and runs it immediately in an elevated PowerShell window.\n\n" +
             "The script is third-party, unpinned, and runs with administrator rights. Only continue if you trust its author.\n\nContinue?",
@@ -972,7 +978,7 @@ public partial class MainWindow : Window
     {
         if (_isBusy)
         {
-            var res = MessageBox.Show("A cleanup operation is currently in progress. Do you really want to exit?",
+            var res = AppDialog.Show("A cleanup operation is currently in progress. Do you really want to exit?",
                 "Operation in Progress", MessageBoxButton.YesNo, MessageBoxImage.Warning);
             if (res != MessageBoxResult.Yes) return;
         }
@@ -986,7 +992,7 @@ public partial class MainWindow : Window
     {
         if (_closePromptInProgress) return;
 
-        var res = MessageBox.Show("A cleanup operation is currently in progress. Do you really want to exit?",
+        var res = AppDialog.Show("A cleanup operation is currently in progress. Do you really want to exit?",
             "Operation in Progress", MessageBoxButton.YesNo, MessageBoxImage.Warning);
         if (res != MessageBoxResult.Yes) return;
 
@@ -1270,6 +1276,7 @@ public partial class MainWindow : Window
             else if (LockedFilesModalOverlay.Visibility == Visibility.Visible) activeModal = LockedFilesModalOverlay;
             else if (AppDataFootprintModalOverlay.Visibility == Visibility.Visible) activeModal = AppDataFootprintModalOverlay;
             else if (DrivesModalOverlay.Visibility == Visibility.Visible) activeModal = DrivesModalOverlay;
+            else if (SecurityScanModalOverlay.Visibility == Visibility.Visible) activeModal = SecurityScanModalOverlay;
             else if (ForceDeleteModalOverlay.Visibility == Visibility.Visible) activeModal = ForceDeleteModalOverlay;
             else if (AboutModalOverlay.Visibility == Visibility.Visible) activeModal = AboutModalOverlay;
 
@@ -1319,7 +1326,7 @@ public partial class MainWindow : Window
 
         if (_isBusy)
         {
-            var res = MessageBox.Show("A cleanup operation is currently in progress. Do you really want to exit?",
+            var res = AppDialog.Show("A cleanup operation is currently in progress. Do you really want to exit?",
                 "Operation in Progress", MessageBoxButton.YesNo, MessageBoxImage.Warning);
             if (res != MessageBoxResult.Yes) return;
 

@@ -141,10 +141,9 @@
                                     Tag="Active"
                                     Click="NavCleaner_Click">
                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                    <TextBlock Text=""
+                                    <TextBlock Text="&#xEA99;"
                                                Style="{DynamicResource NavIconStyle}"
-                                               FontFamily="Segoe UI Emoji"
-                                               FontSize="13"
+                                               FontFamily="{DynamicResource IconFont}"
                                                VerticalAlignment="Center"/>
                                     <TextBlock x:Name="ToolCleanerText"
                                                Visibility="Visible"
@@ -2382,7 +2381,7 @@
                   Background="{DynamicResource ModalBackdropBrush}"
                   Visibility="Collapsed"
                   AutomationProperties.Name="Deltempo Settings Dialog">
-                <Border MinWidth="480" MaxWidth="600"
+                <Border MinWidth="720" MaxWidth="880"
                         MaxHeight="{Binding ActualHeight, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource SubtractConverter}, ConverterParameter=64}"
                         Margin="16"
                         Background="{DynamicResource ModalSurfaceBrush}" BorderBrush="{DynamicResource HairlineBorderBrush}" BorderThickness="1"
@@ -2394,9 +2393,8 @@
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto"/> <!-- 0: Header -->
                             <RowDefinition Height="Auto"/> <!-- 1: Search Bar -->
-                            <RowDefinition Height="Auto"/> <!-- 2: Category Tab Bar -->
-                            <RowDefinition Height="*"/>    <!-- 3: Content View -->
-                            <RowDefinition Height="Auto"/> <!-- 4: Footer Actions -->
+                            <RowDefinition Height="*"/>    <!-- 2: Nav rail + content -->
+                            <RowDefinition Height="Auto"/> <!-- 3: Footer Actions -->
                         </Grid.RowDefinitions>
 
                         <!-- 0. Header -->
@@ -2424,7 +2422,7 @@
                                                FontSize="15"
                                                FontWeight="SemiBold"
                                                Foreground="{DynamicResource TextHighBrush}"/>
-                                    <TextBlock Text="Configure updates, background cleaner, memory &amp; safety rules"
+                                    <TextBlock Text="Configure updates, automation, memory, safety &amp; AI"
                                                FontSize="12"
                                                Foreground="{DynamicResource TextMutedBrush}"/>
                                 </StackPanel>
@@ -2490,64 +2488,126 @@
                             </Button>
                         </Grid>
 
-                        <!-- 2. Category Tab Navigation Bar -->
-                        <Border Grid.Row="2"
-                                Background="{DynamicResource SurfaceCardBrush}"
-                                BorderBrush="{DynamicResource HairlineBorderBrush}"
-                                BorderThickness="1"
-                                CornerRadius="10"
-                                Padding="3"
-                                Margin="0,0,0,14">
-                            <UniformGrid Columns="4">
-                                <RadioButton x:Name="SettingsTabUpdatesRadio"
-                                             Style="{DynamicResource SettingsTabRadio}"
-                                             GroupName="SettingsCategoryGroup"
-                                             Tag="UPDATES"
-                                             IsChecked="True"
-                                             Checked="SettingsTab_Checked">
-                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                        <TextBlock Text="&#xE895;" FontFamily="{DynamicResource IconFont}" FontSize="12" Margin="0,0,5,0" VerticalAlignment="Center"/>
-                                        <TextBlock Text="Updates" VerticalAlignment="Center"/>
-                                    </StackPanel>
-                                </RadioButton>
-                                <RadioButton x:Name="SettingsTabGeneralRadio"
-                                             Style="{DynamicResource SettingsTabRadio}"
-                                             GroupName="SettingsCategoryGroup"
-                                             Tag="GENERAL"
-                                             Checked="SettingsTab_Checked">
-                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                        <TextBlock Text="&#xE7F4;" FontFamily="{DynamicResource IconFont}" FontSize="12" Margin="0,0,5,0" VerticalAlignment="Center"/>
-                                        <TextBlock Text="General" VerticalAlignment="Center"/>
-                                    </StackPanel>
-                                </RadioButton>
-                                <RadioButton x:Name="SettingsTabMemoryRadio"
-                                             Style="{DynamicResource SettingsTabRadio}"
-                                             GroupName="SettingsCategoryGroup"
-                                             Tag="MEMORY"
-                                             Checked="SettingsTab_Checked">
-                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                        <TextBlock Text="&#xE7E8;" FontFamily="{DynamicResource IconFont}" FontSize="12" Margin="0,0,5,0" VerticalAlignment="Center"/>
-                                        <TextBlock Text="Memory" VerticalAlignment="Center"/>
-                                    </StackPanel>
-                                </RadioButton>
-                                <RadioButton x:Name="SettingsTabSafetyRadio"
-                                             Style="{DynamicResource SettingsTabRadio}"
-                                             GroupName="SettingsCategoryGroup"
-                                             Tag="SAFETY"
-                                             Checked="SettingsTab_Checked">
-                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                        <TextBlock Text="&#xE72E;" FontFamily="{DynamicResource IconFont}" FontSize="12" Margin="0,0,5,0" VerticalAlignment="Center"/>
-                                        <TextBlock Text="Storage &amp; Safe" VerticalAlignment="Center"/>
-                                    </StackPanel>
-                                </RadioButton>
-                            </UniformGrid>
-                        </Border>
+                        <!-- 2. Category rail (left) + content (right) -->
+                        <Grid Grid.Row="2">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="196"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
 
-                        <!-- 3. Scrollable Settings Content Container -->
-                        <ScrollViewer Grid.Row="3"
+                            <Border Grid.Column="0"
+                                    Background="{DynamicResource SurfaceCardBrush}"
+                                    BorderBrush="{DynamicResource HairlineBorderBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="10"
+                                    Padding="6"
+                                    Margin="0,0,14,0"
+                                    VerticalAlignment="Stretch">
+                                <StackPanel>
+                                    <TextBlock Text="Categories"
+                                               FontSize="11"
+                                               FontWeight="SemiBold"
+                                               Foreground="{DynamicResource TextMutedBrush}"
+                                               Margin="10,6,0,8"/>
+                                    <RadioButton x:Name="SettingsTabUpdatesRadio"
+                                                 Style="{DynamicResource SettingsNavRadio}"
+                                                 GroupName="SettingsCategoryGroup"
+                                                 Tag="UPDATES"
+                                                 IsChecked="True"
+                                                 Checked="SettingsTab_Checked"
+                                                 AutomationProperties.Name="Updates settings">
+                                        <StackPanel>
+                                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                <TextBlock Text="&#xE895;" FontFamily="{DynamicResource IconFont}" FontSize="13" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                                                <TextBlock Text="Updates" VerticalAlignment="Center"/>
+                                            </StackPanel>
+                                            <TextBlock Text="Version, channel, schedule"
+                                                       FontSize="11"
+                                                       FontWeight="Normal"
+                                                       Foreground="{DynamicResource TextMutedBrush}"
+                                                       Margin="21,1,0,0"/>
+                                        </StackPanel>
+                                    </RadioButton>
+                                    <RadioButton x:Name="SettingsTabGeneralRadio"
+                                                 Style="{DynamicResource SettingsNavRadio}"
+                                                 GroupName="SettingsCategoryGroup"
+                                                 Tag="GENERAL"
+                                                 Checked="SettingsTab_Checked"
+                                                 AutomationProperties.Name="General settings">
+                                        <StackPanel>
+                                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                <TextBlock Text="&#xE7F4;" FontFamily="{DynamicResource IconFont}" FontSize="13" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                                                <TextBlock Text="General" VerticalAlignment="Center"/>
+                                            </StackPanel>
+                                            <TextBlock Text="Appearance, automation, tray"
+                                                       FontSize="11"
+                                                       FontWeight="Normal"
+                                                       Foreground="{DynamicResource TextMutedBrush}"
+                                                       Margin="21,1,0,0"/>
+                                        </StackPanel>
+                                    </RadioButton>
+                                    <RadioButton x:Name="SettingsTabMemoryRadio"
+                                                 Style="{DynamicResource SettingsNavRadio}"
+                                                 GroupName="SettingsCategoryGroup"
+                                                 Tag="MEMORY"
+                                                 Checked="SettingsTab_Checked"
+                                                 AutomationProperties.Name="Memory settings">
+                                        <StackPanel>
+                                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                <TextBlock Text="&#xE7E8;" FontFamily="{DynamicResource IconFont}" FontSize="13" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                                                <TextBlock Text="Memory" VerticalAlignment="Center"/>
+                                            </StackPanel>
+                                            <TextBlock Text="RAM optimizer engine"
+                                                       FontSize="11"
+                                                       FontWeight="Normal"
+                                                       Foreground="{DynamicResource TextMutedBrush}"
+                                                       Margin="21,1,0,0"/>
+                                        </StackPanel>
+                                    </RadioButton>
+                                    <RadioButton x:Name="SettingsTabSafetyRadio"
+                                                 Style="{DynamicResource SettingsNavRadio}"
+                                                 GroupName="SettingsCategoryGroup"
+                                                 Tag="SAFETY"
+                                                 Checked="SettingsTab_Checked"
+                                                 AutomationProperties.Name="Storage and safety settings">
+                                        <StackPanel>
+                                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                <TextBlock Text="&#xE72E;" FontFamily="{DynamicResource IconFont}" FontSize="13" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                                                <TextBlock Text="Storage &amp; Safe" VerticalAlignment="Center"/>
+                                            </StackPanel>
+                                            <TextBlock Text="Recycle bin, exclusions"
+                                                       FontSize="11"
+                                                       FontWeight="Normal"
+                                                       Foreground="{DynamicResource TextMutedBrush}"
+                                                       Margin="21,1,0,0"/>
+                                        </StackPanel>
+                                    </RadioButton>
+                                    <RadioButton x:Name="SettingsTabAiRadio"
+                                                 Style="{DynamicResource SettingsNavRadio}"
+                                                 GroupName="SettingsCategoryGroup"
+                                                 Tag="AI"
+                                                 Checked="SettingsTab_Checked"
+                                                 AutomationProperties.Name="AI and intelligence settings">
+                                        <StackPanel>
+                                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                <TextBlock Text="&#xE794;" FontFamily="{DynamicResource IconFont}" FontSize="13" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                                                <TextBlock Text="AI &amp; Intelligence" VerticalAlignment="Center"/>
+                                            </StackPanel>
+                                            <TextBlock Text="Provider, model, connection"
+                                                       FontSize="11"
+                                                       FontWeight="Normal"
+                                                       Foreground="{DynamicResource TextMutedBrush}"
+                                                       Margin="21,1,0,0"/>
+                                        </StackPanel>
+                                    </RadioButton>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- 3. Scrollable Settings Content Container -->
+                        <ScrollViewer Grid.Column="1"
                                       VerticalScrollBarVisibility="Auto"
                                       HorizontalScrollBarVisibility="Disabled"
-                                      MaxHeight="450"
+                                      MaxHeight="560"
                                       Padding="0,0,8,0">
                             <StackPanel Margin="0,0,0,6">
 
@@ -3027,9 +3087,9 @@
                                                                Foreground="{DynamicResource TextMutedBrush}"/>
                                                 </StackPanel>
                                                 <StackPanel Grid.Column="1">
-                                                    <TextBox x:Name="SettingsAutoCleanPerRunTextBox" Margin="0,0,0,5" Padding="6,3"/>
-                                                    <TextBox x:Name="SettingsAutoCleanPerWeekTextBox" Margin="0,0,0,5" Padding="6,3"/>
-                                                    <TextBox x:Name="SettingsAutoCleanAskAboveTextBox" Padding="6,3"/>
+                                                    <TextBox x:Name="SettingsAutoCleanPerRunTextBox" Style="{DynamicResource ModernTextBox}" Margin="0,0,0,5" Padding="6,3"/>
+                                                    <TextBox x:Name="SettingsAutoCleanPerWeekTextBox" Style="{DynamicResource ModernTextBox}" Margin="0,0,0,5" Padding="6,3"/>
+                                                    <TextBox x:Name="SettingsAutoCleanAskAboveTextBox" Style="{DynamicResource ModernTextBox}" Padding="6,3"/>
                                                 </StackPanel>
                                             </Grid>
 
@@ -3377,6 +3437,7 @@
                                                                Foreground="{DynamicResource TextMutedBrush}"
                                                                Margin="0,0,0,4"/>
                                                     <TextBox x:Name="MemoryTrimExclusionsTextBox"
+                                                             Style="{DynamicResource ModernTextBox}"
                                                              TextWrapping="Wrap"
                                                              FontSize="12"
                                                              Padding="6,4"
@@ -3624,6 +3685,7 @@
                                                        Foreground="{DynamicResource TextMediumBrush}"
                                                        Margin="0,4,0,3"/>
                                             <ListBox x:Name="SettingsExcludedPathsListBox"
+                                                     Style="{DynamicResource ModernListBox}"
                                                      MaxHeight="70"
                                                      MinHeight="36"
                                                      Background="{DynamicResource SurfaceCardBrush}"
@@ -3640,6 +3702,7 @@
                                                     <ColumnDefinition Width="Auto"/>
                                                 </Grid.ColumnDefinitions>
                                                 <TextBox x:Name="SettingsNewPathBox"
+                                                         Style="{DynamicResource ModernTextBox}"
                                                          Grid.Column="0"
                                                          Height="26"
                                                          Background="{DynamicResource SurfaceCardBrush}"
@@ -3677,6 +3740,7 @@
                                                        Foreground="{DynamicResource TextMediumBrush}"
                                                        Margin="0,4,0,3"/>
                                             <ListBox x:Name="SettingsExcludedExtensionsListBox"
+                                                     Style="{DynamicResource ModernListBox}"
                                                      MaxHeight="55"
                                                      MinHeight="32"
                                                      Background="{DynamicResource SurfaceCardBrush}"
@@ -3692,6 +3756,7 @@
                                                     <ColumnDefinition Width="Auto"/>
                                                 </Grid.ColumnDefinitions>
                                                 <TextBox x:Name="SettingsNewExtensionBox"
+                                                         Style="{DynamicResource ModernTextBox}"
                                                          Grid.Column="0"
                                                          Height="26"
                                                          Background="{DynamicResource SurfaceCardBrush}"
@@ -3717,6 +3782,8 @@
                                         </StackPanel>
                                     </Border>
 
+                                </StackPanel>
+                                <StackPanel x:Name="SettingsAiPanel" Visibility="Collapsed">
                                     <!-- AI & Online Safety Intelligence -->
                                     <Border Background="{DynamicResource SurfaceSubCardBrush}"
                                             BorderBrush="{DynamicResource HairlineBorderBrush}"
@@ -3886,6 +3953,7 @@
                                                 </StackPanel>
                                                 <PasswordBox Grid.Column="1"
                                                              x:Name="SettingsAiApiKeyPasswordBox"
+                                                             Style="{DynamicResource ModernPasswordBox}"
                                                              Width="214" Height="26"
                                                              Background="{DynamicResource SurfaceCardBrush}"
                                                              Foreground="{DynamicResource TextHighBrush}"
@@ -3923,6 +3991,7 @@
                                                 </StackPanel>
                                                 <TextBox Grid.Column="1"
                                                          x:Name="SettingsAiOllamaEndpointBox"
+                                                         Style="{DynamicResource ModernTextBox}"
                                                          Text="http://localhost:11434"
                                                          Width="290" Height="26"
                                                          Background="{DynamicResource SurfaceCardBrush}"
@@ -4102,11 +4171,13 @@
                                         </StackPanel>
                                     </Border>
                                 </StackPanel>
+
                             </StackPanel>
                         </ScrollViewer>
+                        </Grid>
 
                         <!-- 4. Footer Actions (Fixed Bottom) -->
-                        <Grid Grid.Row="4" Margin="0,14,0,0">
+                        <Grid Grid.Row="3" Margin="0,14,0,0">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="Auto"/>
@@ -5052,17 +5123,6 @@
                                                 <TextBlock Text="Treemap" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
                                             </StackPanel>
                                         </Button>
-                                        <Button x:Name="OpenDiskMapBtn"
-                                                AutomationProperties.Name="Disk Map"
-                                                Style="{DynamicResource PillButton}"
-                                                Padding="8,5" Margin="6,0,0,0"
-                                                Click="OpenDiskMap_Click"
-                                                ToolTip="Disk Map">
-                                            <StackPanel Orientation="Horizontal">
-                                                <TextBlock Text="&#xE8B7;" FontFamily="{DynamicResource IconFont}" FontSize="12" Margin="0,0,4,0" VerticalAlignment="Center"/>
-                                                <TextBlock Text="Disk Map" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                                            </StackPanel>
-                                        </Button>
                                     </StackPanel>
 
                                     <!-- Rescan Button -->
@@ -5803,6 +5863,11 @@
         <modals:DrivesModal x:Name="DrivesModalOverlay"
                             Grid.Row="1" Grid.RowSpan="4"
                             Visibility="Collapsed"/>
+
+        <!-- SECURITY SCAN: miners & malware persistence (on-demand) -->
+        <modals:SecurityScanModal x:Name="SecurityScanModalOverlay"
+                                  Grid.Row="1" Grid.RowSpan="4"
+                                  Visibility="Collapsed"/>
 
     </Grid>
 </Border>

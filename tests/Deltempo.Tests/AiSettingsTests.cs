@@ -29,6 +29,34 @@ public class AiSettingsTests
         Assert.Empty(issues);
         Assert.True(AiSettingsValidator.IsValid(issues));
         Assert.Equal(string.Empty, AiSettingsValidator.Describe(issues));
+
+        // Vendor-telemetry catalogue invariants ride along here (same collection,
+        // same no-network rule): no catalogued service may be blocklisted, the
+        // NVDisplay container is untouchable, and heuristics stay conservative.
+        Assert.All(
+            VendorTelemetryCatalog.Entries.Where(e => e.Kind == TelemetryItemKind.Service),
+            e => Assert.False(VendorTelemetryCatalog.IsBlocklistedService(e.MatchName, e.MatchName),
+                $"{e.MatchName} is catalogued but also blocklisted"));
+        Assert.True(VendorTelemetryCatalog.IsBlocklistedService("NVDisplay.ContainerLocalSystem", "NVIDIA Display Container LS"));
+        Assert.True(VendorTelemetryCatalog.LooksLikeTelemetry("FabrikamTelemetrySvc", null));
+        Assert.False(VendorTelemetryCatalog.LooksLikeTelemetry("svchost", "Windows Service Host"));
+
+        // Security classifier: masquerade and unsigned-temp miners are confirmed,
+        // a signed installed miner keeps its own bucket.
+        var masquerade = SecurityClassifier.Classify(new ProcessSnapshot(
+            1, "svchost.exe", @"C:\Users\bhany\AppData\Local\Temp\svchost.exe", null, false, null));
+        Assert.Equal(SecurityBucket.Confirmed, masquerade!.Value.Bucket);
+        var signedMiner = SecurityClassifier.Classify(new ProcessSnapshot(
+            2, "xmrig.exe", @"C:\Program Files\NiceHash\xmrig.exe", null, true, "NiceHash"));
+        Assert.Equal(SecurityBucket.KnownMiner, signedMiner!.Value.Bucket);
+        var rogueMiner = SecurityClassifier.Classify(new ProcessSnapshot(
+            3, "xmrig.exe", @"C:\Users\bhany\AppData\Local\Temp\xmrig.exe", "-o pool.supportxmr.com:3333", false, null));
+        Assert.Equal(SecurityBucket.Confirmed, rogueMiner!.Value.Bucket);
+        // Genuine system images in their true homes are never findings.
+        Assert.Null(SecurityClassifier.Classify(new ProcessSnapshot(
+            4, "svchost.exe", @"C:\Windows\System32\svchost.exe", null, true, "Microsoft")));
+        Assert.Null(SecurityClassifier.Classify(new ProcessSnapshot(
+            5, "DllHost.exe", @"C:\Windows\SysWOW64\DllHost.exe", null, true, "Microsoft")));
     }
 
     [Fact]

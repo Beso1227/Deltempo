@@ -21,7 +21,7 @@
     <a href="README.ja.md">🇯🇵 日本語</a>
   </p>
 
-  <p><strong>Бесплатный очиститель Windows и оптимизатор памяти с открытым исходным кодом — альтернатива CCleaner без телеметрии, созданная для эпохи ИИ. Встроенный ИИ-анализ и полный контроль с помощью кодинг-агентов через MCP, а также карта диска, история сканирований, проверенная выгрузка/хранилище отмены, дубликаты, глубокий деинсталлятор и диагностика сбоев. Winget · Scoop · PowerShell в одну строку.</strong></p>
+  <p><strong>Бесплатный очиститель Windows и оптимизатор памяти с открытым исходным кодом — альтернатива CCleaner без телеметрии, созданная для эпохи ИИ. Встроенный ИИ-анализ и полный контроль с помощью кодинг-агентов через MCP, а также история сканирований, проверенная выгрузка/хранилище отмены, дубликаты, глубокий деинсталлятор и диагностика сбоев. Winget · Scoop · PowerShell в одну строку.</strong></p>
 
   <p>
     <a href="https://github.com/Beso1227/Deltempo/releases/latest/download/Deltempo.exe"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/badges/download-windows.svg"><img alt="Скачать последнюю версию Deltempo для Windows" src="docs/assets/badges/download-windows.svg" height="48" /></picture></a>
@@ -43,7 +43,7 @@
   <p>
     <a href="https://github.com/Beso1227/Deltempo/releases/latest"><picture><source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/github/v/release/Beso1227/Deltempo?style=flat&label=RELEASE&color=00F2B0&labelColor=16212B"><img alt="Последний релиз" src="https://img.shields.io/github/v/release/Beso1227/Deltempo?style=flat&label=RELEASE&color=00F2B0" height="28" /></picture></a>
     <a href="https://github.com/Beso1227/Deltempo/actions/workflows/ci.yml"><picture><source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/github/actions/workflow/status/Beso1227/Deltempo/ci.yml?style=flat&label=CI&logo=github&labelColor=16212B"><img alt="Статус сборки CI" src="https://img.shields.io/github/actions/workflow/status/Beso1227/Deltempo/ci.yml?style=flat&label=CI&logo=github" height="28" /></picture></a>
-    <a href="docs/TESTING.md"><picture><source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/badge/tests-2026_passed-00F2B0?style=flat&label=QUALITY&labelColor=16212B"><img alt="Тесты: 2026 успешных, 0 ошибок" src="https://img.shields.io/badge/tests-2026_passed-00F2B0?style=flat&label=QUALITY" height="28" /></picture></a>
+    <a href="docs/TESTING.md"><picture><source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/badge/tests-2024_passed-00F2B0?style=flat&label=QUALITY&labelColor=16212B"><img alt="Тесты: 2024 успешных, 0 ошибок" src="https://img.shields.io/badge/tests-2024_passed-00F2B0?style=flat&label=QUALITY" height="28" /></picture></a>
     <a href="LICENSE"><picture><source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/github/license/Beso1227/Deltempo?style=flat&label=LICENSE&color=00F2B0&logo=github&labelColor=16212B"><img alt="Лицензия: MIT" src="https://img.shields.io/github/license/Beso1227/Deltempo?style=flat&label=LICENSE&color=00F2B0&logo=github" height="28" /></picture></a>
   </p>
 
@@ -124,20 +124,6 @@
 - **TOCTOU повторная проверка** непосредственно перед unlink: заново проверяются канонические пути, атрибуты, границы и состояние безопасности.
 - **Сознательные отказы** для критичных расположений, которые лишь выглядят как кэши, — кэши исходников MSI, корневые каталоги установки .NET для каждого пользователя, корневые каталоги поставщиков драйверов, извлечённые исходники Cargo, данные восстановления Audacity, данные отката Defender и настройки EA Desktop.
 - Обнаружение осиротевших приложений Microsoft Store по доказательствам из репозитория AppModel, с консервативной отчётностью и без предварительного выбора.
-
-### 🗺️ Карта диска — видно точно, где находятся байты
-
-> Превратите любую папку в интерактивную карту: каждый файл — по размеру занимаемых байтов, каждая папка доступна для углубления, каждое сканирование запоминается.
-
-- Выберите любую папку или диск. Результаты отображаются как **Treemap**, **Sunburst**, **Circles** или в изометрическом представлении **Disk City**.
-- Щёлкайте папки, чтобы углубляться; хлебные крошки ведут обратно наверх.
-- Раскрашивайте по размеру, контексту возраста и безопасности или по объяснимой оценке освобождения места Reclaim Score.
-- «Хвост» сворачивается в корзину «Прочее» без изменения итогов — меньше плиток, но никогда не меньше заявленных байтов.
-- **История сканирований:** каждое сканирование сохраняется. Сравните любые два сканирования и увидите, что было добавлено, удалено, выросло или уменьшилось.
-- **Живой мониторинг:** изменённые файлы пульсируют на месте, а самые активные писатели ранжируются по наблюдаемому росту.
-- **Грамматика запросов:** фильтруйте выражениями вида `size>500mb ext:mp4 used>1y`, а также переводом на обычный язык, который показывается перед выполнением.
-- **Подсказки в человеческом масштабе:** контекст вычисляется только по собственным фотографиям, видео и аудио этой папки, когда существует достаточно сопоставимых файлов.
-- **Экспорт:** данные CSV, диаграмма SVG, снимок PNG или квитанция баланса тома.
 
 ### 📊 Тренды, бюджеты, прогнозы и квитанция о недостающих гигабайтах
 
@@ -288,7 +274,7 @@ deltempo diagnostics open
 | Телеметрия | **Ноль; по умолчанию офлайн** | Разная | Ноль | Минимальная | Диагностика Windows |
 | Реклама и встроенные предложения | **Никогда** | Часто | Нет | Нет | Нет |
 | Точные области кэшей | **Более 26 измеренных областей** | Базовые | Ограниченные | N/A | Базовые |
-| Интерактивная аналитика диска | **Карта диска + история + прогнозы** | Ограниченная | Ограниченная | Нет | Базовая разбивка |
+| Интерактивная аналитика диска | **История + прогнозы** | Ограниченная | Ограниченная | Нет | Базовая разбивка |
 | Обнаружение дубликатов | **Точные + перцептивные** | Базовое | Ограниченное | Нет | Нет |
 | Проверенный Offload и Undo Vault | **Да** | Нет | Нет | Нет | Нет |
 | Нативные зоны памяти | **Да** | Ограниченные и платные | Нет | Нет | Основы процессов |
@@ -493,7 +479,7 @@ dotnet build deltempo.sln -c Release
 # проект тестов, поэтому проверка по одному проекту покрывает лишь часть решения.
 dotnet format deltempo.sln --verify-no-changes --no-restore
 
-# Запустить набор автоматических тестов (2026 пройденных модульных и интеграционных тестов)
+# Запустить набор автоматических тестов (2024 пройденных модульных и интеграционных тестов)
 # xunit.v3 работает поверх Microsoft.Testing.Platform, который `dotnet test` из
 # пакета SDK .NET 11 не может запустить ("Testing with VSTest target is no longer
 # supported"). Соберите проект один раз, а затем вызовите исполняемый файл тестов напрямую.

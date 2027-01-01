@@ -21,7 +21,7 @@
     <a href="README.ja.md">🇯🇵 日本語</a>
   </p>
 
-  <p><strong>Nettoyeur Windows et optimiseur mémoire gratuits et open source — une alternative CCleaner sans télémétrie, conçue pour l’ère de l’IA. Analyse IA intégrée et contrôle complet par les agents de code via MCP. Carte disque, historique de scans, déchargement vérifié/Coffre d’annulation, doublons, désinstallateur approfondi et diagnostics de plantage. Winget · Scoop · PowerShell en une ligne.</strong></p>
+  <p><strong>Nettoyeur Windows et optimiseur mémoire gratuits et open source — une alternative CCleaner sans télémétrie, conçue pour l’ère de l’IA. Analyse IA intégrée et contrôle complet par les agents de code via MCP. Historique de scans, déchargement vérifié/Coffre d’annulation, doublons, désinstallateur approfondi et diagnostics de plantage. Winget · Scoop · PowerShell en une ligne.</strong></p>
 
   <p>
     <a href="https://github.com/Beso1227/Deltempo/releases/latest/download/Deltempo.exe"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/badges/download-windows.svg"><img alt="Télécharger la dernière version de Deltempo pour Windows" src="docs/assets/badges/download-windows.svg" height="48" /></picture></a>
@@ -43,7 +43,7 @@
   <p>
     <a href="https://github.com/Beso1227/Deltempo/releases/latest"><picture><source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/github/v/release/Beso1227/Deltempo?style=flat&label=RELEASE&color=00F2B0&labelColor=16212B"><img alt="Dernière version" src="https://img.shields.io/github/v/release/Beso1227/Deltempo?style=flat&label=RELEASE&color=00F2B0" height="28" /></picture></a>
     <a href="https://github.com/Beso1227/Deltempo/actions/workflows/ci.yml"><picture><source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/github/actions/workflow/status/Beso1227/Deltempo/ci.yml?style=flat&label=CI&logo=github&labelColor=16212B"><img alt="État du build CI" src="https://img.shields.io/github/actions/workflow/status/Beso1227/Deltempo/ci.yml?style=flat&label=CI&logo=github" height="28" /></picture></a>
-    <a href="docs/TESTING.md"><picture><source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/badge/tests-2026_passed-00F2B0?style=flat&label=QUALITY&labelColor=16212B"><img alt="Tests : 2026 réussis, 0 échec" src="https://img.shields.io/badge/tests-2026_passed-00F2B0?style=flat&label=QUALITY" height="28" /></picture></a>
+    <a href="docs/TESTING.md"><picture><source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/badge/tests-2024_passed-00F2B0?style=flat&label=QUALITY&labelColor=16212B"><img alt="Tests : 2024 réussis, 0 échec" src="https://img.shields.io/badge/tests-2024_passed-00F2B0?style=flat&label=QUALITY" height="28" /></picture></a>
     <a href="LICENSE"><picture><source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/github/license/Beso1227/Deltempo?style=flat&label=LICENSE&color=00F2B0&logo=github&labelColor=16212B"><img alt="Licence : MIT" src="https://img.shields.io/github/license/Beso1227/Deltempo?style=flat&label=LICENSE&color=00F2B0&logo=github" height="28" /></picture></a>
   </p>
 
@@ -124,20 +124,6 @@ La plupart des nettoyeurs vous demandent de faire confiance à une boîte noire.
 - **Revalidation TOCTOU** juste avant la suppression du lien : les chemins canoniques, les attributs, les limites et l'état de sécurité sont vérifiés à nouveau.
 - **Refus délibérés** pour des emplacements critiques qui ressemblent simplement à des caches — caches sources MSI, racines d'installation .NET par utilisateur, racines nues des fournisseurs de pilotes, sources extraites de Cargo, données de récupération d'Audacity, données de restauration de Defender et paramètres d'EA Desktop.
 - Détection d'applications Microsoft Store orphelines à partir des preuves du référentiel AppModel, signalée avec prudence et jamais présélectionnée.
-
-### 🗺️ Carte du disque — voyez exactement où se trouvent les octets
-
-> Transformez n'importe quel dossier en carte interactive : chaque fichier dimensionné selon ses octets, chaque dossier explorable, chaque analyse mémorisée.
-
-- Choisissez n'importe quel dossier ou lecteur. Les résultats apparaissent sous forme de vues **Treemap**, **Sunburst**, **Circles** ou **Disk City** isométrique.
-- Cliquez sur les dossiers pour descendre dans l'arborescence ; le fil d'Ariane vous ramène vers le haut.
-- Coloration par taille, contexte d'âge/sécurité ou Reclaim Score explicable.
-- L'extrémité se replie dans un compartiment « Autres » sans modifier les totaux — moins de tuiles, jamais moins d'octets revendiqués.
-- **Historique des analyses :** chaque analyse est enregistrée. Comparez deux analyses quelconques pour voir ce qui a été ajouté, supprimé, a augmenté ou a diminué.
-- **Surveillance en direct :** les fichiers modifiés pulsent sur place et les rédacteurs les plus actifs sont classés selon la croissance observée.
-- **Grammaire de requêtes :** filtrez avec des expressions telles que `size>500mb ext:mp4 used>1y`, plus une traduction en langage clair affichée avant son exécution.
-- **Infobulles à échelle humaine :** contexte calculé uniquement à partir des photos/vidéos/audio propres à ce dossier lorsque suffisamment de fichiers comparables existent.
-- **Exportation :** données CSV, graphique SVG, instantané PNG ou le reçu d'équilibre du volume.
 
 ### 📊 Tendances, budgets, prévisions et le reçu des GB manquants
 
@@ -288,7 +274,7 @@ deltempo diagnostics open
 | Télémétrie | **Zéro ; hors ligne par défaut** | Variable | Zéro | Minimale | Diagnostics Windows |
 | Publicités/offres groupées | **Jamais** | Souvent | Aucune | Aucune | Aucune |
 | Périmètres de cache de précision | **26+ périmètres mesurés** | Basique | Limité | N/A | Basique |
-| Intelligence disque interactive | **Carte du disque + historique + prévisions** | Limitée | Limitée | Aucune | Répartition de base |
+| Intelligence disque interactive | **Historique + prévisions** | Limitée | Limitée | Aucune | Répartition de base |
 | Découverte de doublons | **Exacte + perceptuelle** | Basique | Limitée | Aucune | Aucune |
 | Offload vérifié/Undo Vault | **Oui** | Aucun | Aucun | Aucun | Aucun |
 | Zones mémoire natives | **Oui** | Limitée/payante | Aucune | Aucune | Bases des processus |
@@ -493,7 +479,7 @@ dotnet build deltempo.sln -c Release
 # le projet de tests, si bien qu'une vérification par projet ne couvre qu'une partie de la solution.
 dotnet format deltempo.sln --verify-no-changes --no-restore
 
-# Exécuter la suite de tests automatisés (2026 tests unitaires et d'intégration réussis)
+# Exécuter la suite de tests automatisés (2024 tests unitaires et d'intégration réussis)
 # xunit.v3 s'exécute sur Microsoft.Testing.Platform, que le `dotnet test` du SDK
 # .NET 11 ne peut pas prendre en charge ("Testing with VSTest target is no longer
 # supported"). Construire une fois, puis invoquer directement l'exécutable de tests.

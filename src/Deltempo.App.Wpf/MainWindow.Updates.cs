@@ -92,7 +92,7 @@ public partial class MainWindow
                     {
                         ManualCheckStatusText.Text = "Update check failed";
                         ManualCheckStatusText.Foreground = (Brush)FindResource("RoseErrorBrush");
-                        MessageBox.Show(
+                        AppDialog.Show(
                             $"Unable to check for updates: {release.StatusMessage}",
                             "Update Check Error",
                             MessageBoxButton.OK,
@@ -106,7 +106,7 @@ public partial class MainWindow
                 {
                     ManualCheckStatusText.Text = $"Official Release (Up to date)";
                     ManualCheckStatusText.Foreground = (Brush)FindResource("EmeraldGreenBrush");
-                    MessageBox.Show(
+                    AppDialog.Show(
                         $"You are running the latest build of Deltempo ({BuildInfo.VersionWithPatchDisplay}).\n\nChannel: {(includePrereleases ? "Beta / Pre-Release" : "Stable Official")}\nNo newer updates are currently available.",
                         "Deltempo is Up to Date",
                         MessageBoxButton.OK,
@@ -122,7 +122,7 @@ public partial class MainWindow
                 {
                     ManualCheckStatusText.Text = "Update check failed";
                     ManualCheckStatusText.Foreground = (Brush)FindResource("RoseErrorBrush");
-                    MessageBox.Show(
+                    AppDialog.Show(
                         $"Unable to check for updates: {ex.Message}",
                         "Update Check Error",
                         MessageBoxButton.OK,
@@ -212,7 +212,7 @@ public partial class MainWindow
                 ApplyUpdateBtn.IsEnabled = true;
                 UpdateLaterBtn.IsEnabled = true;
                 ApplyUpdateBtn.Content = "Retry Update";
-                MessageBox.Show(
+                AppDialog.Show(
                     $"Update failed: {ex.Message}\n\nYou can manually download the latest version from GitHub Releases.",
                     "Update Error",
                     MessageBoxButton.OK,

@@ -54,18 +54,36 @@ public sealed class CleaningPipelineViewModel : ObservableObject
 
         long selectedBytes = 0;
         long selectedFiles = 0;
-        int safeCount = 0;
-        int reviewCount = 0;
 
         foreach (var target in selected)
         {
             selectedBytes += target.SizeBytes;
             selectedFiles += target.FileCount;
-            if (target.SafetyBadge.Contains("REVIEW", StringComparison.OrdinalIgnoreCase))
-                reviewCount++;
-            else
-                safeCount++;
         }
+
+        // The subtext makes three claims the old version got wrong:
+        //  - "across N categories" counted every selected category, including
+        //    zero-byte and unscanned ones the clean would never touch. Only
+        //    categories that actually contribute bytes belong in that number.
+        //  - "(100% verified safe)" came from the static SafetyBadge text alone,
+        //    ignoring what the scan actually found in those categories. A
+        //    category whose scan held files back (ReviewRequiredBytes or
+        //    ProtectedBytes > 0) is not "100% verified safe" no matter what its
+        //    badge says.
+        //  - DISM (WinUpdateCleanup) and driver-store (DeviceDriverPackages)
+        //    sizes are provider estimates, not measured file bytes, so an
+        //    aggregate containing them must say so instead of presenting an
+        //    exact-looking total.
+        var contributing = selected.Where(t => t.SizeBytes > 0).ToList();
+
+        int reviewCount = contributing.Count(t =>
+            t.SafetyBadge.Contains("REVIEW", StringComparison.OrdinalIgnoreCase) ||
+            t.ReviewRequiredBytes > 0);
+        int safeCount = contributing.Count - reviewCount;
+        bool hasHeldBack = contributing.Any(t => t.ProtectedBytes > 0);
+        bool hasEstimates = contributing.Any(t =>
+            string.Equals(t.Id, "WinUpdateCleanup", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(t.Id, "DeviceDriverPackages", StringComparison.OrdinalIgnoreCase));
 
         string formattedSize = TargetFolderInfo.FormatBytes(selectedBytes);
         string cleanButtonText = $"Clean Selected ({formattedSize})";
@@ -79,8 +97,11 @@ public sealed class CleaningPipelineViewModel : ObservableObject
         {
             string breakdown = reviewCount > 0
                 ? $" ({safeCount} safe, {reviewCount} review required)"
-                : " (100% verified safe)";
-            heroSubtext = $"{selectedFiles:N0} junk items selected across {selected.Count} categories{breakdown}";
+                : hasHeldBack
+                    ? " (held-back files excluded)"
+                    : " (100% verified safe)";
+            string estimateNote = hasEstimates ? " · includes DISM/driver estimates" : string.Empty;
+            heroSubtext = $"{selectedFiles:N0} junk items selected across {contributing.Count} categories{breakdown}{estimateNote}";
         }
 
         return new SelectionSummary(

@@ -178,7 +178,7 @@ public static class FolderScanHistoryService
         }
     }
 
-    /// <summary>Per-root snapshot retention. Every Disk Map scan writes one file; without pruning the history directory (and every load) grows forever.</summary>
+    /// <summary>Per-root snapshot retention. Every folder scan writes one file; without pruning the history directory (and every load) grows forever.</summary>
     private const int MaxSnapshotsPerRoot = 50;
 
     /// <summary>Snapshot files larger than this are treated as corrupt/planted and skipped on load.</summary>
@@ -247,7 +247,7 @@ public static class FolderScanHistoryService
         // Filenames already encode the root hash: read ONLY this root's snapshots.
         // Previously every *.json in the directory was slurped whole (any size, any
         // root) and filtered afterwards, so one huge/corrupt snapshot stalled or OOMed
-        // every history load (Disk Map, Health Report, MCP).
+        // every history load (folder scans, Health Report, MCP).
         string rootKey = RootKeyFor(fullRoot);
         foreach (string file in Directory.EnumerateFiles(dir, rootKey + "_*.json"))
         {

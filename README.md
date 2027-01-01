@@ -21,7 +21,7 @@
     <a href="README.ja.md">🇯🇵 日本語</a>
   </p>
 
-  <p><strong>Free, open-source Windows cleaner &amp; memory optimizer — a zero-telemetry CCleaner alternative built for the AI era. Built-in AI analysis and full control by coding agents via MCP. Disk Map, scan history, verified offload/Undo Vault, duplicates, deep uninstaller, and crash diagnostics. Winget · Scoop · one-line PowerShell.</strong></p>
+  <p><strong>Free, open-source Windows cleaner &amp; memory optimizer — a zero-telemetry CCleaner alternative built for the AI era. Built-in AI analysis and full control by coding agents via MCP. Scan history, verified offload/Undo Vault, duplicates, deep uninstaller, and crash diagnostics. Winget · Scoop · one-line PowerShell.</strong></p>
 
   <p>
     <a href="https://github.com/Beso1227/Deltempo/releases/latest/download/Deltempo.exe"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/badges/download-windows.svg"><img alt="Download the latest Deltempo for Windows" src="docs/assets/badges/download-windows.svg" height="48" /></picture></a>
@@ -43,7 +43,7 @@
   <p>
     <a href="https://github.com/Beso1227/Deltempo/releases/latest"><picture><source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/github/v/release/Beso1227/Deltempo?style=flat&label=RELEASE&color=00F2B0&labelColor=16212B"><img alt="Latest Release" src="https://img.shields.io/github/v/release/Beso1227/Deltempo?style=flat&label=RELEASE&color=00F2B0" height="28" /></picture></a>
     <a href="https://github.com/Beso1227/Deltempo/actions/workflows/ci.yml"><picture><source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/github/actions/workflow/status/Beso1227/Deltempo/ci.yml?style=flat&label=CI&logo=github&labelColor=16212B"><img alt="CI Build Status" src="https://img.shields.io/github/actions/workflow/status/Beso1227/Deltempo/ci.yml?style=flat&label=CI&logo=github" height="28" /></picture></a>
-    <a href="docs/TESTING.md"><picture><source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/badge/tests-2026_passed-00F2B0?style=flat&label=QUALITY&labelColor=16212B"><img alt="Tests: 2026 passed, 0 failed" src="https://img.shields.io/badge/tests-2026_passed-00F2B0?style=flat&label=QUALITY" height="28" /></picture></a>
+    <a href="docs/TESTING.md"><picture><source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/badge/tests-2024_passed-00F2B0?style=flat&label=QUALITY&labelColor=16212B"><img alt="Tests: 2024 passed, 0 failed" src="https://img.shields.io/badge/tests-2024_passed-00F2B0?style=flat&label=QUALITY" height="28" /></picture></a>
     <a href="LICENSE"><picture><source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/github/license/Beso1227/Deltempo?style=flat&label=LICENSE&color=00F2B0&logo=github&labelColor=16212B"><img alt="License: MIT" src="https://img.shields.io/github/license/Beso1227/Deltempo?style=flat&label=LICENSE&color=00F2B0&logo=github" height="28" /></picture></a>
   </p>
 
@@ -105,7 +105,7 @@ Most cleaners ask you to trust a black box. Deltempo is built around the opposit
 
 - **Measured, never invented.** Scan totals come from an actual walk. Unknowns are named. “Reclaimed” means verified after execution — not copied from a pre-clean estimate.
 - **Safety before deletion.** Files are classified into risk tiers, planned first, bounded to authorised roots, shielded when recently modified, and revalidated immediately before removal.
-- **No installation required.** Deltempo is a portable single-file GUI plus a companion console CLI. No account, ads, bundled offers, background service, or telemetry. It ships with 2026 automated tests (100% pass rate, 0 failed; tests that need an unavailable host prerequisite report a runtime skip instead of being disabled at compile time) plus adversarial filesystem fuzzing.
+- **No installation required.** Deltempo is a portable single-file GUI plus a companion console CLI. No account, ads, bundled offers, background service, or telemetry. It ships with 2024 automated tests (100% pass rate, 0 failed; tests that need an unavailable host prerequisite report a runtime skip instead of being disabled at compile time) plus adversarial filesystem fuzzing.
 - **Humans and agents use the same facts.** The GUI, JSON CLI, `ask` command, health report, and MCP server all expose the same measured state and safety decisions.
 - **Repair paths stay visible.** When a file or location must not be touched, Deltempo explains the refusal instead of silently hiding it or guessing.
 
@@ -124,20 +124,6 @@ Most cleaners ask you to trust a black box. Deltempo is built around the opposit
 - **TOCTOU revalidation** immediately before unlinking: canonical paths, attributes, boundaries, and safety state are checked again.
 - **Deliberate refusals** for load-bearing locations that merely look like caches — MSI source caches, per-user .NET install roots, bare driver-vendor roots, Cargo extracted sources, Audacity recovery data, Defender rollback data, and EA Desktop settings.
 - Orphaned Microsoft Store app detection from AppModel repository evidence, reported conservatively and never pre-selected.
-
-### 🗺️ Disk Map — see exactly where the bytes are
-
-> Turn any folder into an interactive map: every file sized by its bytes, every folder drillable, every scan remembered.
-
-- Pick any folder or drive. Results appear as **Treemap**, **Sunburst**, **Circles**, or isometric **Disk City** views.
-- Click folders to drill down; breadcrumbs take you back up.
-- Colour by size, age/safety context, or explainable Reclaim Score.
-- The tail folds into an “Other” bucket without changing totals — fewer tiles, never smaller claimed bytes.
-- **Scan history:** each scan is saved. Compare any two scans to see what was added, removed, grew, or shrank.
-- **Live watch:** changed files pulse in place and the busiest writers are ranked by observed growth.
-- **Query grammar:** filter with expressions such as `size>500mb ext:mp4 used>1y`, plus plain-words translation shown before it runs.
-- **Human-scale tooltips:** context computed only from that folder's own photos/videos/audio when enough comparable files exist.
-- **Export:** CSV data, SVG chart, PNG snapshot, or the balancing volume receipt.
 
 ### 📊 Trends, budgets, forecasts, and the Missing-GB receipt
 
@@ -288,7 +274,7 @@ deltempo diagnostics open
 | Telemetry | **Zero; offline by default** | Varies | Zero | Minimal | Windows diagnostics |
 | Ads/bundled offers | **Never** | Often | None | None | None |
 | Precision cache scopes | **26+ measured scopes** | Basic | Limited | N/A | Basic |
-| Interactive disk intelligence | **Disk Map + history + forecasts** | Limited | Limited | None | Basic breakdown |
+| Interactive disk intelligence | **Scan history + forecasts** | Limited | Limited | None | Basic breakdown |
 | Duplicate discovery | **Exact + perceptual** | Basic | Limited | None | None |
 | Verified offload/Undo Vault | **Yes** | None | None | None | None |
 | Native memory zones | **Yes** | Limited/paid | None | None | Process basics |
@@ -511,7 +497,7 @@ dotnet build deltempo.sln -c Release
 # so a per-project check silently covers only part of the solution.
 dotnet format deltempo.sln --verify-no-changes --no-restore
 
-# Execute the automated test suite (2026 passing unit & integration tests)
+# Execute the automated test suite (2024 passing unit & integration tests)
 # xunit.v3 runs on Microsoft.Testing.Platform, which the .NET 11 SDK's `dotnet test`
 # cannot drive ("Testing with VSTest target is no longer supported"). Build once,
 # then invoke the test executable directly.

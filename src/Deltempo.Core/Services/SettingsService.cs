@@ -119,6 +119,14 @@ public class AppSettings
     public string AiOllamaEndpoint { get; set; } = "http://localhost:11434"; // DevSkim: ignore DS162092
     public bool AutoQueryAiForLargeFiles { get; set; } = false;
 
+    // ─── Vendor Telemetry snapshot (restore originals) ─────────────────────
+    /// <summary>
+    /// Exact pre-change state of every service/task the telemetry tool has disabled,
+    /// captured on first apply and never overwritten until a restore consumes it.
+    /// Empty means no telemetry change is currently outstanding.
+    /// </summary>
+    public List<TelemetrySnapshotEntry> VendorTelemetrySnapshot { get; set; } = new();
+
     /// <summary>
     /// The key for <paramref name="provider"/> (defaults to the selected provider).
     /// Falls back to the legacy single <see cref="AiApiKey"/> only for the provider it

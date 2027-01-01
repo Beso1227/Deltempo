@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.IO;
+using System.Threading;
 using WinTempCleaner.Core.Abstractions;
 using WinTempCleaner.Models;
 
@@ -165,12 +166,43 @@ public partial class CleanerService
     /// </summary>
     internal static (long UsedBytes, int SnapshotCount, bool Ok) QueryShadowStorageInfoCore()
     {
-        if (!ElevationService.IsRunAsAdmin()) return (0, 0, false);
+        var (usedBytes, snapshotCount, ok, _) = QueryShadowStorageInfoDetailed();
+        return (usedBytes, snapshotCount, ok);
+    }
+
+    /// <summary>
+    /// The repair-aware query: when vssadmin fails because the VSS service is stopped
+    /// (its default start mode is Manual, so an idle machine legitimately has it down),
+    /// start VSS + the software shadow-copy provider and ask once more before giving
+    /// up. The failure detail is carried through so the card can show vssadmin's own
+    /// words instead of a generic "query failed" — the previous implementation
+    /// discarded stderr entirely, which made this exact failure undiagnosable.
+    /// </summary>
+    internal static (long UsedBytes, int SnapshotCount, bool Ok, string Detail) QueryShadowStorageInfoDetailed()
+    {
+        var first = QueryShadowStorageCore();
+        if (first.Ok || !LooksLikeShadowServiceDown(first.Detail))
+        {
+            return first;
+        }
+
+        TryStartShadowCopyServices();
+        var retry = QueryShadowStorageCore();
+        return retry.Ok || !string.IsNullOrWhiteSpace(retry.Detail) ? retry : first;
+    }
+
+    private static (long UsedBytes, int SnapshotCount, bool Ok, string Detail) QueryShadowStorageCore()
+    {
+        if (!ElevationService.IsRunAsAdmin())
+        {
+            return (0, 0, false, "Administrator privileges are required to query Volume Shadow Copy storage.");
+        }
 
         long usedBytes = 0;
         int count = 0;
         bool storageOk = false;
         bool shadowsOk = false;
+        string detail = string.Empty;
 
         try
         {
@@ -187,8 +219,9 @@ public partial class CleanerService
             using var proc = Process.Start(psi);
             if (proc != null)
             {
-                string output = SystemProcessRunner.DrainOutputTracked(proc, TimeSpan.FromSeconds(10), out bool timedOut);
-                storageOk = !timedOut && proc.HasExited && proc.ExitCode == 0;
+                var (exitCode, output, timedOut) = RunVssadminCapture(proc, TimeSpan.FromSeconds(10));
+                storageOk = IsSuccessfulVssadminQuery(exitCode, output, timedOut);
+                if (!storageOk) detail = DescribeVssadminFailure(exitCode, output, timedOut);
 
                 foreach (var line in output.Split('\n'))
                 {
@@ -225,8 +258,9 @@ public partial class CleanerService
             using var proc = Process.Start(psi);
             if (proc != null)
             {
-                string output = SystemProcessRunner.DrainOutputTracked(proc, TimeSpan.FromSeconds(10), out bool timedOut);
-                shadowsOk = !timedOut && proc.HasExited && proc.ExitCode == 0;
+                var (exitCode, output, timedOut) = RunVssadminCapture(proc, TimeSpan.FromSeconds(10));
+                shadowsOk = IsSuccessfulVssadminQuery(exitCode, output, timedOut);
+                if (!shadowsOk && string.IsNullOrEmpty(detail)) detail = DescribeVssadminFailure(exitCode, output, timedOut);
 
                 foreach (var line in output.Split('\n'))
                 {
@@ -244,7 +278,96 @@ public partial class CleanerService
             Debug.WriteLine($"[Deltempo.Cleaner] Vssadmin query shadows failed: {ex.Message}");
         }
 
-        return (usedBytes, Math.Max(count, usedBytes > 0 ? 1 : 0), storageOk && shadowsOk);
+        bool ok = storageOk && shadowsOk;
+        return (usedBytes, Math.Max(count, usedBytes > 0 ? 1 : 0), ok, ok ? string.Empty : detail);
+    }
+
+    /// <summary>
+    /// Runs a started vssadmin process to completion, draining stdout AND stderr
+    /// concurrently (stderr is where vssadmin reports its errors; the shared drain
+    /// helper reads it and throws it away). Returns the combined output.
+    /// </summary>
+    private static (int ExitCode, string Output, bool TimedOut) RunVssadminCapture(Process proc, TimeSpan timeout)
+    {
+        var stdoutTask = proc.StandardOutput.ReadToEndAsync();
+        var stderrTask = proc.StandardError.ReadToEndAsync();
+
+        bool timedOut = false;
+        if (!proc.WaitForExit(timeout))
+        {
+            timedOut = true;
+            try { proc.Kill(entireProcessTree: true); } catch { /* already gone */ }
+            proc.WaitForExit(2000);
+        }
+
+        string stdout = stdoutTask.GetAwaiter().GetResult();
+        string stderr = stderrTask.GetAwaiter().GetResult();
+        int exitCode = timedOut ? -1 : proc.ExitCode;
+        string combined = string.IsNullOrWhiteSpace(stderr) ? stdout : stdout + "\n" + stderr;
+        return (exitCode, combined, timedOut);
+    }
+
+    /// <summary>
+    /// vssadmin exits non-zero for "no shadow copies exist" on some Windows builds even
+    /// though the query itself worked and the correct answer is an empty store. That
+    /// message is a successful zero, not a failure.
+    /// </summary>
+    private static bool IsSuccessfulVssadminQuery(int exitCode, string output, bool timedOut)
+    {
+        if (timedOut) return false;
+        if (exitCode == 0) return true;
+        return output.Contains("No items found", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static string DescribeVssadminFailure(int exitCode, string output, bool timedOut)
+    {
+        if (timedOut) return "vssadmin did not answer within 10 seconds.";
+
+        string? fallback = null;
+        foreach (string rawLine in output.Split('\n'))
+        {
+            string line = rawLine.Trim();
+            if (line.Length == 0) continue;
+            if (line.StartsWith("vssadmin", StringComparison.OrdinalIgnoreCase)) continue;
+            if (line.StartsWith("(C) Copyright", StringComparison.OrdinalIgnoreCase)) continue;
+            if (line.StartsWith("Error", StringComparison.OrdinalIgnoreCase)) return line;
+            fallback ??= line;
+        }
+
+        return fallback ?? $"vssadmin failed with exit code {exitCode}.";
+    }
+
+    private static bool LooksLikeShadowServiceDown(string detail) =>
+        detail.Contains("service", StringComparison.OrdinalIgnoreCase) ||
+        detail.Contains("not running", StringComparison.OrdinalIgnoreCase) ||
+        detail.Contains("0x80070422", StringComparison.OrdinalIgnoreCase) ||
+        detail.Contains("0x80041315", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Starts VSS and its software provider (both Manual-start by default).</summary>
+    private static void TryStartShadowCopyServices()
+    {
+        foreach (string service in new[] { "VSS", "swprv" })
+        {
+            try
+            {
+                var psi = new ProcessStartInfo
+                {
+                    FileName = Path.Combine(
+                        Environment.GetFolderPath(Environment.SpecialFolder.Windows), "System32", "sc.exe"),
+                    Arguments = $"start {service}",
+                    UseShellExecute = false,
+                    CreateNoWindow = true
+                };
+                using var proc = Process.Start(psi);
+                proc?.WaitForExit(5000);
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"[Deltempo.Cleaner] Starting shadow-copy service {service} failed: {ex.Message}");
+            }
+        }
+
+        Thread.Sleep(1500);
     }
 
     public static long ParseSizeStringToBytes(string sizeStr)
@@ -292,11 +415,14 @@ public partial class CleanerService
         {
             try
             {
-                var before = QueryShadowStorageInfoCore();
+                var before = QueryShadowStorageInfoDetailed();
                 if (!before.Ok)
                 {
+                    string message = string.IsNullOrWhiteSpace(before.Detail)
+                        ? "Could not query Volume Shadow Copy storage."
+                        : $"Could not query Volume Shadow Copy storage: {before.Detail}";
                     logAction?.Invoke("Could not query shadow storage; refusing to claim restore points were cleaned.", LogLevel.Warning);
-                    return (false, 0, "Could not query Volume Shadow Copy storage.");
+                    return (false, 0, message);
                 }
 
                 if (before.UsedBytes == 0 && before.SnapshotCount == 0)
@@ -346,7 +472,7 @@ public partial class CleanerService
                     return (false, 0, "vssadmin timed out and was stopped.");
                 }
 
-                var after = QueryShadowStorageInfoCore();
+                var after = QueryShadowStorageInfoDetailed();
                 // Report only the measured shadow-storage delta. The previous fallback
                 // claimed the entire pre-clean usage whenever the delta measured zero
                 // (the same phantom-by-estimate pattern as the DISM component cleanup):

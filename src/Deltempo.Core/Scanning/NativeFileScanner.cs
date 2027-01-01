@@ -116,6 +116,21 @@ public static class NativeFileScanner
         CancellationToken ct = default,
         bool recurse = true)
     {
+        ScanDirectory(rootDirectory, fileCallback, directoryCallback: null, ct, recurse);
+    }
+
+    /// <summary>
+    /// Directory-counting overload. <paramref name="directoryCallback"/> fires once for
+    /// every non-reparse subdirectory encountered (the root itself is not reported), so
+    /// callers can show a truthful folder count instead of a hard-coded zero.
+    /// </summary>
+    public static void ScanDirectory(
+        string rootDirectory,
+        Action<DiscoveredFileItem> fileCallback,
+        Action<string>? directoryCallback,
+        CancellationToken ct = default,
+        bool recurse = true)
+    {
         ArgumentNullException.ThrowIfNull(fileCallback);
 
         if (string.IsNullOrWhiteSpace(rootDirectory))
@@ -185,6 +200,7 @@ public static class NativeFileScanner
 
                 if ((attributes & FileAttributes.Directory) != 0)
                 {
+                    directoryCallback?.Invoke(fullPath);
                     if (recurse)
                     {
                         dirQueue.Enqueue(fullPath);

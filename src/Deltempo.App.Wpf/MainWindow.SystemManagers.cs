@@ -113,7 +113,7 @@ public partial class MainWindow
         SoundService.PlayClickSound();
         if (sender is Button btn && btn.DataContext is StartupItem item)
         {
-            var res = MessageBox.Show(
+            var res = AppDialog.Show(
                 $"Remove orphaned startup entry for '{item.DisplayTitle}'?\n\nLocation: {item.LocationDisplay}",
                 "Clean Orphaned Entry",
                 MessageBoxButton.YesNo,
@@ -230,7 +230,7 @@ public partial class MainWindow
             if (!ElevationService.IsRunAsAdmin() && (item.Location.Contains("HKLM") || item.Location.Contains("Common")))
             {
                 cb.IsChecked = !isEnabled;
-                MessageBox.Show(
+                AppDialog.Show(
                     $"Administrator privileges are required to modify system-wide startup app '{item.DisplayTitle}'.\n\nPlease click the 'Admin' button in the top bar to elevate Deltempo.",
                     "Elevation Required",
                     MessageBoxButton.OK,
@@ -451,7 +451,7 @@ public partial class MainWindow
     {
         if (sender is Button btn && btn.DataContext is ProcessMemoryInfo proc)
         {
-            var res = MessageBox.Show(
+            var res = AppDialog.Show(
                 $"Stop '{proc.DisplayName}' now? Unsaved work in this app will be lost.",
                 "Stop App",
                 MessageBoxButton.YesNo,

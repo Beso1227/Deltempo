@@ -1,0 +1,167 @@
+<UserControl x:Class="WinTempCleaner.Views.Modals.SecurityScanModal"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             mc:Ignorable="d"
+             d:DesignHeight="640" d:DesignWidth="860">
+    <Grid Background="Transparent">
+        <Border Margin="24,14,24,14" Background="Transparent" BorderThickness="0" CornerRadius="10" Padding="0" HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
+            <Border Background="{DynamicResource ModalSurfaceBrush}" BorderBrush="{DynamicResource HairlineBorderBrush}" BorderThickness="1"
+                    CornerRadius="10"
+                    Padding="22,18">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+
+                    <!-- Header -->
+                    <Grid Grid.Row="0" Margin="0,0,0,10">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Border Width="40" Height="40"
+                                    CornerRadius="10"
+                                    Background="{DynamicResource SurfaceSubCardBrush}"
+                                    BorderBrush="{DynamicResource RoseErrorBrush}"
+                                    BorderThickness="1"
+                                    Margin="0,0,12,0">
+                                <TextBlock Text="&#xE72E;"
+                                           FontFamily="{DynamicResource IconFont}"
+                                           FontSize="18"
+                                           Foreground="{DynamicResource RoseErrorBrush}"
+                                           HorizontalAlignment="Center"
+                                           VerticalAlignment="Center"/>
+                            </Border>
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock Text="Security Scan — Miners &amp; Malware Persistence"
+                                           FontSize="16"
+                                           FontWeight="SemiBold"
+                                           Foreground="{DynamicResource TextHighBrush}"/>
+                                <TextBlock Text="Scans processes, services, tasks, Run keys, WMI subscriptions and pool connections for crypto miners and persistence malware. Runs locally, on demand only."
+                                           FontSize="13"
+                                           Foreground="{DynamicResource TextMediumBrush}"
+                                           TextWrapping="Wrap"
+                                           MaxWidth="620"/>
+                            </StackPanel>
+                        </StackPanel>
+                        <Button Style="{DynamicResource WindowCloseButton}"
+                                Content="&#xE8BB;"
+                                HorizontalAlignment="Right"
+                                VerticalAlignment="Top"
+                                Click="Close_Click"/>
+                    </Grid>
+
+                    <!-- Summary / actions bar -->
+                    <Border Grid.Row="1"
+                            Background="{DynamicResource SurfaceSubCardBrush}"
+                            BorderBrush="{DynamicResource HairlineBorderBrush}"
+                            BorderThickness="1"
+                            CornerRadius="10"
+                            Padding="14,10"
+                            Margin="0,0,0,12">
+                        <Grid>
+                            <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                                <TextBlock x:Name="SecuritySummaryText"
+                                           Text="No scan run yet."
+                                           FontSize="13"
+                                           FontWeight="SemiBold"
+                                           Foreground="{DynamicResource TextHighBrush}"/>
+                                <TextBlock Text="Confirmed items are pre-checked. Removal is permanent — the preview lists every item before anything is touched."
+                                           FontSize="12"
+                                           Foreground="{DynamicResource TextMutedBrush}"
+                                           Margin="0,2,0,0"/>
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                <Button x:Name="SecurityRunBtn"
+                                        AutomationProperties.Name="Run security scan"
+                                        Style="{DynamicResource PillButton}"
+                                        Padding="14,6" FontSize="12" FontWeight="SemiBold"
+                                        Click="RunScan_Click">
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <TextBlock Text="&#xE721;" FontFamily="{DynamicResource IconFont}" FontSize="12" Margin="0,0,5,0" Foreground="{DynamicResource ElectricCyanBrush}"/>
+                                        <TextBlock Text="Run Scan"/>
+                                    </StackPanel>
+                                </Button>
+                                <Button x:Name="SecurityRemoveBtn"
+                                        AutomationProperties.Name="Remove selected threats"
+                                        Style="{DynamicResource PillButton}"
+                                        Padding="14,6" FontSize="12" FontWeight="SemiBold"
+                                        Margin="8,0,0,0"
+                                        IsEnabled="False"
+                                        Click="RemoveSelected_Click">
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <TextBlock Text="&#xE74D;" FontFamily="{DynamicResource IconFont}" FontSize="12" Margin="0,0,5,0" Foreground="{DynamicResource RoseErrorBrush}"/>
+                                        <TextBlock Text="Remove Selected (Permanent)"/>
+                                    </StackPanel>
+                                </Button>
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+
+                    <!-- Findings -->
+                    <Border Grid.Row="2"
+                            Background="{DynamicResource SurfaceSubCardBrush}"
+                            BorderBrush="{DynamicResource HairlineBorderBrush}"
+                            BorderThickness="1"
+                            CornerRadius="10"
+                            Padding="12,8"
+                            Margin="0,0,0,12">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto">
+                            <ItemsControl x:Name="SecurityFindingsItemsControl">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Background="{DynamicResource SurfaceCardBrush}"
+                                                BorderBrush="{DynamicResource HairlineBorderBrush}"
+                                                BorderThickness="1"
+                                                CornerRadius="10"
+                                                Padding="12,10"
+                                                Margin="0,0,0,8">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                <CheckBox Grid.Column="0"
+                                                          IsChecked="{Binding IsChecked}"
+                                                          IsEnabled="{Binding IsRemovable}"
+                                                          Style="{DynamicResource ModernSwitchCheckBox}"
+                                                          FocusVisualStyle="{DynamicResource AccessibleFocusVisualStyle}"
+                                                          VerticalAlignment="Center"
+                                                          Margin="0,0,10,0"/>
+                                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding Title}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextHighBrush}" TextWrapping="Wrap"/>
+                                                    <TextBlock Text="{Binding PathLabel}" FontSize="12" FontFamily="{DynamicResource MonospaceFont}" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                                                    <TextBlock Text="{Binding EvidenceLabel}" FontSize="12" Foreground="{DynamicResource TextMediumBrush}" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                                                </StackPanel>
+                                                <Border Grid.Column="2"
+                                                        Background="{DynamicResource SurfaceSubCardBrush}"
+                                                        BorderBrush="{DynamicResource HairlineBorderBrush}"
+                                                        BorderThickness="1"
+                                                        CornerRadius="6"
+                                                        Padding="8,4"
+                                                        Margin="10,0,0,0"
+                                                        VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding BucketLabel}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextMediumBrush}"/>
+                                                </Border>
+                                            </Grid>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </Border>
+
+                    <TextBlock x:Name="SecurityStatusText"
+                               Grid.Row="3"
+                               Text="Ready."
+                               FontSize="12"
+                               Foreground="{DynamicResource TextMutedBrush}"
+                               TextWrapping="Wrap"/>
+                </Grid>
+            </Border>
+        </Border>
+    </Grid>
+</UserControl>

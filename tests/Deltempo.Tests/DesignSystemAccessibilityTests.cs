@@ -34,7 +34,7 @@ public class DesignSystemAccessibilityTests
     /// <summary>
     /// The shell resources plus every modal XAML file discovered on disk. Used as
     /// [MemberData] so a newly added modal is covered automatically instead of relying on
-    /// a hand-maintained InlineData list. Separate windows (CrashReportWindow, DiskMapWindow)
+    /// a hand-maintained InlineData list. Separate windows (CrashReportWindow)
     /// assign their button text from code-behind and are not part of the modal surface.
     /// </summary>
     public static IEnumerable<object[]> UiXamlFiles()

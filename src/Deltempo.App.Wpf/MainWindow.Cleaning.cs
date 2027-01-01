@@ -114,7 +114,7 @@ public partial class MainWindow
             TargetCardsItemsControl.Visibility = Visibility.Visible;
             ShellMotion.Enter(TargetCardsItemsControl, risePx: 8);
 
-            if (_targets.Count == 0 || _targets.All(t => t.SizeBytes == 0 && !t.IsScanning))
+            if (_targets.Count == 0 || _targets.All(t => t.SizeBytes == 0 && t.ProtectedBytes == 0 && t.ReviewRequiredBytes == 0 && !t.HasError && !t.IsScanning))
             {
                 EmptyStateBorder.Visibility = Visibility.Visible;
             }
@@ -173,7 +173,7 @@ public partial class MainWindow
                 ? string.Join(", ", elevation.BlockedCategoryNames)
                 : string.Join(", ", elevation.BlockedCategoryNames.Take(4)) + $" and {elevation.BlockedCategoryNames.Count - 4} more";
 
-            var elevationChoice = MessageBox.Show(
+            var elevationChoice = AppDialog.Show(
                 $"The selected categories require Administrator privileges and are not accessible from this session:\n\n{blockedList}\n\nRelaunch Deltempo as Administrator now?",
                 "Administrator Privileges Required",
                 MessageBoxButton.YesNo,
@@ -260,6 +260,8 @@ public partial class MainWindow
         int totalFilesShielded = 0;
         int totalFilesPolicy = 0;
         int totalFilesFailed = 0;
+        long totalRecycledBytes = 0;
+        int totalRecycledFiles = 0;
 
         // Targets this run actually reached, so the post-run accounting does not claim
         // success for work the loop broke out of before doing.
@@ -321,12 +323,19 @@ public partial class MainWindow
                 totalFoldersDeleted += foldersDel;
                 totalFilesSkipped += filesSkip;
 
+                // filesFailed (the returned tuple) is the authoritative failure count:
+                // it includes locked failures and special-scope failures (Recycle Bin,
+                // restore points, DISM, orphans) that have no transaction result at all.
+                // FailedExecutionCount alone excluded both groups from the summary.
+                totalFilesFailed += filesFailed;
+
                 if (target.LastTransactionResult != null)
                 {
                     totalFilesInUse += target.LastTransactionResult.InUseLockedCount;
                     totalFilesShielded += target.LastTransactionResult.RecentShieldedCount;
                     totalFilesPolicy += target.LastTransactionResult.PolicyProtectedCount;
-                    totalFilesFailed += target.LastTransactionResult.FailedExecutionCount;
+                    totalRecycledBytes += target.LastTransactionResult.RecycledBytes;
+                    totalRecycledFiles += target.LastTransactionResult.RecycledCount;
                 }
             }
 
@@ -355,6 +364,7 @@ public partial class MainWindow
 
                 t.SizeBytes = 0;
                 t.FileCount = 0;
+                t.FolderCount = 0;
             }
             RecalculateTotals(); // push zeroed values to HeroSizeText + CleanButtonText instantly
 
@@ -379,6 +389,8 @@ public partial class MainWindow
                 TotalFilesRecentShielded = totalFilesShielded,
                 TotalFilesPolicyProtected = totalFilesPolicy,
                 TotalFilesFailed = totalFilesFailed,
+                TotalRecycledBytes = totalRecycledBytes,
+                TotalRecycledFiles = totalRecycledFiles,
                 ElapsedTime = stopwatch.Elapsed
             };
 
@@ -392,7 +404,10 @@ public partial class MainWindow
             if (totalFilesFailed > 0) skipDetails.Add($"{totalFilesFailed:N0} failed");
             string skipDetailStr = skipDetails.Count > 0 ? $" ({string.Join(", ", skipDetails)})" : string.Empty;
 
-            AddLog($"Cleanup Finished: Freed {_lastSummary.FormattedFreedSize} ({totalFilesDeleted:N0} deleted{skipDetailStr}) in {stopwatch.Elapsed.TotalSeconds:N1}s", LogLevel.Success);
+            string recycledDetail = totalRecycledBytes > 0
+                ? $", plus {TargetFolderInfo.FormatBytes(totalRecycledBytes)} moved to Recycle Bin ({totalRecycledFiles:N0} files, frees when emptied)"
+                : string.Empty;
+            AddLog($"Cleanup Finished: Freed {_lastSummary.FormattedFreedSize} ({totalFilesDeleted:N0} deleted{recycledDetail}{skipDetailStr}) in {stopwatch.Elapsed.TotalSeconds:N1}s", totalFilesFailed > 0 ? LogLevel.Warning : LogLevel.Success);
 
             // Show Animated Celebration Modal Dialog
             if (totalFilesSkipped > 0)
@@ -690,7 +705,7 @@ public partial class MainWindow
         // junction/symlink component instead of truncating its target elevated.
         if (WinTempCleaner.Core.Safety.PathSecurity.HasReparsePointComponent(filePath))
         {
-            MessageBox.Show(
+            AppDialog.Show(
                 "Refusing to export the audit report: the export path or its Desktop folder is a symbolic link or junction.",
                 "Export Refused", MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
@@ -700,14 +715,14 @@ public partial class MainWindow
         {
             File.WriteAllText(filePath, report);
             AddLog($"Audit report saved to: {filePath}", LogLevel.Success);
-            MessageBox.Show($"Audit report exported successfully to your Desktop:\n\n{filePath}",
+            AppDialog.Show($"Audit report exported successfully to your Desktop:\n\n{filePath}",
                 "Audit Report Exported",
                 MessageBoxButton.OK,
                 MessageBoxImage.Information);
         }
         catch (Exception ex)
         {
-            MessageBox.Show($"Unable to export report: {ex.Message}", "Export Error", MessageBoxButton.OK, MessageBoxImage.Error);
+            AppDialog.Show($"Unable to export report: {ex.Message}", "Export Error", MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
 

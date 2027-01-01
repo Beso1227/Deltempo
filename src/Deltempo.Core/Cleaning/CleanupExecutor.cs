@@ -156,6 +156,18 @@ public static class CleanupExecutor
                     {
                         result.SkippedCount++;
                         result.SkippedBytes += action.SizeBytes;
+                        // Tier tallies: informational breakdown of the same skipped set
+                        // (plan.ProtectedCount semantics), not an additional skip class.
+                        if (action.SafetyTier == WinTempCleaner.Core.Safety.SafetyRiskTier.Protected)
+                        {
+                            result.ProtectedCount++;
+                            result.ProtectedBytes += action.SizeBytes;
+                        }
+                        else if (action.SafetyTier == WinTempCleaner.Core.Safety.SafetyRiskTier.Unknown)
+                        {
+                            result.UnknownCount++;
+                            result.UnknownBytes += action.SizeBytes;
+                        }
                         result.AuditRecords.Add(new DeletionAuditRecord
                         {
                             FilePath = action.FilePath,

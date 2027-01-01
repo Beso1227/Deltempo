@@ -21,7 +21,7 @@
     <b>🇯🇵 日本語</b>
   </p>
 
-  <p><strong>無料・オープンソースのWindowsクリーナー＆メモリーオプティマイザー — AI時代のために作られた、テレメトリゼロのCCleaner代替。組み込みAI分析と、MCP経由のコーディングエージェントによる完全な制御。ディスクマップ、スキャン履歴、検証済みオフロード／取り消しボールト、重複ファイル、ディープアンインストーラー、クラッシュ診断を搭載。Winget · Scoop · ワンラインPowerShell。</strong></p>
+  <p><strong>無料・オープンソースのWindowsクリーナー＆メモリーオプティマイザー — AI時代のために作られた、テレメトリゼロのCCleaner代替。組み込みAI分析と、MCP経由のコーディングエージェントによる完全な制御。スキャン履歴、検証済みオフロード／取り消しボールト、重複ファイル、ディープアンインストーラー、クラッシュ診断を搭載。Winget · Scoop · ワンラインPowerShell。</strong></p>
 
   <p>
     <a href="https://github.com/Beso1227/Deltempo/releases/latest/download/Deltempo.exe"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/badges/download-windows.svg"><img alt="Download the latest Deltempo for Windows" src="docs/assets/badges/download-windows.svg" height="48" /></picture></a>
@@ -43,7 +43,7 @@
   <p>
     <a href="https://github.com/Beso1227/Deltempo/releases/latest"><picture><source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/github/v/release/Beso1227/Deltempo?style=flat&label=RELEASE&color=00F2B0&labelColor=16212B"><img alt="Latest Release" src="https://img.shields.io/github/v/release/Beso1227/Deltempo?style=flat&label=RELEASE&color=00F2B0" height="28" /></picture></a>
     <a href="https://github.com/Beso1227/Deltempo/actions/workflows/ci.yml"><picture><source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/github/actions/workflow/status/Beso1227/Deltempo/ci.yml?style=flat&label=CI&logo=github&labelColor=16212B"><img alt="CI Build Status" src="https://img.shields.io/github/actions/workflow/status/Beso1227/Deltempo/ci.yml?style=flat&label=CI&logo=github" height="28" /></picture></a>
-    <a href="docs/TESTING.md"><picture><source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/badge/tests-2026_passed-00F2B0?style=flat&label=QUALITY&labelColor=16212B"><img alt="Tests: 2026 passed, 0 failed" src="https://img.shields.io/badge/tests-2026_passed-00F2B0?style=flat&label=QUALITY" height="28" /></picture></a>
+    <a href="docs/TESTING.md"><picture><source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/badge/tests-2024_passed-00F2B0?style=flat&label=QUALITY&labelColor=16212B"><img alt="Tests: 2024 passed, 0 failed" src="https://img.shields.io/badge/tests-2024_passed-00F2B0?style=flat&label=QUALITY" height="28" /></picture></a>
     <a href="LICENSE"><picture><source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/github/license/Beso1227/Deltempo?style=flat&label=LICENSE&color=00F2B0&logo=github&labelColor=16212B"><img alt="License: MIT" src="https://img.shields.io/github/license/Beso1227/Deltempo?style=flat&label=LICENSE&color=00F2B0&logo=github" height="28" /></picture></a>
   </p>
 
@@ -124,20 +124,6 @@ MCP互換のコーディングエージェントなら何でも、たった1回�
 - リンク解除の直前における**TOCTOU再検証**：正規パス、属性、境界、安全性の状態が再確認されます。
 - キャッシュのように見えるだけの要所への触れないための**意図的な拒否** — MSIソースキャッシュ、ユーザーごとの.NETインストールルート、裸のドライバーベンダールート、Cargoの展開済みソース、Audacityの復旧データ、Defenderのロールバックデータ、EA Desktopの設定など。
 - AppModelリポジトリの証拠に基づく、孤立したMicrosoft Storeアプリの検出。保守的に報告され、事前に選択されることは決してありません。
-
-### 🗺️ Disk Map — バイトの在りかを正確に見る
-
-> 任意のフォルダーをインタラクティブマップに変えます：すべてのファイルはバイト数で大きさが決まり、すべてのフォルダーを掘り下げられ、すべてのスキャンが記憶されます。
-
-- 任意のフォルダーまたはドライブを選択します。結果は**Treemap**、**Sunburst**、**Circles**、または等角投影の**Disk City**ビューとして表示されます。
-- フォルダーをクリックすると掘り下げ、パンくずリストで上に戻れます。
-- 色分けは、サイズ、経過時間/安全性の文脈、または説明可能なReclaim Scoreによります。
-- 末尾は合計を変えることなく「その他」バケットに折りたたまれます — タイルは減りますが、申告されるバイト数が減ることはありません。
-- **スキャン履歴：**各スキャンは保存されます。任意の2回のスキャンを比較して、何が追加され、削除され、増え、減ったかを確認できます。
-- **ライブウォッチ：**変更されたファイルはその場でパルスし、最も活発に書き込んでいるものが観測された増加量でランキングされます。
-- **クエリ文法：**`size>500mb ext:mp4 used>1y`のような式でフィルターをかけ、実行前に平易な言葉への変換も表示されます。
-- **人間規模のツールチップ：**そのフォルダー自体の写真/動画/音声のみから、比較可能なファイルが十分にある場合に文脈を計算します。
-- **エクスポート：**CSVデータ、SVGチャート、PNGスナップショット、またはバランス調整されたボリュームレシート。
 
 ### 📊 傾向、予算、予測、そしてMissing-GBレシート
 
@@ -288,7 +274,7 @@ deltempo diagnostics open
 | テレメトリ | **ゼロ；デフォルトでオフライン** | さまざま | ゼロ | 最小限 | Windowsの診断 |
 | 広告/バンドルされたオファー | **決してなし** | よくある | なし | なし | なし |
 | 高精度キャッシュスコープ | **26以上の実測スコープ** | 基本 | 限定的 | 該当なし | 基本 |
-| インタラクティブなディスクインテリジェンス | **Disk Map + 履歴 + 予測** | 限定的 | 限定的 | なし | 基本的な内訳 |
+| インタラクティブなディスクインテリジェンス | **履歴 + 予測** | 限定的 | 限定的 | なし | 基本的な内訳 |
 | 重複ファイルの発見 | **完全 + 知覚** | 基本 | 限定的 | なし | なし |
 | 検証済みOffload/Undo Vault | **あり** | なし | なし | なし | なし |
 | ネイティブメモリゾーン | **あり** | 限定的/有料 | なし | なし | プロセスの基本 |
@@ -493,7 +479,7 @@ dotnet build deltempo.sln -c Release
 # テストプロジェクトが含まれます。プロジェクトごとのチェックではソリューションの一部しか検証されません。
 dotnet format deltempo.sln --verify-no-changes --no-restore
 
-# 自動テストスイートを実行（ユニットテスト・統合テスト 2026 件合格）
+# 自動テストスイートを実行（ユニットテスト・統合テスト 2024 件合格）
 # xunit.v3 は Microsoft.Testing.Platform 上で動作し、.NET 11 SDK の `dotnet test` では
 # 実行できません（"Testing with VSTest target is no longer supported"）。一度ビルドしてから、
 # テスト実行ファイルを直接呼び出してください。

@@ -77,7 +77,7 @@ public static partial class CliRunner
         Console.ResetColor();
         if (runs.Count == 0)
         {
-            Console.WriteLine("    No protected runs yet. Runs appear here after a protected recycle (Disk Map → Protect copies first).");
+            Console.WriteLine("    No protected runs yet. Runs appear here after a protected recycle (CLI vault commands).");
             Console.WriteLine($"    Folder: {vaultDir}");
             return 0;
         }

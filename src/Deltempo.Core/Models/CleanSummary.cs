@@ -10,6 +10,13 @@ public class CleanSummary
     public int TotalFilesRecentShielded { get; set; }
     public int TotalFilesPolicyProtected { get; set; }
     public int TotalFilesFailed { get; set; }
+
+    /// <summary>Bytes/items moved to the Recycle Bin during the run. They left their
+    /// scopes but still occupy the volume until the bin is emptied, so they are not
+    /// part of TotalFreedBytes.</summary>
+    public long TotalRecycledBytes { get; set; }
+    public int TotalRecycledFiles { get; set; }
+
     public TimeSpan ElapsedTime { get; set; }
 
     /// <summary>

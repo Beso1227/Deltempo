@@ -27,10 +27,10 @@ public enum SoundCue
 /// <summary>
 /// Plays the app's interface sounds.
 ///
-/// The voices are professionally produced samples from Kenney's "Interface Sounds"
-/// pack (CC0 1.0 - free for commercial use), embedded in the assembly rather than
-/// synthesised at runtime. Provenance and the reasoning behind the selection are
-/// recorded in Assets/Sounds/CREDITS.md.
+/// The voices are professionally produced samples from Mixkit's interface sound
+/// effects, trimmed to the app's duration budget and embedded in the assembly
+/// rather than synthesised at runtime. Provenance, licence terms and the exact
+/// per-cue processing are recorded in Assets/Sounds/CREDITS.md.
 ///
 /// Two things are still done to each sample, once, at load time:
 ///

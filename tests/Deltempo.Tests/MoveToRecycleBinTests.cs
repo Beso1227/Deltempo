@@ -10,7 +10,7 @@ namespace Deltempo.Tests;
 /// Pins LargeFileHunterService.MoveToRecycleBin against a REAL file. The helper
 /// previously passed `expectedSize: -1` into revalidation, which bound to the
 /// non-nullable overload and failed the size-drift check for every file — so file
-/// recycling through this helper (Offload default, Disk Map, CLI duplicates) returned
+/// recycling through this helper (Offload default, folder scans, CLI duplicates) returned
 /// false forever. Unit tests missed it because they always injected a fake recycle
 /// action. Also pins: unverified SHFileOperation results are not reported as success,
 /// and reparse leaves are refused.

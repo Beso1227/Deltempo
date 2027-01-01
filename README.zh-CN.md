@@ -21,7 +21,7 @@
     <a href="README.ja.md">🇯🇵 日本語</a>
   </p>
 
-  <p><strong>免费开源的 Windows 清理与内存优化工具 —— 一款为 AI 时代打造、零遥测的 CCleaner 替代品。内置 AI 分析，并可通过 MCP 由编码代理全面控制。包含磁盘地图、扫描历史、已验证卸载/撤销保险库、重复文件、深度卸载器与崩溃诊断。Winget · Scoop · 一行 PowerShell 安装。</strong></p>
+  <p><strong>免费开源的 Windows 清理与内存优化工具 —— 一款为 AI 时代打造、零遥测的 CCleaner 替代品。内置 AI 分析，并可通过 MCP 由编码代理全面控制。包含扫描历史、已验证卸载/撤销保险库、重复文件、深度卸载器与崩溃诊断。Winget · Scoop · 一行 PowerShell 安装。</strong></p>
 
   <p>
     <a href="https://github.com/Beso1227/Deltempo/releases/latest/download/Deltempo.exe"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/badges/download-windows.svg"><img alt="下载最新版 Deltempo（Windows）" src="docs/assets/badges/download-windows.svg" height="48" /></picture></a>
@@ -43,7 +43,7 @@
   <p>
     <a href="https://github.com/Beso1227/Deltempo/releases/latest"><picture><source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/github/v/release/Beso1227/Deltempo?style=flat&label=RELEASE&color=00F2B0&labelColor=16212B"><img alt="最新版本" src="https://img.shields.io/github/v/release/Beso1227/Deltempo?style=flat&label=RELEASE&color=00F2B0" height="28" /></picture></a>
     <a href="https://github.com/Beso1227/Deltempo/actions/workflows/ci.yml"><picture><source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/github/actions/workflow/status/Beso1227/Deltempo/ci.yml?style=flat&label=CI&logo=github&labelColor=16212B"><img alt="CI 构建状态" src="https://img.shields.io/github/actions/workflow/status/Beso1227/Deltempo/ci.yml?style=flat&label=CI&logo=github" height="28" /></picture></a>
-    <a href="docs/TESTING.md"><picture><source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/badge/tests-2026_passed-00F2B0?style=flat&label=QUALITY&labelColor=16212B"><img alt="测试：2026 通过，0 失败" src="https://img.shields.io/badge/tests-2026_passed-00F2B0?style=flat&label=QUALITY" height="28" /></picture></a>
+    <a href="docs/TESTING.md"><picture><source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/badge/tests-2024_passed-00F2B0?style=flat&label=QUALITY&labelColor=16212B"><img alt="测试：2024 通过，0 失败" src="https://img.shields.io/badge/tests-2024_passed-00F2B0?style=flat&label=QUALITY" height="28" /></picture></a>
     <a href="LICENSE"><picture><source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/github/license/Beso1227/Deltempo?style=flat&label=LICENSE&color=00F2B0&logo=github&labelColor=16212B"><img alt="许可证：MIT" src="https://img.shields.io/github/license/Beso1227/Deltempo?style=flat&label=LICENSE&color=00F2B0&logo=github" height="28" /></picture></a>
   </p>
 
@@ -124,20 +124,6 @@
 - **TOCTOU 重新验证**：在取消链接前立即执行：再次检查规范路径、属性、边界和安全状态。
 - 对看似缓存但至关重要的位置**有意拒绝**——MSI 源缓存、每用户 .NET 安装根目录、仅有驱动厂商目录的根目录、Cargo 解压的源文件、Audacity 恢复数据、Defender 回滚数据和 EA Desktop 设置。
 - 根据 AppModel 存储库证据检测孤立的 Microsoft Store 应用，保守地报告，从不预先选中。
-
-### 🗺️ 磁盘地图 — 精确查看每个字节的位置
-
-> 将任意文件夹变成交互式地图：每个文件按字节大小显示，每个文件夹都可深入浏览，每次扫描都会被记录。
-
-- 选择任意文件夹或驱动器。结果会以 **Treemap**、**Sunburst**、**Circles** 或等距 **Disk City** 视图呈现。
-- 点击文件夹即可深入浏览；面包屑导航可带你返回上层。
-- 按大小、时间/安全背景，或可解释的回收评分着色。
-- 尾部会折叠进“其他”分桶，但总计不变——瓷砖更少，绝不会减少所声称的字节数。
-- **扫描历史记录：** 每次扫描都会保存。比较任意两次扫描，即可查看新增、删除、增大或缩小了什么。
-- **实时监视：** 变化的文件会原位闪烁，并按观察到的增长对写入最频繁的文件进行排名。
-- **查询语法：** 使用 `size>500mb ext:mp4 used>1y` 等表达式进行筛选，并会在运行前显示自然语言翻译结果。
-- **人类尺度的工具提示：** 仅当存在足够多可比较的文件时，才根据该文件夹自身的照片/视频/音频计算上下文。
-- **导出：** CSV 数据、SVG 图表、PNG 快照或平衡卷收据。
 
 ### 📊 趋势、预算、预测和缺失 GB 的收据
 
@@ -288,7 +274,7 @@ deltempo diagnostics open
 | 遥测 | **零；默认离线** | 不一 | 零 | 最少 | Windows 诊断 |
 | 广告/捆绑优惠 | **从不** | 经常 | 无 | 无 | 无 |
 | 精密缓存范围 | **26+ 个实测范围** | 基本 | 有限 | 不适用 | 基本 |
-| 交互式磁盘情报 | **磁盘地图 + 历史记录 + 预测** | 有限 | 有限 | 无 | 基本细分 |
+| 交互式磁盘情报 | **历史记录 + 预测** | 有限 | 有限 | 无 | 基本细分 |
 | 重复文件发现 | **精确 + 感知** | 基本 | 有限 | 无 | 无 |
 | 已验证的卸载转移/撤销保险库 | **是** | 无 | 无 | 无 | 无 |
 | 原生内存区域 | **是** | 有限/付费 | 无 | 无 | 进程基础功能 |
@@ -493,7 +479,7 @@ dotnet build deltempo.sln -c Release
 # 因此按单个项目检查只会静默地漏掉解决方案的其余部分。
 dotnet format deltempo.sln --verify-no-changes --no-restore
 
-# 执行自动化测试套件（2026 个通过的单元与集成测试）
+# 执行自动化测试套件（2024 个通过的单元与集成测试）
 # xunit.v3 运行在 Microsoft.Testing.Platform 上，.NET 11 SDK 的 `dotnet test` 无法驱动它
 #（"Testing with VSTest target is no longer supported"）。请先构建一次，
 # 然后直接调用测试可执行文件。

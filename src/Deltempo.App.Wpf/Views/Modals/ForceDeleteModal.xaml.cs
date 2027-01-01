@@ -358,7 +358,7 @@ public partial class ForceDeleteModal : UserControl
             sb.Append("Items will be sent to the Recycle Bin instead of being erased, so they can be restored.");
         }
 
-        MessageBoxResult result = MessageBox.Show(
+        MessageBoxResult result = AppDialog.Show(
             sb.ToString(),
             "Confirm Permanent Force Delete",
             MessageBoxButton.YesNo,
@@ -460,7 +460,7 @@ public partial class ForceDeleteModal : UserControl
             SetTargetsStatus("Failed", inProgress: false);
             SoundService.PlayErrorSound();
             LogRequested?.Invoke($"Force delete operation aborted: {ex.Message}", LogLevel.Error);
-            MessageBox.Show(
+            AppDialog.Show(
                 $"The force delete operation could not be completed.\n\n{ex.Message}",
                 "Force Delete Failed",
                 MessageBoxButton.OK,

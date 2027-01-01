@@ -34,6 +34,8 @@ public partial class CleanerService
         int fileCount = 0;
         long protectedBytes = 0;
         long reviewBytes = 0;
+        int folderCount = 0;
+        int unreadableCount = 0;
         var topCollector = new WinTempCleaner.Core.Scanning.TopFilesCollector(30);
 
         // The 24-hour shield applies at clean time as safeMode24Hours && IsSafeModeEligible;
@@ -49,6 +51,15 @@ public partial class CleanerService
             string canonical = PathSecurity.NormalizeCanonicalPath(dir);
             if (!string.IsNullOrEmpty(canonical)) canonicalDirs.Add(canonical);
         }
+
+        // Overlapping roots (a cache dir listed inside another listed dir) would count
+        // every nested file and folder twice. Keep only the outermost root of each pair.
+        canonicalDirs = canonicalDirs
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Where(candidate => !canonicalDirs.Any(other =>
+                !string.Equals(other, candidate, StringComparison.OrdinalIgnoreCase) &&
+                PathSecurity.IsSubpathOfCanonical(candidate, other)))
+            .ToList();
 
         foreach (var dir in canonicalDirs)
         {
@@ -96,13 +107,19 @@ public partial class CleanerService
                     }
                     catch (Exception ex)
                     {
+                        // A file we could not classify is NOT cleanable and must not vanish
+                        // from the total: count it with the held-back bytes and say so in
+                        // the log, otherwise "cleanable of total" understates the total.
+                        protectedBytes += file.SizeBytes;
+                        unreadableCount++;
                         System.Diagnostics.Trace.WriteLine($"[Deltempo] Suppressed exception: {ex.Message}");
                     }
-                }, ct, recurse: true);
+                }, _ => folderCount++, ct, recurse: true);
             }
             catch (Exception ex)
             {
                 System.Diagnostics.Trace.WriteLine($"[Deltempo] Suppressed exception: {ex.Message}");
+                logAction($"Warning: part of {categoryTitle} could not be scanned ({dir}): {ex.Message}", LogLevel.Warning);
             }
 
             // Diagnostic breadcrumb for the next "scan is slow" report: a category that
@@ -117,11 +134,17 @@ public partial class CleanerService
         UiInvoke(() => folder.ResolvedDirectoryCount = canonicalDirs.Count);
         UiInvoke(() => folder.SizeBytes = totalBytes);
         UiInvoke(() => folder.FileCount = fileCount);
+        UiInvoke(() => folder.FolderCount = folderCount);
         UiInvoke(() => folder.TopFiles = topCollector.ToDescendingList(15));
         UiInvoke(() => folder.ProtectedBytes = protectedBytes);
         UiInvoke(() => folder.ReviewRequiredBytes = reviewBytes);
+        UiInvoke(() => { folder.HasError = false; folder.ErrorMessage = string.Empty; });
         UiInvoke(() => folder.StatusMessage = $"Ready: {TargetFolderInfo.FormatBytes(totalBytes)}");
-        logAction($"Scanned {categoryTitle}: {TargetFolderInfo.FormatBytes(totalBytes)} cleanable of {TargetFolderInfo.FormatBytes(totalBytes + protectedBytes + reviewBytes)} ({fileCount:N0} files)", LogLevel.Info);
+        logAction($"Scanned {categoryTitle}: {TargetFolderInfo.FormatBytes(totalBytes)} cleanable of {TargetFolderInfo.FormatBytes(totalBytes + protectedBytes + reviewBytes)} ({fileCount:N0} files, {folderCount:N0} folders)", LogLevel.Info);
+        if (unreadableCount > 0)
+        {
+            logAction($"Warning: {unreadableCount:N0} file(s) in {categoryTitle} could not be classified and are counted as held back, not cleanable.", LogLevel.Warning);
+        }
     }
 
     public static bool TryQueryRecycleBinInfo(out long sizeBytes, out int fileCount)
@@ -173,6 +196,9 @@ public partial class CleanerService
                 UiInvoke(() => folder.SizeBytes = size);
                 UiInvoke(() => folder.FileCount = count);
                 UiInvoke(() => folder.FolderCount = 0);
+                UiInvoke(() => folder.ProtectedBytes = 0);
+                UiInvoke(() => folder.ReviewRequiredBytes = 0);
+                UiInvoke(() => { folder.HasError = false; folder.ErrorMessage = string.Empty; });
                 UiInvoke(() => folder.StatusMessage = $"Ready: {TargetFolderInfo.FormatBytes(size)}");
                 logAction($"Scanned Recycle Bin: {TargetFolderInfo.FormatBytes(size)} across {count:N0} items", LogLevel.Info);
             }
@@ -181,6 +207,10 @@ public partial class CleanerService
                 UiInvoke(() => folder.StatusMessage = "Empty");
                 UiInvoke(() => folder.SizeBytes = 0);
                 UiInvoke(() => folder.FileCount = 0);
+                UiInvoke(() => folder.FolderCount = 0);
+                UiInvoke(() => folder.ProtectedBytes = 0);
+                UiInvoke(() => folder.ReviewRequiredBytes = 0);
+                UiInvoke(() => { folder.HasError = false; folder.ErrorMessage = string.Empty; });
             }
         }
         catch (Exception ex)
@@ -196,19 +226,25 @@ public partial class CleanerService
     {
         try
         {
-            var (usedBytes, snapshotCount, ok) = QueryShadowStorageInfoCore();
+            var (usedBytes, snapshotCount, ok, detail) = QueryShadowStorageInfoDetailed();
             if (!ok)
             {
+                string message = string.IsNullOrWhiteSpace(detail)
+                    ? "Could not query Volume Shadow Copy storage."
+                    : $"Could not query Volume Shadow Copy storage: {detail}";
                 UiInvoke(() => folder.StatusMessage = "Scan Error");
                 UiInvoke(() => folder.HasError = true);
-                UiInvoke(() => folder.ErrorMessage = "Could not query Volume Shadow Copy storage.");
-                logAction("Error querying restore points: vssadmin query failed.", LogLevel.Warning);
+                UiInvoke(() => folder.ErrorMessage = message);
+                logAction($"Error querying restore points: {message}", LogLevel.Warning);
                 return;
             }
 
             UiInvoke(() => folder.SizeBytes = usedBytes);
             UiInvoke(() => folder.FileCount = snapshotCount);
             UiInvoke(() => folder.FolderCount = 0);
+            UiInvoke(() => folder.ProtectedBytes = 0);
+            UiInvoke(() => folder.ReviewRequiredBytes = 0);
+            UiInvoke(() => { folder.HasError = false; folder.ErrorMessage = string.Empty; });
             if (usedBytes > 0)
             {
                 UiInvoke(() => folder.StatusMessage = $"Ready: {TargetFolderInfo.FormatBytes(usedBytes)} ({snapshotCount} snapshots)");
@@ -263,17 +299,23 @@ public partial class CleanerService
             }
             if (analysis == null || !analysis.HasData)
             {
+                string detail = DismComponentStoreAnalyzer.LastAnalysisError;
+                string message = string.IsNullOrWhiteSpace(detail)
+                    ? "DISM component-store analysis returned no data."
+                    : $"DISM component-store analysis returned no data: {detail}";
                 UiInvoke(() =>
                 {
                     folder.SizeBytes = 0;
                     folder.FileCount = 0;
                     folder.FolderCount = 0;
+                    folder.ProtectedBytes = 0;
+                    folder.ReviewRequiredBytes = 0;
                     folder.TopFiles = new List<JunkFileItem>();
                     folder.HasError = true;
-                    folder.ErrorMessage = "DISM component-store analysis returned no data.";
+                    folder.ErrorMessage = message;
                     folder.StatusMessage = "Analysis Unavailable";
                 });
-                logAction("Windows Update Cleanup: DISM component-store analysis returned no data.", LogLevel.Warning);
+                logAction($"Windows Update Cleanup: {message}", LogLevel.Warning);
                 return;
             }
 
@@ -285,6 +327,10 @@ public partial class CleanerService
                 folder.SizeBytes = reclaimable;
                 folder.FileCount = packages;
                 folder.FolderCount = 0;
+                folder.ProtectedBytes = 0;
+                folder.ReviewRequiredBytes = 0;
+                folder.HasError = false;
+                folder.ErrorMessage = string.Empty;
                 folder.TopFiles = new List<JunkFileItem>
                 {
                     new()

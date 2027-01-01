@@ -18,13 +18,15 @@ public class CleanupTransactionAuditTests
     private static DeletionAuditRecord Record(
         DeletionAuditStatus status,
         CleanupErrorCategory category,
-        string matchedRule) => new()
+        string matchedRule,
+        IntendedCleanupAction intended = IntendedCleanupAction.DeletePermanently) => new()
         {
             FilePath = @"C:\temp\x.tmp",
             FileName = "x.tmp",
             Status = status,
             ErrorCategory = category,
-            MatchedRule = matchedRule
+            MatchedRule = matchedRule,
+            IntendedAction = intended
         };
 
     private static CleanupTransactionResult With(params DeletionAuditRecord[] records)
@@ -87,13 +89,16 @@ public class CleanupTransactionAuditTests
             Record(DeletionAuditStatus.Failed, CleanupErrorCategory.AccessDenied, "TemporaryScratchRule"),
             Record(DeletionAuditStatus.SkippedPolicy, CleanupErrorCategory.None, "RecentModificationShield"),
             Record(DeletionAuditStatus.SkippedPolicy, CleanupErrorCategory.None, "ProtectionPolicy"),
+            // Review-required is its own skip class, not policy protection: counting it
+            // as PolicyProtected double-labelled the same held-back file in the UI.
+            Record(DeletionAuditStatus.SkippedPolicy, CleanupErrorCategory.None, "ReviewRequiredRule", IntendedCleanupAction.SkipReviewRequired),
             Record(DeletionAuditStatus.Deleted, CleanupErrorCategory.None, "DesignatedCacheFileRule"));
 
         Assert.Equal(1, result.InUseLockedCount);
         Assert.Equal(1, result.FailedExecutionCount);
         Assert.Equal(1, result.RecentShieldedCount);
         Assert.Equal(1, result.PolicyProtectedCount);
-        Assert.Equal(5, result.AuditRecords.Count);
+        Assert.Equal(6, result.AuditRecords.Count);
     }
 
     [Fact]

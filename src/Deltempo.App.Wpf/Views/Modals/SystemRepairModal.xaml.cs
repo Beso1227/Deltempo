@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Collections.ObjectModel;
 using System.Text;
 using System.Windows;
 using System.Windows.Controls;
@@ -19,6 +20,7 @@ public partial class SystemRepairModal : UserControl
 
     public event Action<string, LogLevel>? LogRequested;
     public event Action? Closed;
+    public event Action? OpenSecurityScanRequested;
 
     public SystemRepairModal()
     {
@@ -37,7 +39,7 @@ public partial class SystemRepairModal : UserControl
     {
         if (_isSystemRepairRunning)
         {
-            var res = MessageBox.Show(
+            var res = AppDialog.Show(
                 "A system repair operation is currently running. Closing this dialog will cancel the running operation. Continue?",
                 "Cancel Repair Operation",
                 MessageBoxButton.YesNo,
@@ -360,7 +362,7 @@ public partial class SystemRepairModal : UserControl
     private async Task<bool> PrepareRiskyRepairAsync(string title, string impact, bool canUndo)
     {
         string undo = canUndo ? "You can change this back later." : "This cannot be undone.";
-        if (MessageBox.Show($"{impact}\n\n{undo}\n\nContinue?", title,
+        if (AppDialog.Show($"{impact}\n\n{undo}\n\nContinue?", title,
                 MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
         {
             return false;
@@ -411,7 +413,7 @@ public partial class SystemRepairModal : UserControl
 
     private async void RunNetworkReset_Click(object sender, RoutedEventArgs e)
     {
-        if (MessageBox.Show("Clears network settings and DNS cache. Wi-Fi or VPN may need reconnecting.\n\nContinue?",
+        if (AppDialog.Show("Clears network settings and DNS cache. Wi-Fi or VPN may need reconnecting.\n\nContinue?",
                 "Reset network", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
         await ExecuteRepairActionAsync("Reset network", (onProgress, log, ct) =>
         {
@@ -427,7 +429,7 @@ public partial class SystemRepairModal : UserControl
         // third-party script with administrator rights (irm | iex). The user
         // must see the URL and the execution consequence before any launch,
         // matching the confirm-first pattern used by the network reset above.
-        if (MessageBox.Show(
+        if (AppDialog.Show(
                 $"This downloads the Chris Titus Tech Windows Utility from {SystemRepairService.ChrisTitusWinUtilUrl} " +
                 "and runs it immediately in an elevated PowerShell window.\n\n" +
                 "The script is third-party, unpinned, and runs with administrator rights. Only continue if you trust its author.\n\nContinue?",
@@ -606,5 +608,177 @@ public partial class SystemRepairModal : UserControl
         {
             if (PruneRestorePointsBtn != null) PruneRestorePointsBtn.IsEnabled = true;
         }
+    }
+
+    // ─── Vendor Telemetry Control ───────────────────────────────────────────
+
+    private sealed class TelemetryRow
+    {
+        public required TelemetryInventoryItem Item { get; init; }
+        public bool IsChecked { get; set; }
+        public bool CanRestore { get; init; }
+        public bool ChangedSinceSnapshot => Item.ChangedSinceSnapshot;
+        public string NameLabel =>
+            $"{Item.Vendor} · {(Item.Kind == TelemetryItemKind.Service ? "Service" : "Task")} · {Item.Name}";
+        public string DetailLabel =>
+            $"{Item.DisplayName} · {Item.StateText} · {Item.StartTypeOrEnabled}" +
+            (string.IsNullOrWhiteSpace(Item.BinaryPath) ? string.Empty : $" · {Item.BinaryPath}");
+        public string ExactLabel => Item.IsExact ? "Exact" : "Likely";
+    }
+
+    private readonly ObservableCollection<TelemetryRow> _telemetryRows = new();
+    private bool _telemetryLoaded;
+
+    private async Task RefreshTelemetryInventoryAsync()
+    {
+        TelemetryStatusText.Text = "Scanning services and scheduled tasks for vendor telemetry…";
+        var inventory = await Task.Run(() => VendorTelemetryService.Inventory());
+        if (!_telemetryLoaded)
+        {
+            TelemetryItemsControl.ItemsSource = _telemetryRows;
+            _telemetryLoaded = true;
+        }
+        _telemetryRows.Clear();
+        foreach (var item in inventory)
+        {
+            _telemetryRows.Add(new TelemetryRow
+            {
+                Item = item,
+                IsChecked = item.CheckedByDefault && !item.IsBlocklisted,
+                CanRestore = SettingsService.Current.VendorTelemetrySnapshot
+                    .Any(s => string.Equals(s.ItemKey, item.Key, StringComparison.OrdinalIgnoreCase)),
+            });
+        }
+        TelemetryApplyBtn.IsEnabled = inventory.Count > 0;
+        TelemetryStatusText.Text = inventory.Count == 0
+            ? "No vendor telemetry detected on this PC."
+            : $"{inventory.Count} telemetry item(s) detected. Exact-catalogue items are pre-checked; likely/optional items need your opt-in. Every change is snapshotted first and restorable.";
+        AppendSystemRepairTerminal($"[Telemetry] Inventory refresh: {inventory.Count} item(s) detected.");
+    }
+
+    private async void TelemetryRefresh_Click(object sender, RoutedEventArgs e)
+    {
+        SoundService.PlayClickSound();
+        TelemetryRefreshBtn.IsEnabled = false;
+        try { await RefreshTelemetryInventoryAsync(); }
+        catch (Exception ex)
+        {
+            TelemetryStatusText.Text = $"Inventory failed: {ex.Message}";
+            LogRequested?.Invoke($"[Telemetry] Inventory failed: {ex.Message}", LogLevel.Error);
+        }
+        finally { TelemetryRefreshBtn.IsEnabled = true; }
+    }
+
+    private async void TelemetryApply_Click(object sender, RoutedEventArgs e)
+    {
+        var selected = _telemetryRows.Where(r => r.IsChecked).Select(r => r.Item).ToList();
+        if (selected.Count == 0)
+        {
+            TelemetryStatusText.Text = "Nothing selected. Refresh the inventory and tick the items to disable.";
+            return;
+        }
+
+        var vendors = selected.Select(i => i.Vendor).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        var (logFiles, logBytes) = TelemetryLogsCheckBox.IsChecked == true
+            ? VendorTelemetryService.CollectLogFiles(vendors)
+            : (new List<string>(), 0L);
+
+        var preview = new StringBuilder();
+        preview.AppendLine($"Disable {selected.Count} telemetry item(s)? A snapshot of the current state is saved first and Restore returns everything exactly.");
+        preview.AppendLine();
+        foreach (var item in selected)
+        {
+            preview.AppendLine(item.Kind == TelemetryItemKind.Service
+                ? $"• Service {item.Name}: stop + set Disabled"
+                : $"• Task {item.Name}: disable");
+        }
+        if (logFiles.Count > 0)
+        {
+            preview.AppendLine();
+            preview.AppendLine($"Also delete {logFiles.Count} telemetry log file(s) ({TargetFolderInfo.FormatBytes(logBytes)}) — follows your Recycle Bin setting.");
+        }
+
+        var answer = AppDialog.Show(preview.ToString(), "Disable Vendor Telemetry",
+            MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No);
+        if (answer != MessageBoxResult.Yes) return;
+
+        TelemetryApplyBtn.IsEnabled = false;
+        try
+        {
+            var results = await Task.Run(() => VendorTelemetryService.Apply(selected,
+                (msg, lvl) => LogRequested?.Invoke($"[Telemetry] {msg}", lvl)));
+            foreach (var r in results)
+            {
+                AppendSystemRepairTerminal(r.Success ? $"[Telemetry] OK  {r.Name} — {r.Message}" : $"[Telemetry] FAIL {r.Name} — {r.Message}");
+            }
+
+            if (logFiles.Count > 0)
+            {
+                var logResults = await Task.Run(() =>
+                {
+                    var lines = new List<string>();
+                    bool recycle = SettingsService.Current.SendToRecycleBin;
+                    foreach (string file in logFiles)
+                    {
+                        bool ok = recycle
+                            ? WinTempCleaner.Core.Cleaning.IFileOperationHelper.RecycleFile(file)
+                            : WinTempCleaner.Core.Cleaning.CleanupExecutor.DeletePermanently(
+                                file, alreadyValidated: false, out _, out _);
+                        lines.Add(ok ? $"Deleted log: {file}" : $"Could not delete log: {file}");
+                    }
+                    return lines;
+                });
+                foreach (string line in logResults) AppendSystemRepairTerminal($"[Telemetry] {line}");
+            }
+
+            TelemetryStatusText.Text =
+                $"Applied {results.Count(r => r.Success)}/{results.Count} change(s). Use Restore (per item or Restore All) to undo.";
+            LogRequested?.Invoke($"[Telemetry] Apply finished: {results.Count(r => r.Success)}/{results.Count} succeeded.", LogLevel.Info);
+        }
+        catch (Exception ex)
+        {
+            TelemetryStatusText.Text = $"Apply failed: {ex.Message}";
+            LogRequested?.Invoke($"[Telemetry] Apply failed: {ex.Message}", LogLevel.Error);
+        }
+        finally
+        {
+            TelemetryApplyBtn.IsEnabled = true;
+            await RefreshTelemetryInventoryAsync();
+        }
+    }
+
+    private async void TelemetryRestoreItem_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button btn || btn.Tag is not string key) return;
+        await RunTelemetryRestore(key);
+    }
+
+    private async void TelemetryRestoreAll_Click(object sender, RoutedEventArgs e)
+    {
+        if (!VendorTelemetryService.HasSnapshot)
+        {
+            TelemetryStatusText.Text = "No snapshot captured yet — nothing to restore.";
+            return;
+        }
+        await RunTelemetryRestore(null);
+    }
+
+    private async Task RunTelemetryRestore(string? itemKey)
+    {
+        SoundService.PlayClickSound();
+        var results = await Task.Run(() => VendorTelemetryService.Restore(itemKey,
+            (msg, lvl) => LogRequested?.Invoke($"[Telemetry] {msg}", lvl)));
+        foreach (var r in results)
+        {
+            AppendSystemRepairTerminal(r.Success ? $"[Telemetry] Restored {r.Name} — {r.Message}" : $"[Telemetry] Restore failed {r.Name} — {r.Message}");
+        }
+        TelemetryStatusText.Text = $"Restore finished ({results.Count(r => r.Success)}/{results.Count}).";
+        await RefreshTelemetryInventoryAsync();
+    }
+
+    private void OpenSecurityScan_Click(object sender, RoutedEventArgs e)
+    {
+        SoundService.PlayClickSound();
+        OpenSecurityScanRequested?.Invoke();
     }
 }

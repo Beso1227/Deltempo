@@ -21,7 +21,7 @@
     <a href="README.ja.md">🇯🇵 日本語</a>
   </p>
 
-  <p><strong>निःशुल्क, ओपन-सोर्स Windows क्लीनर और मेमोरी ऑप्टिमाइज़र — AI युग के लिए बना शून्य-टेलीमेट्री CCleaner विकल्प। बिल्ट-इन AI विश्लेषण और MCP के माध्यम से कोडिंग एजेंटों द्वारा पूर्ण नियंत्रण, साथ में Disk Map, स्कैन इतिहास, सत्यापित Offload/Undo Vault, डुप्लिकेट, गहरा अनइंस्टॉलर और क्रैश डायग्नोस्टिक्स। Winget · Scoop · एक-पंक्ति PowerShell।</strong></p>
+  <p><strong>निःशुल्क, ओपन-सोर्स Windows क्लीनर और मेमोरी ऑप्टिमाइज़र — AI युग के लिए बना शून्य-टेलीमेट्री CCleaner विकल्प। बिल्ट-इन AI विश्लेषण और MCP के माध्यम से कोडिंग एजेंटों द्वारा पूर्ण नियंत्रण, साथ में स्कैन इतिहास, सत्यापित Offload/Undo Vault, डुप्लिकेट, गहरा अनइंस्टॉलर और क्रैश डायग्नोस्टिक्स। Winget · Scoop · एक-पंक्ति PowerShell।</strong></p>
 
   <p>
     <a href="https://github.com/Beso1227/Deltempo/releases/latest/download/Deltempo.exe"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/badges/download-windows.svg"><img alt="Windows के लिए नवीनतम Deltempo डाउनलोड करें" src="docs/assets/badges/download-windows.svg" height="48" /></picture></a>
@@ -43,7 +43,7 @@
   <p>
     <a href="https://github.com/Beso1227/Deltempo/releases/latest"><picture><source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/github/v/release/Beso1227/Deltempo?style=flat&label=RELEASE&color=00F2B0&labelColor=16212B"><img alt="नवीनतम रिलीज़" src="https://img.shields.io/github/v/release/Beso1227/Deltempo?style=flat&label=RELEASE&color=00F2B0" height="28" /></picture></a>
     <a href="https://github.com/Beso1227/Deltempo/actions/workflows/ci.yml"><picture><source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/github/actions/workflow/status/Beso1227/Deltempo/ci.yml?style=flat&label=CI&logo=github&labelColor=16212B"><img alt="CI बिल्ड स्थिति" src="https://img.shields.io/github/actions/workflow/status/Beso1227/Deltempo/ci.yml?style=flat&label=CI&logo=github" height="28" /></picture></a>
-    <a href="docs/TESTING.md"><picture><source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/badge/tests-2026_passed-00F2B0?style=flat&label=QUALITY&labelColor=16212B"><img alt="परीक्षण: 2026 पास, 0 विफल" src="https://img.shields.io/badge/tests-2026_passed-00F2B0?style=flat&label=QUALITY" height="28" /></picture></a>
+    <a href="docs/TESTING.md"><picture><source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/badge/tests-2024_passed-00F2B0?style=flat&label=QUALITY&labelColor=16212B"><img alt="परीक्षण: 2024 पास, 0 विफल" src="https://img.shields.io/badge/tests-2024_passed-00F2B0?style=flat&label=QUALITY" height="28" /></picture></a>
     <a href="LICENSE"><picture><source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/github/license/Beso1227/Deltempo?style=flat&label=LICENSE&color=00F2B0&logo=github&labelColor=16212B"><img alt="लाइसेंस: MIT" src="https://img.shields.io/github/license/Beso1227/Deltempo?style=flat&label=LICENSE&color=00F2B0&logo=github" height="28" /></picture></a>
   </p>
 
@@ -124,20 +124,6 @@
 - अनलिंक करने से ठीक पहले **TOCTOU पुनः सत्यापन**: कैनोनिकल पथ, एट्रिब्यूट, सीमाएँ और सुरक्षा स्टेट फिर से जाँचे जाते हैं।
 - केवल कैश जैसे दिखने वाले महत्वपूर्ण स्थानों के लिए **जानबूझकर इनकार** — MSI सोर्स कैश, प्रति-उपयोगकर्ता .NET इंस्टॉल रूट, केवल ड्राइवर-वेंडर रूट, Cargo निकाली गई सोर्स, Audacity रिकवरी डेटा, Defender रोलबैक डेटा और EA Desktop सेटिंग्स।
 - AppModel रिपॉज़िटरी साक्ष्य से अनाथ Microsoft Store ऐप का पता लगाना, रूढ़िवादी ढंग से रिपोर्ट किया गया और कभी पहले से नहीं चुना गया।
-
-### 🗺️ डिस्क मैप — ठीक-ठीक देखें कि बाइट्स कहाँ हैं
-
-> किसी भी फ़ोल्डर को इंटरैक्टिव मैप में बदलें: हर फ़ाइल उसके बाइट के आकार की, हर फ़ोल्डर में अंदर जा सकने योग्य, हर स्कैन याद रखा गया।
-
-- कोई भी फ़ोल्डर या ड्राइव चुनें। परिणाम **Treemap**, **Sunburst**, **Circles** या आइसोमेट्रिक **Disk City** व्यू के रूप में दिखते हैं।
-- अंदर जाने के लिए फ़ोल्डर पर क्लिक करें; ब्रेडक्रम्ब आपको वापस ऊपर ले जाते हैं।
-- आकार, उम्र/सुरक्षा संदर्भ, या व्याख्या योग्य Reclaim Score के आधार पर रंग दें।
-- पूंछ कुल आंकड़ों को बदले बिना “अन्य” बकेट में समेट जाती है — कम टाइल, कभी कम दावा किए गए बाइट नहीं।
-- **स्कैन इतिहास:** हर स्कैन सहेजा जाता है। जोड़ा गया, हटाया गया, बढ़ा या घटा देखने के लिए किन्हीं दो स्कैन की तुलना करें।
-- **लाइव वॉच:** बदली हुई फ़ाइलें अपनी जगह पर पल्स करती हैं और सबसे व्यस्त लिखने वालों को देखे गए विकास के आधार पर रैंक किया जाता है।
-- **क्वेरी ग्रामर:** `size>500mb ext:mp4 used>1y` जैसी एक्सप्रेशन के साथ फ़िल्टर करें, साथ में चलने से पहले दिखाया गया सादा-शब्दों में अनुवाद।
-- **मानव-स्तरीय टूलटिप:** संदर्भ केवल तभी उस फ़ोल्डर की अपनी फ़ोटो/वीडियो/ऑडियो से गणना किया जाता है जब पर्याप्त तुलनीय फ़ाइलें मौजूद हों।
-- **निर्यात:** CSV डेटा, SVG चार्ट, PNG स्नैपशॉट, या संतुलन वॉल्यूम रसीद।
 
 ### 📊 रुझान, बजट, पूर्वानुमान और गायब-GB रसीद
 
@@ -288,7 +274,7 @@ deltempo diagnostics open
 | टेलीमेट्री | **शून्य; डिफ़ॉल्ट रूप से ऑफ़लाइन** | अलग-अलग | शून्य | न्यूनतम | Windows डायग्नोस्टिक्स |
 | विज्ञापन/बंडल ऑफ़र | **कभी नहीं** | अक्सर | कोई नहीं | कोई नहीं | कोई नहीं |
 | सटीक कैश स्कोप | **26+ मापे गए स्कोप** | बेसिक | सीमित | N/A | बेसिक |
-| इंटरैक्टिव डिस्क इंटेलिजेंस | **Disk Map + इतिहास + पूर्वानुमान** | सीमित | सीमित | कोई नहीं | बेसिक विवरण |
+| इंटरैक्टिव डिस्क इंटेलिजेंस | **इतिहास + पूर्वानुमान** | सीमित | सीमित | कोई नहीं | बेसिक विवरण |
 | डुप्लिकेट खोज | **हूबहू + perceptual** | बेसिक | सीमित | कोई नहीं | कोई नहीं |
 | सत्यापित ऑफ़लोड/Undo Vault | **हाँ** | कोई नहीं | कोई नहीं | कोई नहीं | कोई नहीं |
 | मूल मेमोरी ज़ोन | **हाँ** | सीमित/भुगतान | कोई नहीं | कोई नहीं | प्रक्रिया बेसिक |
@@ -493,7 +479,7 @@ dotnet build deltempo.sln -c Release
 # प्रोजेक्ट शामिल हैं, इसलिए प्रति-प्रोजेक्ट जाँच समाधान का हिस्सा ही कवर करती है।
 dotnet format deltempo.sln --verify-no-changes --no-restore
 
-# स्वचालित परीक्षण सूट निष्पादित करें (2026 पासिंग यूनिट और इंटीग्रेशन परीक्षण)
+# स्वचालित परीक्षण सूट निष्पादित करें (2024 पासिंग यूनिट और इंटीग्रेशन परीक्षण)
 # xunit.v3 Microsoft.TestingPlatform पर चलता है, जिसे .NET 11 SDK का `dotnet test`
 # चला नहीं सकता ("Testing with VSTest target is no longer supported")। एक बार बिल्ड करें,
 # फिर टेस्ट एक्ज़ीक्यूटेबल को सीधे कॉल करें।

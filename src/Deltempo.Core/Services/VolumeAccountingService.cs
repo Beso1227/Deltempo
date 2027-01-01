@@ -85,7 +85,7 @@ public static class VolumeAccountingService
 
     /// <summary>
     /// Probes one volume. <paramref name="scannedEntries"/> supplies
-    /// the file-walk total (typically a Disk Map snapshot of the
+    /// the file-walk total (typically a folder scan snapshot of the
     /// volume root); without it that line is honestly unknown.
     /// </summary>
     public static VolumeAccountingStatement ProbeVolume(

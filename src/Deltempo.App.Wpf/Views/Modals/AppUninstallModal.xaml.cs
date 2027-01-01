@@ -264,7 +264,7 @@ public partial class AppUninstallModal : UserControl
 
         if (unclassifiedOrGeneric.Count == 0)
         {
-            MessageBox.Show("All applications have already been classified.", "AI Analysis", MessageBoxButton.OK, MessageBoxImage.Information);
+            AppDialog.Show("All applications have already been classified.", "AI Analysis", MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
 
@@ -413,7 +413,7 @@ public partial class AppUninstallModal : UserControl
 
         // This button only opens the inspector. The purge is a separate, confirmed action,
         // so the prompt must not promise that clicking it deletes anything.
-        var confirm = MessageBox.Show(
+        var confirm = AppDialog.Show(
             $"Force Root Clean will scan for file, registry, and shortcut remnants of:\n\n{app.DisplayName}\n\n" +
             "Nothing is deleted until you review the results and confirm the purge. " +
             "Use this when the official uninstaller is broken or missing. Continue?",
@@ -444,7 +444,7 @@ public partial class AppUninstallModal : UserControl
 
         if (string.IsNullOrWhiteSpace(app.UninstallString) && string.IsNullOrWhiteSpace(app.QuietUninstallString))
         {
-            var forceConfirm = MessageBox.Show(
+            var forceConfirm = AppDialog.Show(
                 $"No official uninstaller was detected for {app.DisplayName}.\n\nWould you like to scan for root remnants instead?",
                 "Uninstaller Not Found", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No);
 
@@ -473,7 +473,7 @@ public partial class AppUninstallModal : UserControl
             ? "• System Restore Point: Enabled (Checkpoint will be created)\n"
             : "• System Restore Point: Disabled (Optional checkpoint skipped)\n";
 
-        var confirm = MessageBox.Show(
+        var confirm = AppDialog.Show(
             $"Deep Uninstall will:\n" +
             $"1. Terminate running processes for {app.DisplayName}\n" +
             $"2. Run the official uninstaller ({app.UninstallEngine})\n" +
@@ -505,7 +505,7 @@ public partial class AppUninstallModal : UserControl
 
                     // The user explicitly asked for a safety net. Do not silently uninstall
                     // without one; let them decide whether to continue.
-                    var proceed = MessageBox.Show(
+                    var proceed = AppDialog.Show(
                         $"A System Restore Point could not be created:\n\n{restoreResult.Message}\n\n" +
                         "Continue with the uninstall without a restore point?",
                         "Restore Point Not Created", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
@@ -538,7 +538,7 @@ public partial class AppUninstallModal : UserControl
                 // Do not scan and offer to purge a still-installed app as if it were gone.
                 StatusFooterText.Text = "Uninstaller did not complete (cancelled, timed out, or failed). No leftovers were scanned.";
                 LogRequested?.Invoke("[App Uninstaller] Uninstallation failed, was cancelled, or timed out.", LogLevel.Warning);
-                MessageBox.Show(
+                AppDialog.Show(
                     $"The uninstaller for {app.DisplayName} did not report success.\n\n" +
                     "It may have been cancelled, may still be running, or may have failed. " +
                     "Nothing was purged. You can run a Trace scan to review the app's remnants.",
@@ -549,7 +549,7 @@ public partial class AppUninstallModal : UserControl
         {
             StatusFooterText.Text = $"Uninstall failed: {ex.Message}";
             LogRequested?.Invoke($"[App Uninstaller] Deep uninstall aborted: {ex.Message}", LogLevel.Error);
-            MessageBox.Show(
+            AppDialog.Show(
                 $"The uninstall of {app.DisplayName} could not be completed.\n\n{ex.Message}",
                 "Uninstall Failed", MessageBoxButton.OK, MessageBoxImage.Error);
         }
@@ -598,7 +598,7 @@ public partial class AppUninstallModal : UserControl
               (blocked.Count > 5 ? $"\n… and {blocked.Count - 5} more" : string.Empty)
             : string.Empty;
 
-        var confirm = MessageBox.Show(
+        var confirm = AppDialog.Show(
             $"Permanently remove {selected.Count} leftover item(s) ({size}) for {app.DisplayName}?\n\n" +
             string.Join("\n", byType) +
             "\n\nFiles, folders, registry keys, services, tasks and PATH entries will be removed. " +
@@ -638,7 +638,7 @@ public partial class AppUninstallModal : UserControl
             {
                 StatusFooterText.Text = result.AbortReason;
                 LogRequested?.Invoke($"[Complete Erase] {result.AbortReason}", LogLevel.Warning);
-                MessageBox.Show(result.AbortReason, "Complete Erase Stopped", MessageBoxButton.OK, MessageBoxImage.Warning);
+                AppDialog.Show(result.AbortReason, "Complete Erase Stopped", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
 
@@ -670,7 +670,7 @@ public partial class AppUninstallModal : UserControl
         {
             StatusFooterText.Text = $"Complete erase failed: {ex.Message}";
             LogRequested?.Invoke($"[Complete Erase] Failed: {ex.Message}", LogLevel.Error);
-            MessageBox.Show($"The cleanup could not be completed.\n\n{ex.Message}",
+            AppDialog.Show($"The cleanup could not be completed.\n\n{ex.Message}",
                 "Complete Erase Failed", MessageBoxButton.OK, MessageBoxImage.Error);
         }
         finally
@@ -688,7 +688,7 @@ public partial class AppUninstallModal : UserControl
         var detail = string.Join("\n", paths.Take(8).Select(p => $"• {p}"));
         if (paths.Count > 8) detail += $"\n… and {paths.Count - 8} more";
 
-        var answer = MessageBox.Show(
+        var answer = AppDialog.Show(
             $"{count} locked item(s) will be deleted automatically at the next restart:\n\n{detail}\n\nRestart now? " +
             "Choose No to restart later.",
             "Finish removal after restart", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No);
@@ -842,7 +842,7 @@ public partial class AppUninstallModal : UserControl
         // The WPF surface used to delete on the first click. Every other destructive action
         // in this modal is confirmed, and this one also touches registry keys, services,
         // scheduled tasks, and PATH entries, so it gets the same gate.
-        var confirm = MessageBox.Show(
+        var confirm = AppDialog.Show(
             $"Permanently erase {selected.Count} selected leftover trace(s) ({selectedSize}) for:\n\n{appName}\n\n" +
             "This removes files, folders, registry keys and values, services, scheduled tasks, " +
             "and environment PATH entries.\n\nThis action CANNOT be undone. Proceed?",
@@ -867,7 +867,7 @@ public partial class AppUninstallModal : UserControl
             SetBusy(false);
             StatusFooterText.Text = $"Root purge failed: {ex.Message}";
             LogRequested?.Invoke($"[Deep Root Purge] Purge aborted: {ex.Message}", LogLevel.Error);
-            MessageBox.Show(
+            AppDialog.Show(
                 $"The root purge could not be completed.\n\n{ex.Message}",
                 "Root Purge Failed", MessageBoxButton.OK, MessageBoxImage.Error);
             return;
@@ -985,7 +985,7 @@ public partial class AppUninstallModal : UserControl
                 }
             }
 
-            MessageBox.Show(
+            AppDialog.Show(
                 detail.ToString().TrimEnd(),
                 hadErrors ? "Root Purge Completed With Issues" : "Some Items Scheduled for Reboot",
                 MessageBoxButton.OK,

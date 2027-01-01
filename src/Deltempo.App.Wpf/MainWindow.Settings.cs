@@ -200,7 +200,7 @@ public partial class MainWindow
             var runs = UndoVaultService.LoadRuns();
             long totalBytes = runs.Sum(r => r.Entries.Sum(e => e.SizeBytes));
             SettingsVaultStatusText.Text = runs.Count == 0
-                ? "No protected runs yet. Runs appear after a protected recycle (Disk Map: Protect copies first). Restores never overwrite existing files."
+                ? "No protected runs yet. Runs appear after a protected recycle (CLI vault commands can create one). Restores never overwrite existing files."
                 : $"{runs.Count} protected run(s), {TargetFolderInfo.FormatBytes(totalBytes)} kept. Restores never overwrite existing files.";
             if (SettingsRestoreVaultBtn != null)
             {
@@ -312,6 +312,7 @@ public partial class MainWindow
             if (SettingsGeneralPanel != null) SettingsGeneralPanel.Visibility = tag == "GENERAL" ? Visibility.Visible : Visibility.Collapsed;
             if (SettingsMemoryPanel != null) SettingsMemoryPanel.Visibility = tag == "MEMORY" ? Visibility.Visible : Visibility.Collapsed;
             if (SettingsSafetyPanel != null) SettingsSafetyPanel.Visibility = tag == "SAFETY" ? Visibility.Visible : Visibility.Collapsed;
+            if (SettingsAiPanel != null) SettingsAiPanel.Visibility = tag == "AI" ? Visibility.Visible : Visibility.Collapsed;
             SoundService.PlayClickSound();
         }
     }
@@ -325,6 +326,7 @@ public partial class MainWindow
             SettingsGeneralPanel.Visibility = Visibility.Visible;
             SettingsMemoryPanel.Visibility = Visibility.Visible;
             SettingsSafetyPanel.Visibility = Visibility.Visible;
+            SettingsAiPanel.Visibility = Visibility.Visible;
             return;
         }
 
@@ -332,11 +334,13 @@ public partial class MainWindow
         bool generalMatch = IsPanelMatch(SettingsGeneralPanel, term);
         bool memoryMatch = IsPanelMatch(SettingsMemoryPanel, term);
         bool safetyMatch = IsPanelMatch(SettingsSafetyPanel, term);
+        bool aiMatch = IsPanelMatch(SettingsAiPanel, term);
 
         if (SettingsUpdatesPanel != null) SettingsUpdatesPanel.Visibility = updatesMatch ? Visibility.Visible : Visibility.Collapsed;
         if (SettingsGeneralPanel != null) SettingsGeneralPanel.Visibility = generalMatch ? Visibility.Visible : Visibility.Collapsed;
         if (SettingsMemoryPanel != null) SettingsMemoryPanel.Visibility = memoryMatch ? Visibility.Visible : Visibility.Collapsed;
         if (SettingsSafetyPanel != null) SettingsSafetyPanel.Visibility = safetyMatch ? Visibility.Visible : Visibility.Collapsed;
+        if (SettingsAiPanel != null) SettingsAiPanel.Visibility = aiMatch ? Visibility.Visible : Visibility.Collapsed;
     }
 
     // Search used to look for a "SettingsSearchScope" element that does not exist, then
@@ -538,7 +542,7 @@ public partial class MainWindow
         {
             string message = AiSettingsValidator.Describe(aiIssues);
             SetAiTestStatus("Check settings: " + message, LogLevel.Warning);
-            MessageBox.Show(message, "AI settings need attention", MessageBoxButton.OK, MessageBoxImage.Warning);
+            AppDialog.Show(message, "AI settings need attention", MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
 
@@ -1375,7 +1379,7 @@ public partial class MainWindow
             {
                 info.AiProviderLabel = "AI unavailable";
                 AddLog($"AI analysis skipped: {reason}", LogLevel.Warning);
-                MessageBox.Show(reason, "AI Intelligence", MessageBoxButton.OK, MessageBoxImage.Information);
+                AppDialog.Show(reason, "AI Intelligence", MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
 
@@ -1435,14 +1439,14 @@ public partial class MainWindow
 
         if (selected.Count == 0)
         {
-            MessageBox.Show("No files need AI analysis. Select files or scan a folder.", "AI Intelligence", MessageBoxButton.OK, MessageBoxImage.Information);
+            AppDialog.Show("No files need AI analysis. Select files or scan a folder.", "AI Intelligence", MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
 
         if (!TryPrepareAiForUserRequest(out string? reason))
         {
             AddLog($"AI analysis skipped: {reason}", LogLevel.Warning);
-            MessageBox.Show(reason, "AI Intelligence", MessageBoxButton.OK, MessageBoxImage.Information);
+            AppDialog.Show(reason, "AI Intelligence", MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
 

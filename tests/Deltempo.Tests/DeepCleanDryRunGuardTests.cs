@@ -81,6 +81,10 @@ public class DeepCleanDryRunGuardTests
 
             Assert.True(result.DryRun);
             Assert.True(File.Exists(file), "A dry run must never delete a file.");
+            // The projection must account for the full file size exactly once, split by
+            // mode: permanent deletion counts as freed, a Recycle-Bin move counts as
+            // recycled (not freed). Mode-agnostic total, so this holds either way.
+            Assert.Equal(4096, result.DiskFreedBytes + result.RecycledBytes);
             Assert.Equal(0, result.RamFreedBytes);
             Assert.False(result.DismCleaned);
             Assert.False(result.RestorePointsCleaned);

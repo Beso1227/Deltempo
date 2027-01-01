@@ -1,33 +1,33 @@
 # Deltempo — agent instructions
 
-## Read this first
+## CodeGraph first
 
-- `PROJECT_MAP.md` — the map: projects, layers, entry points, invariants, gate commands, and the change-impact table. Read it before your first grep.
-- `CONTEXT.md` — canonical domain vocabulary.
-- `codegraph_codegraph_explore` (MCP) — first stop for structural questions: locate code, symbols, call paths, blast radius. After editing source, run `codegraph sync` (CLI is in the opencode config). If CodeGraph is unavailable, grep/glob and read the source.
+- Use `codegraph_codegraph_explore` (MCP) or `codegraph explore "<names or question>"` (CLI) for structure questions: locating code and symbols, call paths, and blast radius before editing.
+- After editing source, run `codegraph sync`.
+- If there is no `.codegraph/` directory, skip CodeGraph and read the source directly.
 
-## Routing
+## Build output (ALWAYS)
 
-| Question | Use |
-| --- | --- |
-| Where is X, what is in file Y, what connects to it, what breaks if I change it | `codegraph_codegraph_explore` |
-| Which project/layer owns X, entry points, gate commands, invariants | `PROJECT_MAP.md` |
-| What does a domain word mean here | `CONTEXT.md` |
-| Will my staged files pass the commit hook | `scripts/check_gitignore_hygiene.js` |
-
-For anything else, read the file you are about to edit.
+- ALWAYS build the app to its default output under the src folder (`src\Deltempo.App.Wpf\bin\Release\net11.0-windows\Deltempo.exe`).
+- NEVER redirect app builds to alternate output folders inside the project (no `build\latest\`, no custom `OutDir`/`BaseOutputPath` copies in the project root) — and delete any such copy if one exists.
+- If the running app locks its output files, close the app first instead of building elsewhere in the project.
 
 ## Non-negotiables
 
-- **Obey the invariants.** The safety layer, version location, published test count, format scope, test runner and `docs/` rule live in `PROJECT_MAP.md#invariants`; read them before changing code or docs.
-- **Gitignore hygiene before every commit and push.** The pre-commit hook runs `scripts/check_gitignore_hygiene.js`: staged files matching junk patterns block the commit, and untracked junk that is not yet gitignored prints a warning naming the `.gitignore` hole. CI re-checks every tracked file. Never bypass it with `--no-verify`; if it blocks, fix `.gitignore` or remove the files. New junk classes get a pattern in the script (single source of truth), never an ad-hoc ignore.
-- **`docs/` is published to the site.** Keep notes, drafts and scratch outside the repository (for example in your temp directory); never put them in `docs/` or in tracked paths.
-- Do not commit or push anything unless the user asks for it. Do not rewrite published history, version numbers or release claims as a side effect of another task.
-- **Every plan appears in Plannotator.** If the `submit_plan` tool is offered in plan mode, use it; otherwise call the `plannotator` tool with `action: "last"` after presenting the plan. For a plan saved to a file, use `action: "annotate"` with that path. End the turn after opening and wait for the reviewer's feedback.
+- **Safety is a denylist, never a whitelist.** `ProtectionPolicy` refuses known-bad locations; changes add refusals, never exceptions. Recursive deletes must ask `ProtectionPolicy.TryGetProtectedDescendant` first.
+- **Version lives only in `Directory.Build.props`.** Project files must not override `Version`, `FileVersion`, or `AssemblyVersion`.
+- **The published test count must agree everywhere it appears** (README badge and prose, its 8 translations, `SECURITY.md`, `docs/ai-catalog.json`, `docs/.well-known/ai-catalog.json`, `docs/llms.txt`, `docs/llms-full.txt`, `docs/index.html`, changelog current card). `DocumentationConsistencyTests` fails the build when they drift — bump all claims together.
+- **`docs/` is published to the site.** Keep notes, drafts, and scratch outside the repository (temp directory), never in `docs/` or tracked paths.
+- **Gitignore hygiene before every commit and push.** Run `scripts/check_gitignore_hygiene.js`; never bypass it with `--no-verify`. If it blocks, fix `.gitignore` or remove the files.
+- Do not commit or push anything unless the user asks for it.
 
-<!-- lean-ctx -->
-## lean-ctx
+## Gates
 
-lean-ctx is active — the MCP tools replace native equivalents.
-Full rules: LEAN-CTX.md (open on demand — do not auto-load).
-<!-- /lean-ctx -->
+```powershell
+dotnet build deltempo.sln -c Release
+dotnet format deltempo.sln --verify-no-changes --no-restore
+dotnet build tests\Deltempo.Tests\Deltempo.Tests.csproj -c Release
+tests\Deltempo.Tests\bin\Release\net11.0-windows\Deltempo.Tests.exe --filter "Category!=Benchmark&Category!=FuzzDeep"
+```
+
+The suite runs as an executable (xunit.v3 / Microsoft.Testing.Platform) — `dotnet test` does not work on the .NET 11 SDK for this repo.

@@ -286,17 +286,27 @@ Signer Name:        Microsoft Windows Hardware Compatibility Publisher
         File.WriteAllText(recentFile, "active installer payload");
         File.SetLastWriteTime(recentFile, DateTime.Now - TimeSpan.FromMinutes(10));
 
+        // One real subdirectory: the card's folder count must reflect the scan, not stay 0.
+        Directory.CreateDirectory(Path.Combine(_testSandboxDir, "subfolder"));
+
         var target = new TargetFolderInfo
         {
             Id = "SandboxTest",
             Name = "Sandbox Test Target",
             FolderPath = _testSandboxDir,
-            IsSafeModeEligible = true
+            IsSafeModeEligible = true,
+            // Stale verdict from a previous scan: a rescan must clear it, not inherit it.
+            HasError = true,
+            ErrorMessage = "stale error from a previous scan",
+            ProtectedBytes = 999
         };
 
         // Act - Scan
         await _cleanerService.ScanFolderAsync(target, (msg, lvl) => { }, CancellationToken.None);
         Assert.Equal(2, target.FileCount);
+        Assert.Equal(1, target.FolderCount);
+        Assert.False(target.HasError);
+        Assert.Equal(string.Empty, target.ErrorMessage);
 
         // Act - Clean with 24-hour Safe Mode ENABLED
         var (freedBytes, filesDeleted, foldersDeleted, filesSkipped, filesFailed) = await _cleanerService.CleanFolderAsync(
@@ -377,6 +387,8 @@ Signer Name:        Microsoft Windows Hardware Compatibility Publisher
         Assert.Equal(1, filesFailed);
         Assert.Equal(0, filesSkipped);
         Assert.Equal(0, filesDeleted);
+        // The card must say the clean FAILED, not "Already Clean (0 B)".
+        Assert.Contains("Failed", target.StatusMessage);
     }
 
     [Fact]

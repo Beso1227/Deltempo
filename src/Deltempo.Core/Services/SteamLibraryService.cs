@@ -45,7 +45,7 @@ public sealed class SteamLibraryScanResult
 /// <summary>
 /// Reads Steam's own library manifests (libraryfolders.vdf +
 /// appmanifest_*.acf) and measures each game with the same folder
-/// walk as Disk Map. Every split is reported, but only the shader
+/// walk as the folder scan. Every split is reported, but only the shader
 /// cache is ever presented as removable — the base install costs a
 /// re-download and workshop content is a subscription, so neither
 /// gets a delete path here.

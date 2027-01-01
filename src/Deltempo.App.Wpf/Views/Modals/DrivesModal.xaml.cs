@@ -79,7 +79,7 @@ public partial class DrivesModal : UserControl
     {
         if (ElevationService.IsRunAsAdmin()) return;
 
-        MessageBoxResult result = MessageBox.Show(
+        MessageBoxResult result = AppDialog.Show(
             "Relaunch Deltempo as Administrator?\n\n" +
             "Windows withholds a drive's SMART attribute table from a standard user. Relaunching " +
             "as administrator reads its temperature, power-on hours and wear on the next report. " +

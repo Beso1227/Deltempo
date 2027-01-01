@@ -58,15 +58,6 @@ public partial class MainWindow
         }
     }
 
-    private void OpenDiskMap_Click(object sender, RoutedEventArgs e)
-    {
-        var window = new WinTempCleaner.Views.DiskMapWindow
-        {
-            Owner = this,
-        };
-        window.Show();
-    }
-
     private void RenderLargeFilesTreemap()
     {
         if (!_isLoaded || LargeFilesTreemapCanvas == null || _largeFiles == null) return;
@@ -541,7 +532,7 @@ public partial class MainWindow
         if (selected.Count == 0) return;
 
         long totalBytes = selected.Sum(f => f.SizeBytes);
-        var res = MessageBox.Show(
+        var res = AppDialog.Show(
             $"Safely move {selected.Count} selected files ({TargetFolderInfo.FormatBytes(totalBytes)}) to the Windows Recycle Bin?\n\nThey can be restored anytime from the Recycle Bin with undo.",
             "Recycle Selected Large Files",
             MessageBoxButton.YesNo,
@@ -609,7 +600,7 @@ public partial class MainWindow
     {
         if (sender is Button btn && btn.DataContext is LargeFileInfo info)
         {
-            var res = MessageBox.Show(
+            var res = AppDialog.Show(
                 $"Send '{info.FileName}' ({info.FormattedSize}) to the Windows Recycle Bin?\n\nAI Verdict: {info.AiVerdict}\n\nThis file can be restored anytime from the Recycle Bin.",
                 "Recycle Large File",
                 MessageBoxButton.YesNo,

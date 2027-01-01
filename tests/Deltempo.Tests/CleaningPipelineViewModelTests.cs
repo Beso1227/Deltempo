@@ -20,7 +20,9 @@ public class CleaningPipelineViewModelTests
         bool hasAccess = true,
         string safetyBadge = "✓ SAFE • Cache",
         bool isOrphanedAppFolder = false,
-        string category = "General")
+        string category = "General",
+        long protectedBytes = 0,
+        long reviewRequiredBytes = 0)
         => new()
         {
             Id = name,
@@ -32,7 +34,9 @@ public class CleaningPipelineViewModelTests
             HasAccess = hasAccess,
             SafetyBadge = safetyBadge,
             IsOrphanedAppFolder = isOrphanedAppFolder,
-            Category = category
+            Category = category,
+            ProtectedBytes = protectedBytes,
+            ReviewRequiredBytes = reviewRequiredBytes
         };
 
     [Fact]
@@ -61,6 +65,9 @@ public class CleaningPipelineViewModelTests
         {
             MakeTarget("User Temp", sizeBytes: 100, fileCount: 10),
             MakeTarget("Prefetch", sizeBytes: 50, fileCount: 5, safetyBadge: "⚠ REVIEW REQUIRED"),
+            // Selected but contributes nothing: it must not inflate the category
+            // count in the hero subtext ("across N categories").
+            MakeTarget("Empty Selected", sizeBytes: 0, fileCount: 0),
             MakeTarget("Defender", sizeBytes: 999, fileCount: 99, isSelected: false)
         };
 
@@ -68,7 +75,9 @@ public class CleaningPipelineViewModelTests
 
         Assert.Equal(150L, summary.SelectedBytes);
         Assert.Equal(15L, summary.SelectedFiles);
-        Assert.Equal(2, summary.SelectedCategoryCount);
+        // SelectedCategoryCount is the raw selection size (3, including the empty
+        // one); the hero subtext separately counts only contributing categories.
+        Assert.Equal(3, summary.SelectedCategoryCount);
         Assert.Equal(1, summary.SafeCategories);
         Assert.Equal(1, summary.ReviewCategories);
         Assert.Equal("Clean Selected (150.0 B)", summary.CleanButtonText);
@@ -85,6 +94,23 @@ public class CleaningPipelineViewModelTests
 
         Assert.Equal("2.0 KB", summary.HeroSizeText);
         Assert.EndsWith("(100% verified safe)", summary.HeroSubtext);
+
+        // A scan that held files back in a nominally "safe" category must not
+        // inherit the badge's 100% claim: review-held bytes classify it review.
+        var heldBack = CleaningPipelineViewModel.ComputeSelectionSummary(new[]
+        {
+            MakeTarget("User Temp", sizeBytes: 2048, fileCount: 4, reviewRequiredBytes: 512)
+        });
+        Assert.Contains("(0 safe, 1 review required)", heldBack.HeroSubtext);
+        Assert.DoesNotContain("100% verified safe", heldBack.HeroSubtext);
+
+        // DISM/driver-store figures are provider estimates: the aggregate must
+        // disclose them rather than present an exact-looking total.
+        var estimated = CleaningPipelineViewModel.ComputeSelectionSummary(new[]
+        {
+            MakeTarget("WinUpdateCleanup", sizeBytes: 2048, fileCount: 4)
+        });
+        Assert.Contains("includes DISM/driver estimates", estimated.HeroSubtext);
     }
 
     [Fact]

@@ -8,7 +8,7 @@ using WinTempCleaner.Services;
 namespace Deltempo.Tests;
 
 /// <summary>
-/// Guards the app's interface audio: that the CC0 samples are actually embedded and
+/// Guards the app's interface audio: that the Mixkit samples are actually embedded and
 /// loadable, that they are level-matched and never clip, that they stay short enough not
 /// to fatigue, and that the result cues are distinguishable by ear alone.
 ///
@@ -96,26 +96,32 @@ public class SoundDesignTests
     }
 
     [Fact]
-    public void SoundsAreOriginalWork_WithDocumentedProvenance()
+    public void SoundsHaveDocumentedProvenance()
     {
-        // The cues are synthesised. What the repo must never lose is the recipe: the
-        // script that produces them and the note explaining the design, or the audio
-        // becomes four unexplained binaries that nobody dares touch.
+        // The cues are third-party Mixkit samples. What the repo must never lose is the
+        // provenance note: which items were taken, under which licence, and what
+        // processing was applied - or the audio becomes four unexplained binaries that
+        // nobody dares touch (or worse, ships under the wrong licence terms).
         string root = RepoRoot();
 
-        Assert.True(File.Exists(Path.Combine(root, "scripts", "generate_sounds.ps1")),
-            "scripts/generate_sounds.ps1 is missing - the cues would no longer be reproducible.");
         Assert.True(File.Exists(Path.Combine(root, "src", "Deltempo.Core", "Assets", "Sounds", "CREDITS.md")),
             "src/Deltempo.Core/Assets/Sounds/CREDITS.md is missing - sound provenance must stay documented.");
 
         string credits = File.ReadAllText(Path.Combine(root, "src", "Deltempo.Core", "Assets", "Sounds", "CREDITS.md"));
-        Assert.Contains("generate_sounds.ps1", credits, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Mixkit", credits, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Sound Effects Free License", credits, StringComparison.OrdinalIgnoreCase);
+        foreach (string itemId in new[] { "2568", "1107", "2569", "1110" })
+        {
+            Assert.Contains(itemId, credits);
+        }
 
-        // No stale third-party attribution: the Kenney pack is no longer shipped, so a
-        // license file or a credit that still names it would be a false claim.
+        // No stale attribution from packs that are no longer shipped, and no leftover
+        // synthesis script claiming the cues are generated in-repo.
         Assert.False(File.Exists(Path.Combine(root, "src", "Deltempo.Core", "Assets", "Sounds", "KENNEY-LICENSE.txt")),
             "KENNEY-LICENSE.txt is still present but no Kenney sample is shipped.");
         Assert.DoesNotContain("kenney.nl", credits, StringComparison.OrdinalIgnoreCase);
+        Assert.False(File.Exists(Path.Combine(root, "scripts", "generate_sounds.ps1")),
+            "scripts/generate_sounds.ps1 is stale: the cues are Mixkit samples now, not synthesised in-repo.");
     }
 
     [Fact]

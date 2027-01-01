@@ -21,7 +21,7 @@
     <a href="README.ja.md">🇯🇵 日本語</a>
   </p>
 
-  <p><strong>Limpiador de Windows y optimizador de memoria gratuito y de código abierto: una alternativa a CCleaner sin telemetría, construida para la era de la IA. Análisis de IA integrado y control total mediante agentes de código vía MCP. Mapa de disco, historial de escaneos, descarga verificada/Bóveda de deshacer, duplicados, desinstalador profundo y diagnósticos de fallos. Winget · Scoop · PowerShell en una línea.</strong></p>
+  <p><strong>Limpiador de Windows y optimizador de memoria gratuito y de código abierto: una alternativa a CCleaner sin telemetría, construida para la era de la IA. Análisis de IA integrado y control total mediante agentes de código vía MCP. Historial de escaneos, descarga verificada/Bóveda de deshacer, duplicados, desinstalador profundo y diagnósticos de fallos. Winget · Scoop · PowerShell en una línea.</strong></p>
 
   <p>
     <a href="https://github.com/Beso1227/Deltempo/releases/latest/download/Deltempo.exe"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/badges/download-windows.svg"><img alt="Descarga la última versión de Deltempo para Windows" src="docs/assets/badges/download-windows.svg" height="48" /></picture></a>
@@ -43,7 +43,7 @@
   <p>
     <a href="https://github.com/Beso1227/Deltempo/releases/latest"><picture><source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/github/v/release/Beso1227/Deltempo?style=flat&label=RELEASE&color=00F2B0&labelColor=16212B"><img alt="Última versión" src="https://img.shields.io/github/v/release/Beso1227/Deltempo?style=flat&label=RELEASE&color=00F2B0" height="28" /></picture></a>
     <a href="https://github.com/Beso1227/Deltempo/actions/workflows/ci.yml"><picture><source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/github/actions/workflow/status/Beso1227/Deltempo/ci.yml?style=flat&label=CI&logo=github&labelColor=16212B"><img alt="Estado de compilación CI" src="https://img.shields.io/github/actions/workflow/status/Beso1227/Deltempo/ci.yml?style=flat&label=CI&logo=github" height="28" /></picture></a>
-    <a href="docs/TESTING.md"><picture><source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/badge/tests-2026_passed-00F2B0?style=flat&label=QUALITY&labelColor=16212B"><img alt="Pruebas: 2026 aprobadas, 0 fallidas" src="https://img.shields.io/badge/tests-2026_passed-00F2B0?style=flat&label=QUALITY" height="28" /></picture></a>
+    <a href="docs/TESTING.md"><picture><source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/badge/tests-2024_passed-00F2B0?style=flat&label=QUALITY&labelColor=16212B"><img alt="Pruebas: 2024 aprobadas, 0 fallidas" src="https://img.shields.io/badge/tests-2024_passed-00F2B0?style=flat&label=QUALITY" height="28" /></picture></a>
     <a href="LICENSE"><picture><source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/github/license/Beso1227/Deltempo?style=flat&label=LICENSE&color=00F2B0&logo=github&labelColor=16212B"><img alt="Licencia: MIT" src="https://img.shields.io/github/license/Beso1227/Deltempo?style=flat&label=LICENSE&color=00F2B0&logo=github" height="28" /></picture></a>
   </p>
 
@@ -105,7 +105,7 @@ La mayoría de los limpiadores te pide confiar en una caja negra. Deltempo se co
 
 - **Medido, nunca inventado.** Los totales de escaneo provienen de un recorrido real. Las incógnitas se nombran. “Liberado” significa verificado tras la ejecución — no copiado de una estimación previa.
 - **Seguridad antes de borrar.** Los archivos se clasifican por niveles de riesgo, se planifican primero, se limitan a raíces autorizadas, se protegen cuando se modificaron recientemente y se revalidan justo antes de eliminarlos.
-- **Sin instalación requerida.** Deltempo es una GUI portátil de un solo archivo más una CLI de consola compañera. Sin cuenta, sin anuncios, sin ofertas integradas, sin servicio en segundo plano y sin telemetría. Incluye 2026 pruebas automatizadas (100 % aprobadas, 0 fallidas; las pruebas que requieren un requisito previo no disponible del host informan de una omisión en tiempo de ejecución en lugar de desactivarse en tiempo de compilación) más fuzzing adversarial del sistema de archivos.
+- **Sin instalación requerida.** Deltempo es una GUI portátil de un solo archivo más una CLI de consola compañera. Sin cuenta, sin anuncios, sin ofertas integradas, sin servicio en segundo plano y sin telemetría. Incluye 2024 pruebas automatizadas (100 % aprobadas, 0 fallidas; las pruebas que requieren un requisito previo no disponible del host informan de una omisión en tiempo de ejecución en lugar de desactivarse en tiempo de compilación) más fuzzing adversarial del sistema de archivos.
 - **Humanos y agentes usan los mismos hechos.** La GUI, la CLI JSON, el comando `ask`, el informe de salud y el servidor MCP exponen el mismo estado medido y las mismas decisiones de seguridad.
 - **Las rutas de reparación quedan visibles.** Cuando un archivo o ubicación no debe tocarse, Deltempo explica el rechazo en lugar de ocultarlo en silencio o adivinar.
 
@@ -124,20 +124,6 @@ La mayoría de los limpiadores te pide confiar en una caja negra. Deltempo se co
 - **Revalidación TOCTOU** justo antes de eliminar: se vuelven a comprobar rutas canónicas, atributos, límites y estado de seguridad.
 - **Rechazos deliberados** para ubicaciones críticas que solo parecen cachés — cachés fuente de MSI, raíces de instalación .NET por usuario, raíces raíz de proveedores de controladores, fuentes extraídas de Cargo, datos de recuperación de Audacity, datos de reversión de Defender, ajustes de EA Desktop.
 - Detección de apps huérfanas de Microsoft Store desde evidencia del repositorio AppModel, reportada con cautela y nunca preseleccionada.
-
-### 🗺️ Mapa de disco — ve exactamente dónde está cada byte
-
-> Convierte cualquier carpeta en un mapa interactivo: cada archivo dimensionado por sus bytes, cada carpeta explorable, cada escaneo recordado.
-
-- Elige cualquier carpeta o unidad. Los resultados aparecen como **Treemap**, **Sunburst**, **Círculos** o la vista isométrica **Disk City**.
-- Haz clic en carpetas para entrar; las rutas de navegación te devuelven arriba.
-- Colorea por tamaño, contexto de edad/seguridad o la puntuación de recuperación explicable.
-- La cola se pliega en un cubo “Otros” sin cambiar los totales — menos fichas, nunca menos bytes declarados.
-- **Historial de escaneos:** cada escaneo se guarda. Compara dos escaneos cualesquiera para ver qué se añadió, eliminó, creció o menguó.
-- **Vigilancia en vivo:** los archivos cambiados pulsan en su lugar y los escritores más activos se ordenan por crecimiento observado.
-- **Gramática de consultas:** filtra con expresiones como `size>500mb ext:mp4 used>1y`, más traducción a palabras llanas mostrada antes de ejecutarse.
-- **Tooltips a escala humana:** contexto calculado solo desde las fotos/vídeos/audio propios de esa carpeta cuando existen suficientes archivos comparables.
-- **Exportar:** datos CSV, gráfico SVG, captura PNG o el recibo de volumen equilibrado.
 
 ### 📊 Tendencias, presupuestos, previsiones y el recibo de GB perdidos
 
@@ -288,7 +274,7 @@ deltempo diagnostics open
 | Telemetría | **Cero; offline por defecto** | Variable | Cero | Mínima | Diagnósticos de Windows |
 | Anuncios/ofertas | **Nunca** | A menudo | Ninguno | Ninguno | Ninguno |
 | Ámbitos de caché de precisión | **Más de 26 ámbitos medidos** | Básico | Limitado | N/A | Básico |
-| Inteligencia interactiva de disco | **Mapa de disco + historial + previsiones** | Limitada | Limitada | Ninguna | Desglose básico |
+| Inteligencia interactiva de disco | **Historial + previsiones** | Limitada | Limitada | Ninguna | Desglose básico |
 | Descubrimiento de duplicados | **Exacto + perceptual** | Básico | Limitado | Ninguno | Ninguno |
 | Offload verificado/Cofre de deshacer | **Sí** | Ninguno | Ninguno | Ninguno | Ninguno |
 | Zonas nativas de memoria | **Sí** | Limitado/de pago | Ninguna | Ninguna | Básicos de procesos |
@@ -493,7 +479,7 @@ dotnet build deltempo.sln -c Release
 # proyecto de pruebas, de modo que una comprobación por proyecto solo cubre una parte de la solución sin avisar.
 dotnet format deltempo.sln --verify-no-changes --no-restore
 
-# Ejecuta la suite de pruebas automatizadas (2026 pruebas unitarias y de integración aprobadas)
+# Ejecuta la suite de pruebas automatizadas (2024 pruebas unitarias y de integración aprobadas)
 # xunit.v3 se ejecuta sobre Microsoft.Testing.Platform, que el `dotnet test` del SDK
 # de .NET 11 no puede ejecutar ("Testing with VSTest target is no longer
 # supported"). Compila una vez y luego invoca directamente el ejecutable de pruebas.

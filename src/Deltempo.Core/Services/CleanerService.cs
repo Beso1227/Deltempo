@@ -126,6 +126,14 @@ public partial class CleanerService
     {
         ArgumentNullException.ThrowIfNull(folder);
 
+        // A rescan must not inherit the previous scan's verdict: without this reset a
+        // scope that failed once kept HasError/error text forever (even after a later
+        // scan succeeded), and held-back bytes from an older shield setting survived
+        // into a scan that found nothing to hold back.
+        folder.HasError = false;
+        folder.ErrorMessage = string.Empty;
+        folder.ProtectedBytes = 0;
+        folder.ReviewRequiredBytes = 0;
         folder.IsScanning = true;
         folder.StatusMessage = "Scanning...";
         long scanStart = Environment.TickCount64;
@@ -183,7 +191,10 @@ public partial class CleanerService
                             folder.FileCount = 0;
                             folder.FolderCount = 0;
                             folder.TopFiles = new List<JunkFileItem>();
+                            folder.ProtectedBytes = 0;
+                            folder.ReviewRequiredBytes = 0;
                             folder.HasError = false;
+                            folder.ErrorMessage = string.Empty;
                             folder.StatusMessage = "Select this category to analyze the component store";
                             folder.IsScanning = false;
                         });
@@ -201,6 +212,10 @@ public partial class CleanerService
                     if (targetDirs.Count > 0)
                     {
                         ScanDirectoryList(folder, targetDirs, folder.Name, logAction, ct, safeMode24Hours);
+                    }
+                    else
+                    {
+                        UiInvoke(() => { folder.SizeBytes = 0; folder.FileCount = 0; folder.FolderCount = 0; });
                     }
 
                     try
@@ -264,6 +279,9 @@ public partial class CleanerService
                     UiInvoke(() => folder.SizeBytes = 0);
                     UiInvoke(() => folder.FileCount = 0);
                     UiInvoke(() => folder.FolderCount = 0);
+                    UiInvoke(() => folder.ProtectedBytes = 0);
+                    UiInvoke(() => folder.ReviewRequiredBytes = 0);
+                    UiInvoke(() => { folder.HasError = false; folder.ErrorMessage = string.Empty; });
                     UiInvoke(() => folder.TopFiles = new List<JunkFileItem>());
                     UiInvoke(() => folder.StatusMessage = "Empty or Not Found");
                     UiInvoke(() => folder.IsScanning = false);
@@ -405,6 +423,10 @@ public partial class CleanerService
             }
         }
 
+        // Special scopes (Recycle Bin, restore points, DISM, orphan residuals) never set
+        // LastTransactionResult, so without this reset a previous normal-scope run's
+        // counters leak into this run's GUI summary.
+        folder.LastTransactionResult = null;
         folder.IsCleaning = true;
         folder.StatusMessage = "Cleaning...";
 
@@ -457,6 +479,8 @@ public partial class CleanerService
                                     folder.SizeBytes = remainingSize;
                                     folder.FileCount = remainingCount;
                                     folder.FolderCount = 0;
+                                    folder.HasError = false;
+                                    folder.ErrorMessage = string.Empty;
                                     folder.StatusMessage = freedBytes > 0 ? "Emptied successfully" : "Empty";
                                 });
                                 logAction($"Emptied Recycle Bin: {TargetFolderInfo.FormatBytes(freedBytes)} reclaimed", LogLevel.Success);
@@ -511,13 +535,23 @@ public partial class CleanerService
                         {
                             freedBytes = reclaimed;
                             filesDeleted = 1;
-                            UiInvoke(() => folder.SizeBytes = 0);
-                            UiInvoke(() => folder.FileCount = 0);
+                            // The preserved latest snapshot still occupies space, so the
+                            // card must be re-measured, not zeroed: zeroing claimed the
+                            // whole shadow store was gone when it was not.
+                            ScanRestorePoints(folder, logAction);
+                            UiInvoke(() => { folder.HasError = false; folder.ErrorMessage = string.Empty; });
                             UiInvoke(() => folder.StatusMessage = $"Reclaimed: {TargetFolderInfo.FormatBytes(reclaimed)}");
                         }
                         else if (ok)
                         {
-                            UiInvoke(() => folder.StatusMessage = "Preserved Latest / Clean");
+                            // Nothing reclaimed (only the preserved latest remains):
+                            // re-measure so the card shows the retained size, not the
+                            // stale pre-clean total.
+                            ScanRestorePoints(folder, logAction);
+                            UiInvoke(() => { folder.HasError = false; folder.ErrorMessage = string.Empty; });
+                            UiInvoke(() => folder.StatusMessage = folder.SizeBytes > 0
+                                ? $"Preserved Latest / Clean ({TargetFolderInfo.FormatBytes(folder.SizeBytes)} retained)"
+                                : "Preserved Latest / Clean");
                         }
                         else
                         {
@@ -533,6 +567,7 @@ public partial class CleanerService
                     }
                     catch (Exception ex)
                     {
+                        filesFailed++;
                         UiInvoke(() => folder.StatusMessage = "Error");
                         UiInvoke(() => folder.HasError = true);
                         UiInvoke(() => folder.ErrorMessage = ex.Message);
@@ -558,6 +593,9 @@ public partial class CleanerService
                             {
                                 folder.SizeBytes = 0;
                                 folder.FileCount = 0;
+                                folder.FolderCount = 0;
+                                folder.HasError = false;
+                                folder.ErrorMessage = string.Empty;
                                 folder.StatusMessage = reclaimed > 0
                                     ? $"Reclaimed: {TargetFolderInfo.FormatBytes(reclaimed)}"
                                     : "Cleaned (0 B reclaimed)";
@@ -676,8 +714,24 @@ public partial class CleanerService
                                 freedBytes = recycleResidual ? 0 : initialSize;
                                 filesDeleted = initialFiles;
                                 foldersDeleted = 1;
+                                // Record the recycled/deleted split as a transaction result
+                                // so GUI/CLI/DeepClean summaries can report recycled bytes
+                                // for this scope too (it has no planner/executor pass).
+                                folder.LastTransactionResult = new CleanupTransactionResult
+                                {
+                                    ScopeId = folder.Id,
+                                    ScopeName = folder.Name,
+                                    DeletedBytes = recycleResidual ? 0 : initialSize,
+                                    DeletedCount = recycleResidual ? 0 : initialFiles,
+                                    RecycledBytes = recycleResidual ? initialSize : 0,
+                                    RecycledCount = recycleResidual ? initialFiles : 0
+                                };
                                 UiInvoke(() => folder.SizeBytes = 0);
                                 UiInvoke(() => folder.FileCount = 0);
+                                UiInvoke(() => folder.FolderCount = 0);
+                                UiInvoke(() => folder.ProtectedBytes = 0);
+                                UiInvoke(() => folder.ReviewRequiredBytes = 0);
+                                UiInvoke(() => { folder.HasError = false; folder.ErrorMessage = string.Empty; });
                                 UiInvoke(() => folder.StatusMessage = recycleResidual ? "Moved to Recycle Bin (Undoable)" : "Deleted");
                                 logAction(recycleResidual
                                     ? $"Safely recycled residual folder '{folder.FolderPath}' to Windows Recycle Bin ({TargetFolderInfo.FormatBytes(initialSize)})"
@@ -767,7 +821,11 @@ public partial class CleanerService
                 // filesSkipped (as this line previously did) is what let a run where every
                 // deletion errored still report "files protected: N" and exit successfully.
                 filesFailed = txResult.FailedCount;
-                filesSkipped = txResult.SkippedCount + txResult.ReviewRequiredCount + txResult.UnknownCount;
+                // SkippedCount already includes SkipProtected/SkipRecent/SkipError plus
+                // revalidation skips; ReviewRequiredCount is the one skip class the
+                // executor keeps in its own counter. UnknownCount is a tier tally of
+                // (mostly) those same already-counted actions - adding it double-counted.
+                filesSkipped = txResult.SkippedCount + txResult.ReviewRequiredCount;
 
                 // Clean empty subdirectories safely (Targeted bottom-up pruning from affected directories)
                 double purgeStart = phaseWatch.Elapsed.TotalMilliseconds;
@@ -963,20 +1021,35 @@ public partial class CleanerService
                 // scope's size without counting as reclaimed space.
                 UiInvoke(() => folder.SizeBytes = Math.Max(0, folder.SizeBytes - freedBytes - txResult.RecycledBytes));
                 UiInvoke(() => folder.FileCount = Math.Max(0, folder.FileCount - filesDeleted));
+                UiInvoke(() => folder.FolderCount = Math.Max(0, folder.FolderCount - foldersDeleted));
 
                 if (freedBytes > 0)
                 {
-                    UiInvoke(() => folder.StatusMessage = $"Reclaimed: {TargetFolderInfo.FormatBytes(freedBytes)}");
-                    logAction?.Invoke($"Cleaned {folder.Name}: {TargetFolderInfo.FormatBytes(freedBytes)} reclaimed ({filesDeleted:N0} deleted, {txResult.InUseLockedCount:N0} in use, {txResult.RecentShieldedCount:N0} shielded <24h, {txResult.PolicyProtectedCount:N0} protected)", LogLevel.Success);
+                    UiInvoke(() => { folder.HasError = false; folder.ErrorMessage = string.Empty; });
+                    string recycledNote = txResult.RecycledBytes > 0
+                        ? $", plus {TargetFolderInfo.FormatBytes(txResult.RecycledBytes)} moved to Recycle Bin ({txResult.RecycledCount:N0} recycled, undoable)"
+                        : string.Empty;
+                    UiInvoke(() => folder.StatusMessage = $"Reclaimed: {TargetFolderInfo.FormatBytes(freedBytes)}" + (txResult.RecycledBytes > 0 ? $" (+{TargetFolderInfo.FormatBytes(txResult.RecycledBytes)} recycled)" : string.Empty));
+                    logAction?.Invoke($"Cleaned {folder.Name}: {TargetFolderInfo.FormatBytes(freedBytes)} reclaimed ({txResult.DeletedCount:N0} deleted{recycledNote}, {filesFailed:N0} failed, {txResult.InUseLockedCount:N0} in use, {txResult.RecentShieldedCount:N0} shielded <24h, {txResult.PolicyProtectedCount:N0} protected)", filesFailed > 0 ? LogLevel.Warning : LogLevel.Success);
                 }
                 else if (txResult.RecycledBytes > 0)
                 {
+                    UiInvoke(() => { folder.HasError = filesFailed > 0; if (filesFailed > 0) folder.ErrorMessage = $"{filesFailed:N0} file(s) could not be removed."; else folder.ErrorMessage = string.Empty; });
                     UiInvoke(() => folder.StatusMessage = $"Moved to Recycle Bin: {TargetFolderInfo.FormatBytes(txResult.RecycledBytes)} (Undoable)");
                     logAction?.Invoke($"Recycled {folder.Name}: {TargetFolderInfo.FormatBytes(txResult.RecycledBytes)} moved to Recycle Bin ({txResult.RecycledCount:N0} files, undoable; drive space frees when the bin is emptied)", LogLevel.Success);
                 }
+                else if (filesFailed > 0)
+                {
+                    // Every deletion failed (locked/denied): this must read as a failure,
+                    // not as "Already Clean (0 B)".
+                    UiInvoke(() => folder.StatusMessage = $"Failed ({filesFailed:N0} files could not be removed)");
+                    UiInvoke(() => { folder.HasError = true; folder.ErrorMessage = $"{filesFailed:N0} file(s) could not be removed."; });
+                    logAction?.Invoke($"Failed {folder.Name}: {filesFailed:N0} file(s) could not be removed ({txResult.InUseLockedCount:N0} in use, {txResult.RecentShieldedCount:N0} shielded <24h, {txResult.PolicyProtectedCount:N0} protected)", LogLevel.Error);
+                }
                 else if (filesSkipped > 0)
                 {
-                    if (txResult.InUseLockedCount > 0 && txResult.RecentShieldedCount == 0 && txResult.PolicyProtectedCount == 0)
+                    UiInvoke(() => { folder.HasError = false; folder.ErrorMessage = string.Empty; });
+                    if (txResult.InUseLockedCount > 0 && txResult.RecentShieldedCount == 0 && txResult.PolicyProtectedCount == 0 && txResult.ReviewRequiredCount == 0)
                     {
                         UiInvoke(() => folder.StatusMessage = $"In Use ({txResult.InUseLockedCount:N0} locked)");
                         logAction?.Invoke($"Notice {folder.Name}: {txResult.InUseLockedCount:N0} files currently held open by active running applications", LogLevel.Info);
@@ -994,6 +1067,7 @@ public partial class CleanerService
                 }
                 else
                 {
+                    UiInvoke(() => { folder.HasError = false; folder.ErrorMessage = string.Empty; });
                     UiInvoke(() => folder.StatusMessage = "Already Clean (0 B)");
                     logAction?.Invoke($"Checked {folder.Name}: Already clean (0 bytes)", LogLevel.Info);
                 }
@@ -1009,6 +1083,21 @@ public partial class CleanerService
                 folder.StatusMessage = "Cancelled";
             });
             throw;
+        }
+        catch (Exception ex)
+        {
+            // A non-cancellation failure inside the clean must surface as a failed
+            // category with a real status, not bubble up leaving "Cleaning..." on the
+            // card and zeroed counters that read as success to callers.
+            filesFailed++;
+            UiInvoke(() =>
+            {
+                folder.IsCleaning = false;
+                folder.StatusMessage = "Clean Error";
+                folder.HasError = true;
+                folder.ErrorMessage = ex.Message;
+            });
+            logAction?.Invoke($"Error cleaning {folder.Name}: {ex.Message}", LogLevel.Error);
         }
         finally
         {

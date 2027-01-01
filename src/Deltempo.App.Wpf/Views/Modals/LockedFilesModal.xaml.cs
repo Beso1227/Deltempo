@@ -103,7 +103,7 @@ public partial class LockedFilesModal : UserControl
         if (scheduled > 0)
         {
             LogRequested?.Invoke($"Scheduled {scheduled:N0} in-use file(s) for deletion upon next system reboot via Session Manager", LogLevel.Success);
-            MessageBox.Show(
+            AppDialog.Show(
                 $"Successfully scheduled {scheduled:N0} file(s) for automatic deletion on the next Windows reboot.\n\nFiles will be purged by the Windows Session Manager before any apps launch.",
                 "Reboot Purge Scheduled",
                 MessageBoxButton.OK,
@@ -111,7 +111,7 @@ public partial class LockedFilesModal : UserControl
         }
         else if (failed > 0)
         {
-            MessageBox.Show(
+            AppDialog.Show(
                 "Unable to register reboot purge for the selected files. Elevated Administrator privileges are required to configure Session Manager pending operations.",
                 "Elevation Required",
                 MessageBoxButton.OK,

@@ -21,7 +21,7 @@
     <a href="README.ja.md">🇯🇵 日本語</a>
   </p>
 
-  <p><strong>منظّف Windows ومحسّن للذاكرة مجاني ومفتوح المصدر — بديل CCleaner بلا تتبّع مصمم لعصر الذكاء الاصطناعي. تحليل ذكاء اصطناعي مدمج وتحكم كامل بواسطة وكلاء البرمجة عبر MCP، مع خريطة القرص وسجل الفحص والتفريغ الموثّق وخزنة التراجع والتكرارات ومزيل التثبيت العميق وتشخيصات الأعطال. Winget · Scoop · PowerShell بسطر واحد.</strong></p>
+  <p><strong>منظّف Windows ومحسّن للذاكرة مجاني ومفتوح المصدر — بديل CCleaner بلا تتبّع مصمم لعصر الذكاء الاصطناعي. تحليل ذكاء اصطناعي مدمج وتحكم كامل بواسطة وكلاء البرمجة عبر MCP، مع سجل الفحص والتفريغ الموثّق وخزنة التراجع والتكرارات ومزيل التثبيت العميق وتشخيصات الأعطال. Winget · Scoop · PowerShell بسطر واحد.</strong></p>
 
   <p>
     <a href="https://github.com/Beso1227/Deltempo/releases/latest/download/Deltempo.exe"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/badges/download-windows.svg"><img alt="نزّل أحدث إصدار من Deltempo لويندوز" src="docs/assets/badges/download-windows.svg" height="48" /></picture></a>
@@ -43,7 +43,7 @@
   <p>
     <a href="https://github.com/Beso1227/Deltempo/releases/latest"><picture><source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/github/v/release/Beso1227/Deltempo?style=flat&label=RELEASE&color=00F2B0&labelColor=16212B"><img alt="أحدث إصدار" src="https://img.shields.io/github/v/release/Beso1227/Deltempo?style=flat&label=RELEASE&color=00F2B0" height="28" /></picture></a>
     <a href="https://github.com/Beso1227/Deltempo/actions/workflows/ci.yml"><picture><source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/github/actions/workflow/status/Beso1227/Deltempo/ci.yml?style=flat&label=CI&logo=github&labelColor=16212B"><img alt="حالة بناء التكامل المستمر" src="https://img.shields.io/github/actions/workflow/status/Beso1227/Deltempo/ci.yml?style=flat&label=CI&logo=github" height="28" /></picture></a>
-    <a href="docs/TESTING.md"><picture><source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/badge/tests-2026_passed-00F2B0?style=flat&label=QUALITY&labelColor=16212B"><img alt="الاختبارات: 2026 ناجحة، 0 فاشلة" src="https://img.shields.io/badge/tests-2026_passed-00F2B0?style=flat&label=QUALITY" height="28" /></picture></a>
+    <a href="docs/TESTING.md"><picture><source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/badge/tests-2024_passed-00F2B0?style=flat&label=QUALITY&labelColor=16212B"><img alt="الاختبارات: 2024 ناجحة، 0 فاشلة" src="https://img.shields.io/badge/tests-2024_passed-00F2B0?style=flat&label=QUALITY" height="28" /></picture></a>
     <a href="LICENSE"><picture><source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/github/license/Beso1227/Deltempo?style=flat&label=LICENSE&color=00F2B0&logo=github&labelColor=16212B"><img alt="الترخيص: MIT" src="https://img.shields.io/github/license/Beso1227/Deltempo?style=flat&label=LICENSE&color=00F2B0&logo=github" height="28" /></picture></a>
   </p>
 
@@ -124,20 +124,6 @@
 - **إعادة التحقق TOCTOU** فورًا قبل فك الارتباط: تُفحص المسارات الأساسية والسمات والحدود وحالة السلامة مرة أخرى.
 - **رفض متعمد** للمواقع الحاملة للأحمال التي تبدو مجرد ذواكر تخزين مؤقتة — ذواكر التخزين المؤقت لمصدر MSI، وجذور تثبيت .NET لكل مستخدم، والجذور العارية لبائعي برامج التشغيل، ومصادر Cargo المستخرجة، وبيانات استعادة Audacity، وبيانات تراجع Defender، وإعدادات EA Desktop.
 - اكتشاف تطبيقات Microsoft Store اليتيمة من أدلة مستودع AppModel، يُبلَّغ عنه بحذر ولا يُحدد مسبقًا أبدًا.
-
-### 🗺️ خريطة القرص — انظر بالضبط أين توجد البايتات
-
-> حوّل أي مجلد إلى خريطة تفاعلية: كل ملف بمقاس بايتاته، وكل مجلد قابل للاستكشاف، وكل فحص محفوظ.
-
-- اختر أي مجلد أو محرك أقراص. تظهر النتائج كعروض **Treemap** أو **Sunburst** أو **Circles** أو عرض **Disk City** متساوي القياس.
-- انقر على المجلدات للانتقال إلى داخلها؛ وتعيدك مسارات التنقل إلى الأعلى.
-- لوّن حسب الحجم أو سياق العمر/السلامة أو درجة الاستعادة القابلة للشرح.
-- يُطوى الذيل في سلة “أخرى” دون تغيير المجاميع — بلاطات أقل، ولا بايتات مدعاة أصغر أبدًا.
-- **سجل الفحوص:** يُحفظ كل فحص. قارن أي فحصين لترى ما أُضيف أو أُزيل أو كبر أو صغر.
-- **المراقبة الحية:** تنبض الملفات المتغيرة في مكانها ويُرتب الأكثر كتابة حسب النمو المرصود.
-- **قواعد الاستعلام:** صفِّ بتعابير مثل `size>500mb ext:mp4 used>1y`، بالإضافة إلى ترجمة بالكلمات العادية تُعرض قبل التشغيل.
-- **تلميحات أدوات بمقياس بشري:** سياق يُحسب فقط من صور/مقاطع فيديو/ملفات صوتية ذلك المجلد نفسه عندما توجد ملفات قابلة للمقارنة كافية.
-- **التصدير:** بيانات CSV، أو مخطط SVG، أو لقطة PNG، أو إيصال الحجم المتوازن.
 
 ### 📊 الاتجاهات والميزانيات والتنبؤات وإيصال الجيجابايت المفقود
 
@@ -288,7 +274,7 @@ deltempo diagnostics open
 | القياس عن بعد | **صفر؛ دون اتصال افتراضيًا** | يختلف | صفر | الحد الأدنى | تشخيصات Windows |
 | الإعلانات/العروض المدمجة | **أبدًا** | غالبًا | لا شيء | لا شيء | لا شيء |
 | نطاقات ذاكرة التخزين المؤقت الدقيقة | **أكثر من 26 نطاقًا مقاسًا** | أساسي | محدود | N/A | أساسي |
-| ذكاء القرص التفاعلي | **خريطة القرص + السجل + التنبؤات** | محدود | محدود | لا شيء | تفصيل أساسي |
+| ذكاء القرص التفاعلي | **السجل + التنبؤات** | محدود | محدود | لا شيء | تفصيل أساسي |
 | اكتشاف التكرارات | **دقيق + إدراكي** | أساسي | محدود | لا شيء | لا شيء |
 | التفريغ الموثق/خزنة التراجع | **نعم** | لا شيء | لا شيء | لا شيء | لا شيء |
 | مناطق الذاكرة الأصلية | **نعم** | محدود/مدفوع | لا شيء | لا شيء | أساسيات العمليات |
@@ -493,7 +479,7 @@ dotnet build deltempo.sln -c Release
 # الاختبارات، لذا يغطي الفحص لكل مشروع جزءًا فقط من الحل دون أن يُعلن ذلك.
 dotnet format deltempo.sln --verify-no-changes --no-restore
 
-# تنفيذ مجموعة الاختبارات الآلية (2026 اختبار وحدة وتكامل ناجحًا)
+# تنفيذ مجموعة الاختبارات الآلية (2024 اختبار وحدة وتكامل ناجحًا)
 # يعمل xunit.v3 على Microsoft.Testing.Platform، وهو ما لا يستطيع `dotnet test` في
 # حزمة .NET 11 SDK تشغيله ("Testing with VSTest target is no longer supported"). ابنِ
 # المشروع مرة واحدة، ثم استدعِ الملف التنفيذي للاختبارات مباشرةً.

@@ -184,7 +184,10 @@ public class CleanupTransactionResult
                     counts.RecentShielded++;
                 }
 
-                if (record.Status == DeletionAuditStatus.SkippedPolicy && !recentShield)
+                // Review-required skips are their own class (ReviewRequiredCount), not
+                // policy protection - counting them here double-labelled one file.
+                if (record.Status == DeletionAuditStatus.SkippedPolicy && !recentShield &&
+                    record.IntendedAction != IntendedCleanupAction.SkipReviewRequired)
                 {
                     counts.PolicyProtected++;
                 }
