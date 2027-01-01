@@ -122,6 +122,7 @@ public static class SecurityClassifier
     /// </summary>
     public static (SecurityBucket Bucket, List<string> Evidence)? Classify(ProcessSnapshot p)
     {
+        ArgumentNullException.ThrowIfNull(p);
         var evidence = new List<string>();
         string name = p.Name ?? string.Empty;
         string? path = p.Path;
@@ -596,6 +597,7 @@ public static class MalwareRemovalService
     public static IReadOnlyList<string> RemoveFinding(
         SecurityFinding finding, Action<string, LogLevel>? log = null)
     {
+        ArgumentNullException.ThrowIfNull(finding);
         var results = new List<string>();
 
         // 1) Processes — re-verify identity at kill time (pinned).

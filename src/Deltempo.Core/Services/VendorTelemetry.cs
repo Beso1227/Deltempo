@@ -325,6 +325,7 @@ public static class VendorTelemetryService
     public static IReadOnlyList<TelemetryActionResult> Apply(
         IReadOnlyList<TelemetryInventoryItem> selected, Action<string, LogLevel>? log = null)
     {
+        ArgumentNullException.ThrowIfNull(selected);
         var results = new List<TelemetryActionResult>();
         if (selected.Count == 0) return results;
 
