@@ -1,5 +1,6 @@
 using System.IO;
-using System.IO.Pipes;
+using System.Net;
+using System.Net.Sockets;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Automation;
@@ -22,9 +23,13 @@ namespace WinTempCleaner;
 /// <c>--render-screens</c> — and stays alive so an agent can request a fresh frame
 /// after every edit without a rebuild/relaunch cycle.
 ///
-/// Protocol: one line per connection to the <c>deltempo-live-preview</c> named pipe,
-/// one reply line back. The pipe ACL grants only the current user, and the command
-/// surface is limited to view/size/theme/modal/show/hide/quit — no arbitrary actions.
+/// Protocol: loopback TCP (127.0.0.1, first free port from 47831). A named pipe was
+/// tried first, but its default ACL denies the non-elevated client when the server
+/// is elevated, and .NET has no PipeSecurity constructor to fix that. The first line
+/// on each connection must be the per-launch token written to preview.ready (inside
+/// the per-user temp directory, which is itself ACL'd to this user); the second line
+/// is the command, and one reply line comes back. The command surface is limited to
+/// view/size/theme/modal/show/hide/quit — no arbitrary actions.
 ///
 /// Examples:
 ///   ping
@@ -38,10 +43,14 @@ namespace WinTempCleaner;
 /// </summary>
 internal static class LivePreviewHost
 {
-    public const string PipeName = "deltempo-live-preview";
+    private const int BasePort = 47831;
+    private const int PortAttempts = 10;
 
     private static MainWindow _win = null!;
     private static string _outDir = null!;
+    private static string _token = null!;
+    private static int _port;
+    private static TcpListener? _listener;
 
     // Preview state. Only touched on the UI thread (see HandleCommandAsync).
     private static MainWindow.WorkspaceView _view = MainWindow.WorkspaceView.Cleaner;
@@ -57,7 +66,7 @@ internal static class LivePreviewHost
     private static int _nodeCount;
     private static int _outsideCount;
 
-    /// <summary>Creates the offscreen window, renders the first frame, starts the pipe loop.
+    /// <summary>Creates the offscreen window, renders the first frame, starts the TCP loop.
     /// Called on the UI thread from <see cref="App.OnStartup"/>; returns immediately —
     /// the WPF dispatcher keeps the process alive until a <c>quit</c> command arrives.</summary>
     public static void Run(string outDir)
@@ -77,12 +86,14 @@ internal static class LivePreviewHost
 
         SeedCleanerTargets(_win);
         string summary = RenderFrame();
+        _token = Guid.NewGuid().ToString("N");
+        _listener = StartListener();
         File.WriteAllText(
             Path.Combine(_outDir, "preview.ready"),
-            $"pid={Environment.ProcessId} pipe={PipeName} out={_outDir}{Environment.NewLine}{summary}{Environment.NewLine}");
-        Console.WriteLine($"[Deltempo LivePreview] ready pipe={PipeName} out={_outDir} {summary}");
+            $"pid={Environment.ProcessId} port={_port} token={_token} out={_outDir}{Environment.NewLine}{summary}{Environment.NewLine}");
+        Console.WriteLine($"[Deltempo LivePreview] ready port={_port} out={_outDir} {summary}");
 
-        _ = Task.Run(RunPipeLoopAsync);
+        _ = Task.Run(RunServerLoopAsync);
     }
 
     /// <summary>Same illustrative data as the --render-screens capture, so frames look real.</summary>
@@ -102,56 +113,72 @@ internal static class LivePreviewHost
         win.PopulateTargetsForScreenshots(targets);
     }
 
-    private static async Task RunPipeLoopAsync()
+    private static TcpListener StartListener()
     {
-        while (true)
+        for (int port = BasePort; port < BasePort + PortAttempts; port++)
         {
             try
             {
-                using var server = CreatePipe();
-                await server.WaitForConnectionAsync().ConfigureAwait(false);
-
-                using var reader = new StreamReader(server, leaveOpen: true);
-                using var writer = new StreamWriter(server, leaveOpen: true) { AutoFlush = true };
-                string? line = await reader.ReadLineAsync().ConfigureAwait(false);
-                if (line is null) continue;
-                if (!IsCurrentUserClient(server))
-                {
-                    await writer.WriteLineAsync("err forbidden: preview pipe is same-user only").ConfigureAwait(false);
-                    continue;
-                }
-
-                (string reply, bool quit) = await HandleCommandAsync(line).ConfigureAwait(false);
-                await writer.WriteLineAsync(reply).ConfigureAwait(false);
-                if (quit) return;
+                var listener = new TcpListener(IPAddress.Loopback, port);
+                listener.Start();
+                _port = port;
+                return listener;
             }
-            catch (Exception ex) when (ex is ObjectDisposedException or OperationCanceledException)
+            catch (SocketException)
             {
-                return;
+                // Port busy (likely a stale preview host) — try the next one.
+            }
+        }
+        throw new InvalidOperationException($"No free loopback port in {BasePort}..{BasePort + PortAttempts - 1} for the preview host.");
+    }
+
+    private static async Task RunServerLoopAsync()
+    {
+        TcpListener listener = _listener!;
+        while (true)
+        {
+            TcpClient client;
+            try
+            {
+                client = await listener.AcceptTcpClientAsync().ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is ObjectDisposedException or SocketException or InvalidOperationException)
+            {
+                return; // Listener stopped (quit) or fatally broken.
+            }
+
+            try
+            {
+                using (client)
+                using (var reader = new StreamReader(client.GetStream(), leaveOpen: true))
+                using (var writer = new StreamWriter(client.GetStream(), leaveOpen: true) { AutoFlush = true })
+                {
+                    string? token = await reader.ReadLineAsync().ConfigureAwait(false);
+                    if (!string.Equals(token, _token, StringComparison.Ordinal))
+                    {
+                        await writer.WriteLineAsync("err forbidden: bad preview token").ConfigureAwait(false);
+                        continue;
+                    }
+
+                    string? line = await reader.ReadLineAsync().ConfigureAwait(false);
+                    if (line is null) continue;
+
+                    (string reply, bool quit) = await HandleCommandAsync(line).ConfigureAwait(false);
+                    await writer.WriteLineAsync(reply).ConfigureAwait(false);
+                    if (quit)
+                    {
+                        listener.Stop();
+                        _listener = null;
+                        return;
+                    }
+                }
             }
             catch (Exception ex)
             {
-                // One bad command must never kill the preview session.
-                TraceLine($"pipe loop error suppressed: {ex.Message}");
+                // One bad connection must never kill the preview session.
+                TraceLine($"connection error suppressed: {ex.Message}");
             }
         }
-    }
-
-    private static NamedPipeServerStream CreatePipe() =>
-        // No PipeSecurity ctor on this target: the default pipe ACL is used and
-        // RunPipeLoopAsync verifies the client's identity after it writes.
-        new NamedPipeServerStream(
-            PipeName, PipeDirection.InOut, 4, PipeTransmissionMode.Byte, PipeOptions.Asynchronous, 4096, 4096);
-
-    /// <summary>True when the connected client runs as the same Windows user as this host.</summary>
-    private static bool IsCurrentUserClient(NamedPipeServerStream server)
-    {
-        string? impersonated;
-        try { impersonated = server.GetImpersonationUserName(); }
-        catch (InvalidOperationException) { return false; }
-        if (string.IsNullOrEmpty(impersonated)) return false;
-        string user = impersonated[(impersonated.LastIndexOf('\\') + 1)..];
-        return user.Equals(Environment.UserName, StringComparison.OrdinalIgnoreCase);
     }
 
     private static async Task<(string Reply, bool Quit)> HandleCommandAsync(string line)
@@ -282,14 +309,27 @@ internal static class LivePreviewHost
     /// <summary>Renders preview.png + preview.json. Must run on the UI thread.</summary>
     private static string RenderFrame()
     {
-        void PumpEvents()
+        // Pump for a short wall-clock slice, not just to ApplicationIdle: workspace
+        // overlays fade/slide in on storyboard time, and capturing at t=0 renders
+        // their (fully laid out, tree-visible) content at opacity ~0 — a black frame
+        // that looks like a layout bug but is only an animation not yet played.
+        static void PumpForMilliseconds(int milliseconds)
         {
             var frame = new DispatcherFrame();
-            _win.Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, new Action(() => frame.Continue = false));
+            var timer = new DispatcherTimer(DispatcherPriority.Background)
+            {
+                Interval = TimeSpan.FromMilliseconds(milliseconds),
+            };
+            timer.Tick += (_, _) =>
+            {
+                timer.Stop();
+                frame.Continue = false;
+            };
+            timer.Start();
             Dispatcher.PushFrame(frame);
         }
 
-        PumpEvents();
+        PumpForMilliseconds(600);
         _win.UpdateLayout();
 
         // Same offscreen-mask fix as --render-screens: under RenderTargetBitmap the
@@ -322,7 +362,7 @@ internal static class LivePreviewHost
         _nodeCount = 0;
         _outsideCount = 0;
         var nodes = new List<Dictionary<string, object?>>();
-        Walk(_win, nodes, w, h, depth: 0);
+        Walk(_win, nodes, w, h, depth: 0, clip: null);
 
         var payload = new Dictionary<string, object?>
         {
@@ -351,7 +391,7 @@ internal static class LivePreviewHost
         return summary;
     }
 
-    private static void Walk(DependencyObject node, List<Dictionary<string, object?>> into, int winW, int winH, int depth)
+    private static void Walk(DependencyObject node, List<Dictionary<string, object?>> into, int winW, int winH, int depth, Rect? clip)
     {
         if (depth > 40 || _nodeCount >= 5000) return;
 
@@ -361,7 +401,7 @@ internal static class LivePreviewHost
             DependencyObject child = VisualTreeHelper.GetChild(node, i);
             if (child is not FrameworkElement fe)
             {
-                Walk(child, into, winW, winH, depth + 1);
+                Walk(child, into, winW, winH, depth + 1, clip);
                 continue;
             }
 
@@ -376,17 +416,27 @@ internal static class LivePreviewHost
             string? text = ExtractText(fe);
             if (!string.IsNullOrEmpty(text)) entry["text"] = text.Length > 200 ? text[..200] : text;
 
+            Rect? bounds = null;
             if (fe.ActualWidth > 0 && fe.ActualHeight > 0)
             {
                 try
                 {
-                    Rect b = fe.TransformToAncestor(_win)
+                    bounds = fe.TransformToAncestor(_win)
                         .TransformBounds(new Rect(0, 0, fe.ActualWidth, fe.ActualHeight));
+                    Rect b = bounds.Value;
                     entry["x"] = (int)Math.Round(b.Left);
                     entry["y"] = (int)Math.Round(b.Top);
                     entry["w"] = (int)Math.Round(b.Width);
                     entry["h"] = (int)Math.Round(b.Height);
-                    bool outside = b.Left < -2 || b.Top < -2 || b.Right > winW + 2 || b.Bottom > winH + 2;
+
+                    // "outside" means the VISIBLE part spills past the window.
+                    // Scrollable/clipped content routinely extends past its viewport
+                    // (and past the window) without ever painting there, so intersect
+                    // with the accumulated ancestor clip first — otherwise a settings
+                    // modal reports hundreds of false overflows for its scroll areas.
+                    Rect visible = clip is null ? b : Intersect(b, clip.Value);
+                    bool outside = !visible.IsEmpty
+                        && (visible.Left < -2 || visible.Top < -2 || visible.Right > winW + 2 || visible.Bottom > winH + 2);
                     if (outside)
                     {
                         entry["outside"] = true;
@@ -399,11 +449,24 @@ internal static class LivePreviewHost
                 }
             }
 
+            Rect? childClip = clip;
+            if (bounds.HasValue && (fe is ScrollViewer || fe.ClipToBounds))
+            {
+                childClip = clip is null ? bounds : Intersect(clip.Value, bounds.Value);
+            }
+
             var children = new List<Dictionary<string, object?>>();
-            Walk(fe, children, winW, winH, depth + 1);
+            Walk(fe, children, winW, winH, depth + 1, childClip);
             if (children.Count > 0) entry["children"] = children;
             into.Add(entry);
         }
+    }
+
+    private static Rect Intersect(Rect a, Rect b)
+    {
+        var r = a;
+        r.Intersect(b);
+        return r;
     }
 
     private static string? ExtractText(FrameworkElement fe)

@@ -110,7 +110,7 @@ public partial class App : System.Windows.Application
         }
 
         // MODE 2b: LIVE PREVIEW — persistent offscreen window driven over the
-        // deltempo-live-preview named pipe (see LivePreviewHost). Developer tool:
+        // loopback TCP preview channel (see LivePreviewHost). Developer tool:
         // renders preview.png + preview.json on each command, no desktop capture.
         // Must stay ahead of MODE 4 (CLI) and MODE 5 (single-instance GUI), and must
         // NOT call Shutdown — the pipe host runs until it receives 'quit'.

@@ -1,12 +1,18 @@
 <#
 .SYNOPSIS
-    Drive the running Deltempo live-preview host over its named pipe.
+    Drive the running Deltempo live-preview host over loopback TCP.
 .DESCRIPTION
     Talks to the persistent --live-preview instance (LivePreviewHost): sends one
     command line, prints the one-line reply. Each render refreshes preview.png and
     preview.json in the output directory — no desktop screenshot, no relaunch,
     no rebuild between edits (rebuild/restart the preview host itself only when
     the preview code changed).
+
+    The host listens on 127.0.0.1 (first free port from 47831) and requires the
+    per-launch token from preview.ready in the output directory as the first line
+    of each connection. A named pipe cannot be used: its default ACL denies the
+    non-elevated client when the server is elevated, and .NET has no PipeSecurity
+    constructor to fix that.
 
     Examples:
         .\scripts\live_preview.ps1 -Launch
@@ -40,25 +46,39 @@ param(
     [switch]$Quit
 )
 
+$ErrorActionPreference = "Stop"
+
 # Defaults resolved in the body: $PSScriptRoot is empty in a param default when run via -File.
 if (-not $Out) { $Out = Join-Path $env:TEMP "deltempo-preview" }
 if (-not $Exe) { $Exe = Join-Path $PSScriptRoot "..\src\Deltempo.App.Wpf\bin\Release\net11.0-windows\Deltempo.exe" }
 
-$ErrorActionPreference = "Stop"
-$PipeName = "deltempo-live-preview"
+function Get-PreviewEndpoint {
+    $ready = Join-Path $Out "preview.ready"
+    if (-not (Test-Path $ready)) { return $null }
+    $text = Get-Content $ready -Raw
+    $portMatch = [regex]::Match($text, "port=(\d+)")
+    $tokenMatch = [regex]::Match($text, "token=([0-9a-fA-F]+)")
+    if (-not $portMatch.Success -or -not $tokenMatch.Success) { return $null }
+    return @{ Port = [int]$portMatch.Groups[1].Value; Token = $tokenMatch.Groups[1].Value }
+}
 
 function Send-PreviewCommand([string]$Line, [int]$TimeoutMs = 15000) {
-    $pipe = New-Object System.IO.Pipes.NamedPipeClientStream(".", $PipeName, [System.IO.Pipes.PipeDirection]::InOut)
+    $endpoint = Get-PreviewEndpoint
+    if (-not $endpoint) { throw "no preview.ready with port/token in $Out" }
+    $client = New-Object System.Net.Sockets.TcpClient
     try {
-        $pipe.Connect($TimeoutMs)
-        $writer = New-Object System.IO.StreamWriter($pipe)
+        $client.Connect("127.0.0.1", $endpoint.Port)
+        $client.ReceiveTimeout = $TimeoutMs
+        $stream = $client.GetStream()
+        $writer = New-Object System.IO.StreamWriter($stream)
         $writer.AutoFlush = $true
-        $reader = New-Object System.IO.StreamReader($pipe)
+        $reader = New-Object System.IO.StreamReader($stream)
+        $writer.WriteLine($endpoint.Token)
         $writer.WriteLine($Line)
         return $reader.ReadLine()
     }
     finally {
-        $pipe.Dispose()
+        $client.Dispose()
     }
 }
 
@@ -82,7 +102,7 @@ if ($Launch -and -not (Test-PreviewAlive)) {
 try {
     $reply = Send-PreviewCommand $Command
 } catch {
-    throw "No live-preview host answering on pipe '$PipeName'. Start one with: .\scripts\live_preview.ps1 -Launch"
+    throw "No live-preview host answering (see $Out\preview.ready). Start one with: .\scripts\live_preview.ps1 -Launch"
 }
 
 Write-Host $reply
