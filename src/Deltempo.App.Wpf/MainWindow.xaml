@@ -63,7 +63,7 @@
                 <Border x:Name="TitleBarBorder" Grid.Row="0"
                         Background="{DynamicResource HeaderDockBrush}"
                         CornerRadius="10,10,0,0"
-                        Padding="16,10"
+                        Padding="16,12"
                         MouseDown="TitleBar_MouseDown">
                 <Grid>
                     <Grid.ColumnDefinitions>
@@ -103,20 +103,15 @@
                         </StackPanel>
                     </StackPanel>
 
-                    <!-- Center: Structured Performance Tools Segmented Island -->
+                    <!-- Center: tool tabs sit directly on the header dock (quiet chrome);
+                         the active pill carries the only surface step. -->
                     <Border Grid.Column="1"
                             HorizontalAlignment="Center"
                             VerticalAlignment="Center"
-                            Background="{DynamicResource SurfaceSubCardBrush}"
-                            BorderBrush="{DynamicResource HairlineBorderBrush}"
-                            BorderThickness="1"
-                            CornerRadius="10"
-                            Padding="5">
-                        <!-- Lifts the island off the header dock so it reads as a floating
-                             control surface instead of a flat inset panel. -->
+                            Background="Transparent"
+                            BorderThickness="0"
+                            Padding="8">
                         <Grid>
-                            <!-- 1px glass highlight along the top inner edge: a faint mint
-                                 gradient that catches the eye on the most-read control. -->
                             <!-- Tool families: Clean | Optimize | Repair | Danger. Each family
                                  is a tight 2px-gutter cluster of pills separated by an inter-group
                                  lane with a visible rule, so the island reads as four groups, not
@@ -1267,7 +1262,7 @@
                                             <TextBlock Text="{Binding IconGlyph}"
                                                        FontFamily="{DynamicResource IconFont}"
                                                        FontSize="15"
-                                                       Foreground="{Binding CategoryColor}"
+                                                       Foreground="{DynamicResource TextMediumBrush}"
                                                        HorizontalAlignment="Center"
                                                        VerticalAlignment="Center"/>
                                         </Border>
@@ -1288,10 +1283,13 @@
                                                         Padding="6,0.5"
                                                         Margin="7,0,0,0"
                                                         VerticalAlignment="Center">
-                                                    <TextBlock Text="{Binding Category}"
-                                                               FontSize="12"
-                                                               FontWeight="SemiBold"
-                                                               Foreground="{Binding CategoryColor}"/>
+                                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                        <Ellipse Width="6" Height="6" Fill="{Binding CategoryColor}" VerticalAlignment="Center" Margin="0,0,5,0"/>
+                                                        <TextBlock Text="{Binding Category}"
+                                                                   FontSize="12"
+                                                                   FontWeight="SemiBold"
+                                                                   Foreground="{DynamicResource TextMutedBrush}"/>
+                                                    </StackPanel>
                                                 </Border>
 
                                                 <!-- Safety Badge -->
