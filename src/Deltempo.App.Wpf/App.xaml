@@ -451,6 +451,51 @@
             <Setter Property="VerticalAlignment" Value="Center"/>
         </Style>
 
+        <!-- Sidebar navigation row: full-width, left-aligned, accent bar on the
+             left edge of the active item. Sibling of HeaderToolButton for the
+             vertical rail; the horizontal top-bar variant keeps its own style. -->
+        <Style x:Key="SidebarNavButton" TargetType="Button">
+            <Setter Property="FocusVisualStyle" Value="{StaticResource AccessibleFocusVisualStyle}"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextMediumBrush}"/>
+            <Setter Property="FontFamily" Value="{DynamicResource AppFont}"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="FontSize" Value="{DynamicResource TextSizeBody}"/>
+            <Setter Property="Padding" Value="12,7"/>
+            <Setter Property="MinHeight" Value="36"/>
+            <Setter Property="Margin" Value="0,1"/>
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="border"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="Transparent"
+                                BorderThickness="2,0,0,0"
+                                CornerRadius="8"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Left" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="border" Property="Background" Value="{DynamicResource SurfaceCardHoverBrush}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource TextHighBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="border" Property="Opacity" Value="0.82"/>
+                            </Trigger>
+                            <Trigger Property="Tag" Value="Active">
+                                <Setter TargetName="border" Property="Background" Value="{DynamicResource SurfaceCardSelectedBrush}"/>
+                                <Setter TargetName="border" Property="BorderBrush" Value="{DynamicResource ElectricCyanBrush}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource TextHighBrush}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <!-- Icon chip for top-nav tabs (brand ramp). Muted at rest, slate-bright on hover,
              full mint on the active pill. The parent Button's Tag drives the active state,
              matching how HeaderToolButton marks selection. Glyph size and the gap to the
@@ -867,12 +912,12 @@
                                         TextElement.FontFamily="{StaticResource AppFont}"
                                         TextElement.FontSize="13"
                                         TextElement.FontWeight="SemiBold">
-                                    <ScrollViewer MaxHeight="180" 
+                                    <ScrollViewer MaxHeight="180"
                                                   VerticalScrollBarVisibility="Auto"
                                                   HorizontalScrollBarVisibility="Disabled"
                                                   Background="Transparent"
                                                   Focusable="False">
-                                        <StackPanel IsItemsHost="True" 
+                                        <StackPanel IsItemsHost="True"
                                                     Background="Transparent"
                                                     KeyboardNavigation.DirectionalNavigation="Contained"/>
                                     </ScrollViewer>

@@ -50,6 +50,10 @@
                 </VisualBrush>
             </Border.OpacityMask>
             <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="216"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/> <!-- 0: Seamless Header / Title Bar -->
                     <RowDefinition Height="Auto"/> <!-- 1: Double-Bezel Hero & Drive Telemetry -->
@@ -60,7 +64,7 @@
                 </Grid.RowDefinitions>
 
                 <!-- 0. SEAMLESS HEADER / TITLE BAR -->
-                <Border x:Name="TitleBarBorder" Grid.Row="0"
+                <Border x:Name="TitleBarBorder" Grid.Row="0" Grid.ColumnSpan="2"
                         Background="{DynamicResource HeaderDockBrush}"
                         CornerRadius="10,10,0,0"
                         Padding="16,12"
@@ -102,195 +106,6 @@
                                        Margin="0,1.5,0,0"/>
                         </StackPanel>
                     </StackPanel>
-
-                    <!-- Center: tool tabs sit directly on the header dock (quiet chrome);
-                         the active pill carries the only surface step. -->
-                    <Border Grid.Column="1"
-                            HorizontalAlignment="Center"
-                            VerticalAlignment="Center"
-                            Background="Transparent"
-                            BorderThickness="0"
-                            Padding="8">
-                        <Grid>
-                            <!-- Tool families: Clean | Optimize | Repair | Danger. Each family
-                                 is a tight 2px-gutter cluster of pills separated by an inter-group
-                                 lane with a visible rule, so the island reads as four groups, not
-                                 eight loose buttons.
-
-                                 Labelled padding is 5px horizontal. Measured on a real render at a
-                                 1408px window the island content was 733px against 663px of side
-                                 pods — only ~12px of slack, which is why the label used to sit flush
-                                 against the active pill's rule. The brand now yields its decorative
-                                 chrome before the nav does: the version/MIT badges drop below 1440
-                                 and the tagline below 1500, which frees the ~90-130px this padding
-                                 needs. Labels stay until 1280, because they are how eight tools are
-                                 discovered; chrome is sacrificed first, labels last. -->
-                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                            <!-- Clean Group: Cleaner (workspace home) -->
-                            <Button x:Name="ToolCleanerBtn"
-                            MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource WidthToCompactDoubleConverter}, ConverterParameter='1280,28'}"
-                            Padding="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource WidthToCompactThicknessConverter}, ConverterParameter='1280,5,4,5,4,4,6,4,6'}"
-                                    Style="{DynamicResource HeaderToolButton}"
-                                    ToolTip="Switch to Junk Cleaner workspace &amp; storage dashboard"
-                                    AutomationProperties.Name="Cleaner Workspace"
-                                    Tag="Active"
-                                    Click="NavCleaner_Click">
-                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                    <TextBlock Text="&#xEA99;"
-                                               Style="{DynamicResource NavIconStyle}"
-                                               FontFamily="{DynamicResource IconFont}"
-                                               VerticalAlignment="Center"/>
-                                    <TextBlock x:Name="ToolCleanerText"
-                                               Visibility="Visible"
-                                               Text="Clean"
-                                               Style="{DynamicResource NavPillLabelStyle}"/>
-                                </StackPanel>
-                            </Button>
-
-                            <!-- Clean Group: Large Files + Startup -->
-                            <Button x:Name="ToolLargeFilesBtn"
-                            MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource WidthToCompactDoubleConverter}, ConverterParameter='1280,28'}"
-                            Padding="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource WidthToCompactThicknessConverter}, ConverterParameter='1280,5,4,5,4,4,6,4,6'}"
-                                    Style="{DynamicResource HeaderToolButton}"
-                                    ToolTip="Scan and locate large space-consuming files across your drives safely"
-                                    AutomationProperties.Name="Large Files Tool"
-                                    Click="OpenLargeFilesModal_Click">
-                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                    <TextBlock Text="&#xE838;"
-                                               Style="{DynamicResource NavIconStyle}"
-                                               FontFamily="{DynamicResource IconFont}"
-                                               VerticalAlignment="Center"/>
-                                    <TextBlock x:Name="ToolLargeFilesText"
-                                               Visibility="Visible"
-                                               Text="Files"
-                                               Style="{DynamicResource NavPillLabelStyle}"/>
-                                </StackPanel>
-                            </Button>
-                            <Button x:Name="ToolStartupBtn"
-                            MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource WidthToCompactDoubleConverter}, ConverterParameter='1280,28'}"
-                            Padding="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource WidthToCompactThicknessConverter}, ConverterParameter='1280,5,4,5,4,4,6,4,6'}"
-                                    Style="{DynamicResource HeaderToolButton}"
-                                    ToolTip="Inspect and manage applications configured to launch on Windows boot"
-                                    AutomationProperties.Name="Startup Applications Tool"
-                                    Click="OpenStartupModal_Click">
-                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                    <TextBlock Text="&#xE7E8;"
-                                               Style="{DynamicResource NavIconStyle}"
-                                               FontFamily="{DynamicResource IconFont}"
-                                               VerticalAlignment="Center"/>
-                                    <TextBlock x:Name="ToolStartupText"
-                                               Visibility="Visible"
-                                               Text="Startup"
-                                               Style="{DynamicResource NavPillLabelStyle}"/>
-                                </StackPanel>
-                            </Button>
-
-                            <Border Style="{DynamicResource NavDividerStyle}"/>
-
-                            <!-- Optimize Group: Processes & Memory -->
-                            <Button x:Name="ToolProcessesBtn"
-                            MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource WidthToCompactDoubleConverter}, ConverterParameter='1280,28'}"
-                            Padding="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource WidthToCompactThicknessConverter}, ConverterParameter='1280,5,4,5,4,4,6,4,6'}"
-                                    Style="{DynamicResource HeaderToolButton}"
-                                    ToolTip="Inspect memory-heavy applications and optimize inactive background working sets"
-                                    AutomationProperties.Name="Process Manager Tool"
-                                    Click="OpenProcessModal_Click">
-                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                    <TextBlock Text="&#xE71D;"
-                                               Style="{DynamicResource NavIconStyle}"
-                                               FontFamily="{DynamicResource IconFont}"
-                                               VerticalAlignment="Center"/>
-                                    <TextBlock x:Name="ToolProcessesText"
-                                               Visibility="Visible"
-                                               Text="Processes"
-                                               Style="{DynamicResource NavPillLabelStyle}"/>
-                                </StackPanel>
-                            </Button>
-                            <Button x:Name="ToolMemoryBtn"
-                            MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource WidthToCompactDoubleConverter}, ConverterParameter='1280,28'}"
-                            Padding="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource WidthToCompactThicknessConverter}, ConverterParameter='1280,5,4,5,4,4,6,4,6'}"
-                                    Style="{DynamicResource HeaderToolButton}"
-                                    ToolTip="Purge standby memory and trim inactive process working sets using native Windows APIs"
-                                    AutomationProperties.Name="Memory Optimization Tool"
-                                    Click="OpenMemoryCleanerModal_Click">
-                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                    <TextBlock Text="&#xE950;"
-                                               Style="{DynamicResource NavIconStyle}"
-                                               FontFamily="{DynamicResource IconFont}"
-                                               VerticalAlignment="Center"/>
-                                    <TextBlock x:Name="ToolMemoryText"
-                                               Visibility="Visible"
-                                               Text="Memory"
-                                               Style="{DynamicResource NavPillLabelStyle}"/>
-                                </StackPanel>
-                            </Button>
-
-                            <Border Style="{DynamicResource NavDividerStyle}"/>
-
-                            <!-- Repair Group: System Repair -->
-                            <Button x:Name="ToolSystemRepairBtn"
-                            MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource WidthToCompactDoubleConverter}, ConverterParameter='1280,28'}"
-                            Padding="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource WidthToCompactThicknessConverter}, ConverterParameter='1280,5,4,5,4,4,6,4,6'}"
-                                    Style="{DynamicResource HeaderToolButton}"
-                                    ToolTip="Diagnose and repair Windows system file corruption (SFC, DISM, and CHKDSK)"
-                                    AutomationProperties.Name="System Repair Tool"
-                                    Click="OpenSystemRepairModal_Click">
-                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                    <TextBlock Text="&#xE90F;"
-                                               Style="{DynamicResource NavIconStyle}"
-                                               FontFamily="{DynamicResource IconFont}"
-                                               VerticalAlignment="Center"/>
-                                    <TextBlock x:Name="ToolSystemRepairText"
-                                               Visibility="Visible"
-                                               Text="Repair"
-                                               Style="{DynamicResource NavPillLabelStyle}"/>
-                                </StackPanel>
-                            </Button>
-
-                            <!-- Repair Group: App Uninstaller -->
-                            <Button x:Name="ToolAppUninstallBtn"
-                            MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource WidthToCompactDoubleConverter}, ConverterParameter='1280,28'}"
-                            Padding="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource WidthToCompactThicknessConverter}, ConverterParameter='1280,5,4,5,4,4,6,4,6'}"
-                                    Style="{DynamicResource HeaderToolButton}"
-                                    ToolTip="Installed applications manager, uninstaller &amp; residual bloatware purger"
-                                    AutomationProperties.Name="App Uninstaller Tool"
-                                    Click="OpenAppUninstallModal_Click">
-                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                    <TextBlock Text="&#xE74C;"
-                                               Style="{DynamicResource NavIconStyle}"
-                                               FontFamily="{DynamicResource IconFont}"
-                                               VerticalAlignment="Center"/>
-                                    <TextBlock x:Name="ToolAppUninstallText"
-                                               Visibility="Visible"
-                                               Text="Apps"
-                                               Style="{DynamicResource NavPillLabelStyle}"/>
-                                </StackPanel>
-                            </Button>
-
-                            <Border Style="{DynamicResource NavDividerStyle}"/>
-
-                            <!-- Danger Group: Force Delete Stubborn Files -->
-                            <Button x:Name="ToolForceDeleteBtn"
-                            MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource WidthToCompactDoubleConverter}, ConverterParameter='1280,28'}"
-                            Padding="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource WidthToCompactThicknessConverter}, ConverterParameter='1280,5,4,5,4,4,6,4,6'}"
-                                    Style="{DynamicResource HeaderToolButton}"
-                                    ToolTip="Pick stubborn files or folders (locked, read-only, permission-denied) and permanently force delete them"
-                                    AutomationProperties.Name="Force Delete Tool"
-                                    Click="OpenForceDeleteModal_Click">
-                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                    <TextBlock Text="&#xE74D;"
-                                               Style="{DynamicResource NavIconDangerStyle}"
-                                               FontFamily="{DynamicResource IconFont}"
-                                               VerticalAlignment="Center"/>
-                                    <TextBlock x:Name="ToolForceDeleteText"
-                                               Visibility="Visible"
-                                               Text="Force"
-                                               Style="{DynamicResource NavPillLabelStyle}"/>
-                                </StackPanel>
-                            </Button>
-                        </StackPanel>
-                        </Grid>
-                    </Border>
 
                     <!-- Right: Dedicated Admin Status & Quick Preferences Pod.
                          Clusters breathe on one 8px lane (Admin | About | Prefs | window
@@ -463,8 +278,188 @@
                 </Grid>
             </Border>
 
+            <!-- Sidebar rail: workspace navigation (moved out of the title bar) -->
+            <Border Grid.Row="1" Grid.RowSpan="5" Grid.Column="0"
+                    Background="{DynamicResource HeaderDockBrush}"
+                    BorderBrush="{DynamicResource HairlineBorderBrush}"
+                    BorderThickness="0,1,1,0"
+                    Padding="12,12,12,16">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
+                        <Button x:Name="OpenSecurityScanSidebarBtn"
+                                Content="Security Scan"
+                                Style="{DynamicResource PillButton}"
+                                FocusVisualStyle="{DynamicResource AccessibleFocusVisualStyle}"
+                                HorizontalAlignment="Stretch"
+                                Padding="12,7" FontSize="12" FontWeight="SemiBold"
+                                AutomationProperties.Name="Open Security Scan"
+                                Click="OpenSecurityScanSidebar_Click"/>
+                        <TextBlock Text="Miners, persistence &amp; telemetry"
+                                   FontSize="11"
+                                   Foreground="{DynamicResource TextMutedBrush}"
+                                   HorizontalAlignment="Center"
+                                   Margin="0,6,0,0"/>
+                    </StackPanel>
+                    <StackPanel>
+                            <!-- Clean Group: Cleaner (workspace home) -->
+                            <Button x:Name="ToolCleanerBtn"
+                                    Style="{DynamicResource SidebarNavButton}"
+                                    ToolTip="Switch to Junk Cleaner workspace &amp; storage dashboard"
+                                    AutomationProperties.Name="Cleaner Workspace"
+                                    Tag="Active"
+                                    Click="NavCleaner_Click">
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <TextBlock Text="&#xEA99;"
+                                               Style="{DynamicResource NavIconStyle}"
+                                               FontFamily="{DynamicResource IconFont}"
+                                               VerticalAlignment="Center"/>
+                                    <TextBlock x:Name="ToolCleanerText"
+                                               Visibility="Visible"
+                                               Text="Clean"
+                                               Style="{DynamicResource NavPillLabelStyle}"/>
+                                </StackPanel>
+                            </Button>
+
+                            <!-- Clean Group: Large Files + Startup -->
+                            <Button x:Name="ToolLargeFilesBtn"
+                                    Style="{DynamicResource SidebarNavButton}"
+                                    ToolTip="Scan and locate large space-consuming files across your drives safely"
+                                    AutomationProperties.Name="Large Files Tool"
+                                    Click="OpenLargeFilesModal_Click">
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <TextBlock Text="&#xE838;"
+                                               Style="{DynamicResource NavIconStyle}"
+                                               FontFamily="{DynamicResource IconFont}"
+                                               VerticalAlignment="Center"/>
+                                    <TextBlock x:Name="ToolLargeFilesText"
+                                               Visibility="Visible"
+                                               Text="Files"
+                                               Style="{DynamicResource NavPillLabelStyle}"/>
+                                </StackPanel>
+                            </Button>
+                            <Button x:Name="ToolStartupBtn"
+                                    Style="{DynamicResource SidebarNavButton}"
+                                    ToolTip="Inspect and manage applications configured to launch on Windows boot"
+                                    AutomationProperties.Name="Startup Applications Tool"
+                                    Click="OpenStartupModal_Click">
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <TextBlock Text="&#xE7E8;"
+                                               Style="{DynamicResource NavIconStyle}"
+                                               FontFamily="{DynamicResource IconFont}"
+                                               VerticalAlignment="Center"/>
+                                    <TextBlock x:Name="ToolStartupText"
+                                               Visibility="Visible"
+                                               Text="Startup"
+                                               Style="{DynamicResource NavPillLabelStyle}"/>
+                                </StackPanel>
+                            </Button>
+
+                            <Border Height="1" Background="{DynamicResource HairlineBorderBrush}" Margin="12,10,12,6"/>
+                                    <TextBlock Text="Clean" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextMutedBrush}" Margin="12,2,0,4"/>
+
+
+                            <!-- Optimize Group: Processes & Memory -->
+                            <Button x:Name="ToolProcessesBtn"
+                                    Style="{DynamicResource SidebarNavButton}"
+                                    ToolTip="Inspect memory-heavy applications and optimize inactive background working sets"
+                                    AutomationProperties.Name="Process Manager Tool"
+                                    Click="OpenProcessModal_Click">
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <TextBlock Text="&#xE71D;"
+                                               Style="{DynamicResource NavIconStyle}"
+                                               FontFamily="{DynamicResource IconFont}"
+                                               VerticalAlignment="Center"/>
+                                    <TextBlock x:Name="ToolProcessesText"
+                                               Visibility="Visible"
+                                               Text="Processes"
+                                               Style="{DynamicResource NavPillLabelStyle}"/>
+                                </StackPanel>
+                            </Button>
+                            <Button x:Name="ToolMemoryBtn"
+                                    Style="{DynamicResource SidebarNavButton}"
+                                    ToolTip="Purge standby memory and trim inactive process working sets using native Windows APIs"
+                                    AutomationProperties.Name="Memory Optimization Tool"
+                                    Click="OpenMemoryCleanerModal_Click">
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <TextBlock Text="&#xE950;"
+                                               Style="{DynamicResource NavIconStyle}"
+                                               FontFamily="{DynamicResource IconFont}"
+                                               VerticalAlignment="Center"/>
+                                    <TextBlock x:Name="ToolMemoryText"
+                                               Visibility="Visible"
+                                               Text="Memory"
+                                               Style="{DynamicResource NavPillLabelStyle}"/>
+                                </StackPanel>
+                            </Button>
+
+                            <Border Height="1" Background="{DynamicResource HairlineBorderBrush}" Margin="12,10,12,6"/>
+                                    <TextBlock Text="Optimize" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextMutedBrush}" Margin="12,2,0,4"/>
+
+
+                            <!-- Repair Group: System Repair -->
+                            <Button x:Name="ToolSystemRepairBtn"
+                                    Style="{DynamicResource SidebarNavButton}"
+                                    ToolTip="Diagnose and repair Windows system file corruption (SFC, DISM, and CHKDSK)"
+                                    AutomationProperties.Name="System Repair Tool"
+                                    Click="OpenSystemRepairModal_Click">
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <TextBlock Text="&#xE90F;"
+                                               Style="{DynamicResource NavIconStyle}"
+                                               FontFamily="{DynamicResource IconFont}"
+                                               VerticalAlignment="Center"/>
+                                    <TextBlock x:Name="ToolSystemRepairText"
+                                               Visibility="Visible"
+                                               Text="Repair"
+                                               Style="{DynamicResource NavPillLabelStyle}"/>
+                                </StackPanel>
+                            </Button>
+
+                            <!-- Repair Group: App Uninstaller -->
+                            <Button x:Name="ToolAppUninstallBtn"
+                                    Style="{DynamicResource SidebarNavButton}"
+                                    ToolTip="Installed applications manager, uninstaller &amp; residual bloatware purger"
+                                    AutomationProperties.Name="App Uninstaller Tool"
+                                    Click="OpenAppUninstallModal_Click">
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <TextBlock Text="&#xE74C;"
+                                               Style="{DynamicResource NavIconStyle}"
+                                               FontFamily="{DynamicResource IconFont}"
+                                               VerticalAlignment="Center"/>
+                                    <TextBlock x:Name="ToolAppUninstallText"
+                                               Visibility="Visible"
+                                               Text="Apps"
+                                               Style="{DynamicResource NavPillLabelStyle}"/>
+                                </StackPanel>
+                            </Button>
+
+                            <Border Height="1" Background="{DynamicResource HairlineBorderBrush}" Margin="12,10,12,6"/>
+                                    <TextBlock Text="Repair" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextMutedBrush}" Margin="12,2,0,4"/>
+
+
+                            <!-- Danger Group: Force Delete Stubborn Files -->
+                            <Button x:Name="ToolForceDeleteBtn"
+                                    Style="{DynamicResource SidebarNavButton}"
+                                    ToolTip="Pick stubborn files or folders (locked, read-only, permission-denied) and permanently force delete them"
+                                    AutomationProperties.Name="Force Delete Tool"
+                                    Click="OpenForceDeleteModal_Click">
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <TextBlock Text="&#xE74D;"
+                                               Style="{DynamicResource NavIconDangerStyle}"
+                                               FontFamily="{DynamicResource IconFont}"
+                                               VerticalAlignment="Center"/>
+                                    <TextBlock x:Name="ToolForceDeleteText"
+                                               Visibility="Visible"
+                                               Text="Force"
+                                               Style="{DynamicResource NavPillLabelStyle}"/>
+                                </StackPanel>
+                            </Button>
+
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+
             <!-- CLEANER WORKSPACE (Rows 1-4) -->
-            <Grid x:Name="CleanerWorkspaceView" Grid.Row="1" Grid.RowSpan="4" Visibility="Visible">
+            <Grid x:Name="CleanerWorkspaceView" Grid.Row="1" Grid.RowSpan="4" Grid.Column="1" Visibility="Visible">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/> <!-- 0: Double-Bezel Hero & Drive Telemetry -->
                     <RowDefinition Height="Auto"/> <!-- 1: Unified Command, Search & Filter Strip -->
@@ -1691,7 +1686,7 @@
             </Grid>
 
             <!-- 5. COLLAPSIBLE LOG STREAM -->
-            <Border Grid.Row="5"
+            <Border Grid.Row="5" Grid.Column="1"
                     x:Name="LogDrawerBorder"
                     Background="{DynamicResource SurfaceSubCardBrush}"
                     BorderBrush="{DynamicResource HairlineBorderBrush}"
@@ -5829,42 +5824,42 @@
 
         <!-- WINDOWS MEMORY CLEANER & STANDBY CACHE OPTIMIZER MODAL -->
         <modals:MemoryOptimizerModal x:Name="MemoryModalOverlay"
-                                     Grid.Row="1" Grid.RowSpan="4"
+                                     Grid.Row="1" Grid.RowSpan="4" Grid.ColumnSpan="2"
                                      Visibility="Collapsed"/>
 
         <!-- WINDOWS SYSTEM INTEGRITY & CORRUPTION REPAIR WORKSPACE MODAL -->
         <modals:SystemRepairModal x:Name="SystemRepairModalOverlay"
-                                  Grid.Row="1" Grid.RowSpan="4"
+                                  Grid.Row="1" Grid.RowSpan="4" Grid.ColumnSpan="2"
                                   Visibility="Collapsed"/>
 
         <!-- INSTALLED APPS & RESIDUAL BLOATWARE UNINSTALLER MODAL -->
         <modals:AppUninstallModal x:Name="AppUninstallModalOverlay"
-                                  Grid.Row="1" Grid.RowSpan="4"
+                                  Grid.Row="1" Grid.RowSpan="4" Grid.ColumnSpan="2"
                                   Visibility="Collapsed"/>
 
         <!-- IN-USE & LOCKED FILES INSPECTOR MODAL -->
         <modals:LockedFilesModal x:Name="LockedFilesModalOverlay"
-                                 Grid.Row="1" Grid.RowSpan="4"
+                                 Grid.Row="1" Grid.RowSpan="4" Grid.ColumnSpan="2"
                                  Visibility="Collapsed"/>
 
         <!-- APPDATA FOOTPRINT REPORT MODAL (read-only: no delete affordance) -->
         <modals:AppDataFootprintModal x:Name="AppDataFootprintModalOverlay"
-                                      Grid.Row="1" Grid.RowSpan="4"
+                                      Grid.Row="1" Grid.RowSpan="4" Grid.ColumnSpan="2"
                                       Visibility="Collapsed"/>
 
         <!-- FORCE DELETE & STUBBORN PURGE MODAL -->
         <modals:ForceDeleteModal x:Name="ForceDeleteModalOverlay"
-                                 Grid.Row="1" Grid.RowSpan="4"
+                                 Grid.Row="1" Grid.RowSpan="4" Grid.ColumnSpan="2"
                                  Visibility="Collapsed"/>
 
         <!-- ALL-DRIVES HEALTH REPORT & REAL SPEED TEST (read-only + temp file) -->
         <modals:DrivesModal x:Name="DrivesModalOverlay"
-                            Grid.Row="1" Grid.RowSpan="4"
+                            Grid.Row="1" Grid.RowSpan="4" Grid.ColumnSpan="2"
                             Visibility="Collapsed"/>
 
         <!-- SECURITY SCAN: miners & malware persistence (on-demand) -->
         <modals:SecurityScanModal x:Name="SecurityScanModalOverlay"
-                                  Grid.Row="1" Grid.RowSpan="4"
+                                  Grid.Row="1" Grid.RowSpan="4" Grid.ColumnSpan="2"
                                   Visibility="Collapsed"/>
 
     </Grid>

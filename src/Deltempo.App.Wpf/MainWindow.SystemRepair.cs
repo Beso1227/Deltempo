@@ -17,4 +17,10 @@ public partial class MainWindow
             SwitchWorkspaceView(WorkspaceView.Cleaner);
         }
     }
+
+    private void OpenSecurityScanSidebar_Click(object sender, RoutedEventArgs e)
+    {
+        SecurityScanModalOverlay.Open();
+        RaiseOverlayToFront(SecurityScanModalOverlay);
+    }
 }
